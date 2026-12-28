@@ -59,3 +59,18 @@ TEST_CAMERA=1 node tests/workflow.mjs
 ```
 
 Chromium replayed a real squat recording through a virtual camera. Verified visible joint measurements, automatic framing guidance, real Ollama routing to angles and tracking, four explicit question rules and camera release. The consented recorder also passed the preview and upload workflow. These checks do not validate clinical accuracy, sustained frame rate, or the user's physical camera permissions.
+
+## Timed assessment checks
+
+Use Node 24 and the earlier research fixture installation. The following command preserves the portrait clip’s aspect ratio while placing it in a square virtual camera stream. The script uses the real MediaPipe browser model and the local FastAPI service.
+
+```sh
+ffmpeg -y -i data/pose_squats.mp4 -vf 'scale=432:768,pad=768:768:168:0:gray,fps=15' -pix_fmt yuv420p data/motion.y4m
+cd web
+node tests/engine.mjs
+node tests/timed.mjs
+```
+
+The engine suite checks controlled movement traces for five actions, early stops, gaps, all CDC age bands and manual confirmation. These are software checks. The timed browser test sets a ten-second knee-bend window, verifies at least one measured event, requests the latest interpretation, checks the plot time axis and exports data/StrideGuard-session.pdf. It also checks the 30-second duration lock and Parkinson’s action selection. Camera startup and frame phase can change the observed count. No standard clinical trial was performed on a participant. Arm raises, seated marches and chair stands still need independent human annotation and validation on real subjects.
+
+The public route checks cover the home page, desktop and mobile workspace, live detector, canonical sitemap, llms.txt, robots.txt, manifest and singular robot.txt redirect. All private camera and workspace routes are excluded from search indexing. Crawler rules do not provide access control.

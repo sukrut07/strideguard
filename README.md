@@ -97,3 +97,15 @@ ollama pull qwen2.5:0.5b
 The camera assistant provides continuous framing feedback. Try “How well am I being tracked?” or “What are my knee angles?”. Local rules handle common setup, privacy and safety questions. Other questions go through FastAPI to the loopback Ollama endpoint. Qwen selects a diagnostic tool from a fixed list. The browser computes responses from the current camera readings. Model output cannot supply angle values or trigger recording. Selection can be incorrect. Use the manual check buttons if necessary. Do not enter patient details. Questions go to the local service, while camera images stay in the browser on this page.
 
 Coverage means the proportion of analysed frames with one visible body, adequate lighting and key joints in view. Visibility uses a 0.55 threshold. The detector measures projected angles from image coordinates, so camera perspective matters. The page cannot determine clinical validity or whether walking is safe.
+
+## Timed action plans
+
+Open [Live assessment](http://localhost:3000/live) in local mode. Use test identifiers only. Choose the action on the left and verify the camera on the right. Start with the requested resting posture. Set the duration and target, confirm consent and supervision, then select Start timed action. The tone follows a three-second countdown. Maintain supervision and stop the trial if necessary. A stopped trial is unscored.
+
+- Mobility review offers chair stands, bilateral arm raises and knee bends. Set 5–120 seconds and an individual repetition target. This is not a population benchmark.
+- Parkinson’s follow-up offers left and right seated marches and bilateral arm raises. Select and start each task separately. Equal-duration left and right trials enable a descriptive comparison. The exercises have no validated severity score.
+- CDC chair stand fixes the timer at 30 seconds. The supervisor verifies the standard protocol and enters the observed count and appropriate age and sex reference category. See [measurement details](docs/measurements.md).
+
+The live assistant can explain the latest trial with “How did I perform?” and compare sides with “Compare my seated marches.” Results come from the browser’s measured signals and review rules. The local model routes questions and never invents a score. Interrupted or low-quality trials withhold interpretation.
+
+Use one participant per page session. The report contains measured traces, action markers, quality coverage, review text and printable clinician notes. Select Print / Save PDF before leaving or refreshing. Live trials remain in memory, separate from saved patient TUG recordings. The demonstration is intentionally open on loopback. Do not publish it with patient data.
