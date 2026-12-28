@@ -1,6 +1,25 @@
 import { draw } from "./skeleton";
 
+export type Stage =
+  | "IDLE"
+  | "REQUESTING_PERMISSION"
+  | "INITIALISING_CAMERA"
+  | "LOADING_MODEL"
+  | "CALIBRATING"
+  | "TRACKING"
+  | "DEGRADED"
+  | "PAUSED"
+  | "ERROR"
+  | "STOPPED";
 export type Reading = {
+  points: number[][];
+  width: number;
+  height: number;
+  ms: number;
+  latency: number;
+  runtime: string;
+  dropped?: number;
+  interruptions: number;
   status: string;
   advice: string;
   left?: number;
@@ -31,59 +50,125 @@ export function monitor(
   audio: boolean,
   update: (reading: Reading) => void,
   fail: (message: string) => void,
+  options: {
+    device?: string;
+    state?: (s: Stage) => void;
+    render?: (r: Reading) => void;
+    speed?: number;
+    onDevices?: (list: MediaDeviceInfo[]) => void;
+  } = {},
 ) {
   let active = true,
     stream: MediaStream | undefined,
     model: import("@mediapipe/tasks-vision").PoseLandmarker | undefined,
-    raf = 0;
+    raf = 0,
+    timeout = 0;
+  const native = typeof video.requestVideoFrameCallback === "function";
+  const stage = (s: Stage) => {
+    if (active) options.state?.(s);
+  };
   const stop = () => {
     active = false;
-    cancelAnimationFrame(raf);
+    clearTimeout(timeout);
+    if (native) video.cancelVideoFrameCallback(raf);
+    else cancelAnimationFrame(raf);
     stream?.getTracks().forEach((t) => t.stop());
     model?.close();
     model = undefined;
-    video.srcObject = null;
-    draw(canvas);
+    if (stream && video.srcObject === stream) {
+      video.srcObject = null;
+      draw(canvas);
+    }
   };
   function error(e: unknown) {
     if (!active) return;
+    stage("ERROR");
     stop();
-    fail(
-      e instanceof DOMException && e.name === "NotAllowedError"
-        ? "Allow camera" +
-            (audio ? " and microphone" : "") +
-            " access in the browser, then retry."
-        : "Detector stopped. " + String(e),
-    );
+    const msg: Record<string, string> = {
+      NotAllowedError:
+        "Allow camera" +
+        (audio ? " and microphone" : "") +
+        " access in browser settings, then retry.",
+      NotFoundError: "No camera found. Connect a camera, then retry.",
+      NotReadableError: "Camera busy. Close other video apps and retry.",
+      OverconstrainedError: "Camera unavailable. Select the default camera.",
+    };
+    fail((e instanceof DOMException && msg[e.name]) || String(e));
   }
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia)
       throw Error("Use localhost or HTTPS in a camera-enabled browser.");
+    stage("REQUESTING_PERMISSION");
+    const device = options.device;
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 } },
+      video: {
+        width: { ideal: 1280 },
+        ...(device && device !== "user" && device !== "environment"
+          ? { deviceId: { exact: device } }
+          : { facingMode: { ideal: device || "user" } }),
+      },
       audio,
     });
     if (!active) {
       stop();
       return;
     }
-    stream.getVideoTracks()[0].onended = () => error("Camera disconnected.");
+    stage("INITIALISING_CAMERA");
+    stream.getVideoTracks()[0].onended = () =>
+      error("Camera disconnected. Reconnect or switch cameras.");
     video.srcObject = stream;
+    void navigator.mediaDevices
+      .enumerateDevices()
+      .then((list) => {
+        if (active)
+          options.onDevices?.(list.filter((d) => d.kind === "videoinput"));
+      })
+      .catch(() => {});
     await video.play();
-    const { FilesetResolver, PoseLandmarker } =
-      await import("@mediapipe/tasks-vision");
-    model = await PoseLandmarker.createFromOptions(
-      await FilesetResolver.forVisionTasks("/vision"),
-      {
-        baseOptions: { modelAssetPath: "/vision/pose.task" },
-        runningMode: "VIDEO",
-        numPoses: 2,
-      },
-    );
+    if (!active) return;
+    stage("LOADING_MODEL");
+    let delegate: "CPU" | "GPU" = "CPU";
+    try {
+      const { FilesetResolver, PoseLandmarker } =
+        await import("@mediapipe/tasks-vision");
+      const wasm = await FilesetResolver.forVisionTasks("/vision");
+      if (!active) return;
+      const load = (delegate: "GPU" | "CPU") =>
+        PoseLandmarker.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath: "/vision/pose.task", delegate },
+          runningMode: "VIDEO",
+          numPoses: 2,
+        });
+      try {
+        if (!document.createElement("canvas").getContext("webgl2"))
+          throw Error("No WebGL2");
+        model = await load("GPU");
+        delegate = "GPU";
+      } catch {
+        if (!active) return;
+        model = await load("CPU");
+      }
+    } catch {
+      throw Error(
+        "Pose Full or WASM failed to load. Retry, or restore /vision assets using npm run assets.",
+      );
+    }
     if (!active) {
       stop();
       return;
     }
+    stage("CALIBRATING");
+    const origin = performance.now();
+    let interruptions = 0,
+      wasReady = false;
+    const guard = () => {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(
+        () => error("No new camera frames. Reconnect or retry."),
+        6500,
+      );
+    };
+    guard();
     const probe = document.createElement("canvas");
     probe.width = 32;
     probe.height = 20;
@@ -101,7 +186,7 @@ export function monitor(
         if (
           video.readyState >= 2 &&
           video.currentTime !== previous &&
-          now - last >= 70
+          now - last >= 1000 / (options.speed || 15) - 1
         ) {
           previous = video.currentTime;
           last = now;
@@ -117,12 +202,15 @@ export function monitor(
               .getImageData(0, 0, 32, 20)
               .data.reduce((a, b, i) => (i % 4 === 3 ? a : a + b), 0) / 1920,
           );
-          const poses = model!.detectForVideo(video, now).landmarks;
+          const before = performance.now();
+          const poses = model!.detectForVideo(video, before).landmarks;
+          const latency = performance.now() - before;
+          guard();
           const p =
             poses.length === 1
               ? poses[0].map((k) => [k.x, k.y, k.z, k.visibility])
               : [];
-          draw(canvas, p.length ? p : undefined);
+          if (!options.render) draw(canvas, p.length ? p : undefined);
           const visible = (k: Point) =>
             k[3] >= 0.55 && k[0] >= 0 && k[0] <= 1 && k[1] >= 0 && k[1] <= 1;
           const seen = (...ids: number[]) =>
@@ -186,7 +274,17 @@ export function monitor(
             ready ? (p[i][1] - p[i + 2][1]) / torso : undefined;
           const arm = (i: number) =>
             ready && seen(i + 4) ? (p[i][1] - p[i + 4][1]) / torso : undefined;
-          update({
+          if (!ready && wasReady) interruptions++;
+          wasReady = ready;
+          const reading: Reading = {
+            points: p,
+            width: w,
+            height: h,
+            ms: before - origin,
+            latency,
+            runtime: delegate,
+            dropped: video.getVideoPlaybackQuality?.().droppedVideoFrames,
+            interruptions,
             hip: ready ? mid(23, 1) : undefined,
             leftLift: lift(23),
             rightLift: lift(24),
@@ -202,14 +300,20 @@ export function monitor(
             rate,
             coverage: Math.round((100 * good) / frames),
             light,
-          });
+          };
+          options.render?.(reading);
+          update(reading);
         }
-        raf = requestAnimationFrame(detect);
+        raf = native
+          ? video.requestVideoFrameCallback(detect)
+          : requestAnimationFrame(detect);
       } catch (e) {
         error(e);
       }
     }
-    raf = requestAnimationFrame(detect);
+    raf = native
+      ? video.requestVideoFrameCallback(detect)
+      : requestAnimationFrame(detect);
   }
   void start().catch(error);
   return stop;
