@@ -1,5 +1,4 @@
 import os
-import secrets
 from functools import lru_cache
 from tempfile import NamedTemporaryFile
 from threading import Lock
@@ -13,6 +12,7 @@ from fastapi import (
     Form,
     Header,
     HTTPException,
+    Request,
     Response,
     UploadFile,
 )
@@ -42,18 +42,25 @@ async def private(request, call_next):
     return response
 
 
-def auth(authorization: str = Header("")):
+def auth(request: Request, authorization: str = Header("")):
+    db = store()
+    if db.local:
+        if request.url.hostname not in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        } or request.headers.get("origin") not in {
+            None,
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        }:
+            raise HTTPException(403, "Local demo only")
+        return "demo"
     if authorization.startswith("Bearer "):
-        token = authorization[7:]
-        db = store()
-        if db.key:
-            if secrets.compare_digest(token.encode(), db.key.encode()):
-                return "demo"
-        else:
-            try:
-                return db.db.auth.get_user(token).user.id
-            except Exception:
-                pass
+        try:
+            return db.db.auth.get_user(authorization[7:]).user.id
+        except Exception:
+            pass
     raise HTTPException(401, "Sign in again")
 
 

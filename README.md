@@ -24,27 +24,26 @@ npm ci --prefix web
 npm run assets --prefix web
 ```
 
-For an isolated demo use two terminals. Keep both services on loopback. Use synthetic IDs and only public or appropriately authorised recordings. The demo token is a shared password for one local workspace. Files under data/demo are unencrypted. No demo records are prepopulated.
+For an isolated demo use two terminals. Keep both services on loopback. Use synthetic IDs and only public or appropriately authorised recordings. The local doctor dashboard opens without credentials when Supabase variables are absent. Files under data/open-demo are unencrypted. No demo records are prepopulated.
 
 ```sh
 # Terminal A
 umask 077
-openssl rand -hex 24 > data/test-token
-LOCAL_DEMO_TOKEN=$(cat data/test-token) .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --no-access-log
+.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --no-access-log
 ```
 
 ```sh
 # Terminal B
-NEXT_PUBLIC_DEMO=true npm run dev --prefix web -- -H 127.0.0.1
+npm run dev --prefix web -- -H 127.0.0.1
 ```
 
-Open [the local workspace](http://localhost:3000/workspace). Enter the contents of data/test-token. Use localhost in the browser to match the API origin policy. When finished, delete test patients from Patient history, stop both processes and discard the token. Rotating the token leaves existing local files intact.
+Open [the local workspace](http://localhost:3000/workspace). Use localhost in the browser to match the API origin policy. When finished, delete test patients from Patient history, stop both processes. Any local user can access the demo while it runs.
 
 ## Supabase and deployment
 
 1. Use a dedicated development project. Apply both SQL files from supabase/migrations in numeric order through the SQL editor or your migration runner. Leave supabase/tests out of the hosted database. Confirm that recordings is private, upload size meets the intended limit and email confirmation redirects to your origin.
 2. Copy .env.example to .env. Set SUPABASE_URL and the server-only SUPABASE_SERVICE_ROLE_KEY. Copy just the NEXT_PUBLIC entries into web/.env.local for native Next.js. Use the same project URL and its public key. Set NEXT_PUBLIC_SITE_URL to the canonical origin without a trailing slash, WEB_ORIGIN to the browser origin and NEXT_PUBLIC_API to the browser-accessible HTTPS API origin.
-3. Unset LOCAL_DEMO_TOKEN and NEXT_PUBLIC_DEMO. Start the API with the command below. Build after changing public settings. Confirm a new user can register, confirm email and sign in. For a restricted deployment provision clinician accounts externally and disable open sign-ups at the provider.
+3. Start the API with the command below. Build after changing public settings. Confirm a new user can register, confirm email and sign in. For a restricted deployment provision clinician accounts externally and disable open sign-ups at the provider.
 4. Use separate test accounts to exercise access denial for patients, clips, review notes and exports before any deployment. See [operations](docs/operations.md) for remaining controls.
 
 ```sh

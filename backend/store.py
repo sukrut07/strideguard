@@ -11,9 +11,11 @@ from supabase import create_client
 
 class Store:
     def __init__(self):
-        self.key = os.getenv("LOCAL_DEMO_TOKEN")
-        self.root = Path("data/demo")
-        if self.key:
+        self.local = not (
+            os.getenv("SUPABASE_URL") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        )
+        self.root = Path("data/open-demo")
+        if self.local:
             self.root.mkdir(parents=True, exist_ok=True)
             return
         self.db = create_client(
@@ -23,7 +25,7 @@ class Store:
 
     def rows(self, table, owner, **filters):
         filters.update(owner=owner)
-        if self.key:
+        if self.local:
             rows = [json.loads(p.read_text()) for p in self.root.glob(table + "*.json")]
             return sorted(
                 [r for r in rows if all(r.get(k) == v for k, v in filters.items())],
@@ -58,7 +60,7 @@ class Store:
         return rows[0]
 
     def save(self, table, owner, fields, id=None):
-        if not self.key:
+        if not self.local:
             query = self.db.table(table)
             return (
                 (
@@ -87,7 +89,7 @@ class Store:
 
     def video(self, owner, id, operation="read", data=None):
         path = owner + "/" + id
-        if self.key:
+        if self.local:
             file = self.root / id
             if operation == "write":
                 return file.write_bytes(data)
@@ -103,7 +105,7 @@ class Store:
         return self.bucket.download(path)
 
     def remove(self, table, owner, id):
-        if self.key:
+        if self.local:
             (self.root / (table + id + ".json")).unlink()
         else:
             self.db.table(table).delete().match({"owner": owner, "id": id}).execute()

@@ -9,12 +9,18 @@ from backend.main import app, store
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("LOCAL_DEMO_TOKEN", "testonly")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
     store.cache_clear()
     store().root = tmp_path
-    with TestClient(app) as c:
-        assert c.get("/patients").status_code == 401
-        c.headers["Authorization"] = "Bearer testonly"
+    with TestClient(app, base_url="http://localhost:8000") as c:
+        assert c.get("/patients").status_code == 200
+        assert (
+            c.get(
+                "/patients", headers={"origin": "https://unrelated.example"}
+            ).status_code
+            == 403
+        )
         yield c
     store.cache_clear()
 

@@ -20,6 +20,7 @@ export default function Clinic() {
     });
     return () => listener?.data.subscription.unsubscribe();
   }, []);
+  if (demo) return <Workspace token="" />;
   if (token)
     return (
       <Workspace
@@ -52,10 +53,7 @@ export default function Clinic() {
             wait(true);
             msg("");
             try {
-              if (demo) {
-                await client(password)("/patients");
-                set(password);
-              } else if (cloud) {
+              if (cloud) {
                 const create =
                   (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
                     "value",
@@ -73,16 +71,12 @@ export default function Clinic() {
             }
           }}
         >
-          {demo ? (
-            <p>Local demo · Use test data only</p>
-          ) : (
-            <label>
-              Work email
-              <input name="email" type="email" required />
-            </label>
-          )}
           <label>
-            {demo ? "Local access token" : "Password"}
+            Work email
+            <input name="email" type="email" required />
+          </label>
+          <label>
+            Password
             <input name="password" type="password" required />
           </label>
           <div className="row">
@@ -99,7 +93,7 @@ export default function Clinic() {
     </section>
   );
 }
-function Workspace({ token, logout }: { token: string; logout: () => void }) {
+function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
     [visits, V] = useState<Visit[]>([]),
@@ -155,16 +149,20 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
     <section>
       <div className="row no-print">
         <small className="mr-auto">
-          {demo ? "Local demo · test data only" : "Clinical workspace"}
+          {demo
+            ? "Doctor dashboard · local demo · test data only"
+            : "Clinical workspace"}
         </small>
         {["Overview", "Patients", "Review queue"].map((m) => (
           <button className="ghost" key={m} onClick={() => go(m)}>
             {m}
           </button>
         ))}
-        <button className="ghost" onClick={logout}>
-          Sign out
-        </button>
+        {logout && (
+          <button className="ghost" onClick={logout}>
+            Sign out
+          </button>
+        )}
       </div>
       {err && <p role="alert">{err}</p>}
       {loading ? (

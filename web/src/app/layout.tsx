@@ -34,7 +34,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </nav>
             <Theme />
             <Button asChild className="btn">
-              <Link href="/workspace">Clinician login ↗</Link>
+              <Link href="/workspace">Doctor dashboard ↗</Link>
             </Button>
           </div>
         </header>

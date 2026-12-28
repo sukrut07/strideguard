@@ -4,7 +4,7 @@ export const cloud =
   url && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     ? createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     : null;
-export const demo = process.env.NEXT_PUBLIC_DEMO === "true" && !cloud;
+export const demo = !url && !cloud;
 export type Patient = { id: string; label: string; history: string };
 export type Frame = {
   t: number;
@@ -41,7 +41,7 @@ export function client(token: string) {
         method,
         cache: "no-store",
         headers: {
-          Authorization: "Bearer " + token,
+          ...(token ? { Authorization: "Bearer " + token } : {}),
           ...(form ? {} : { "Content-Type": "application/json" }),
         },
         body: form ? body : JSON.stringify(body),

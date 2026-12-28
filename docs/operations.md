@@ -2,7 +2,9 @@
 
 ## Identity and records
 
-The browser obtains a Supabase Auth session and sends its bearer token to FastAPI. The API resolves the user with Supabase Auth. A service-role connection performs explicit owner-filtered reads and writes. The service role bypasses RLS, so review every new endpoint for ownership checks. Authenticated database clients have owner-only SELECT policies. Composite foreign keys prevent cross-owner patient links. No shared clinic roles, patient portal or credential verification are implemented. A registered account is not proof of professional status.
+The local demo opens directly in the doctor dashboard and stores test data separately under data/open-demo. Keep the demo bound to loopback. Never proxy it publicly.
+
+In hosted mode the browser obtains a Supabase Auth session and sends its bearer token to FastAPI. The API resolves the user with Supabase Auth. A service-role connection performs explicit owner-filtered reads and writes. The service role bypasses RLS, so review every new endpoint for ownership checks. Authenticated database clients have owner-only SELECT policies. Composite foreign keys prevent cross-owner patient links. No shared clinic roles, patient portal or credential verification are implemented. A registered account is not proof of professional status.
 
 A patient has a code and history. Each assessment stores consent timestamp, setup confirmations, camera markers, cue, result, review state and notes. Video is stored under an owner and assessment UUID in the private recordings bucket. The browser fetches bytes through the authenticated API and revokes its temporary object URL on cleanup. The public workspace route renders only the login shell before session resolution. API responses set no-store and noindex. Metadata and robots exclusions are supplemental controls.
 

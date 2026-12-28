@@ -19,10 +19,6 @@ try {
   await page.goto("http://localhost:3000");
   await page.screenshot({ path: "/tmp/stride-home.png" });
   await click("Open workspace");
-  await page
-    .getByLabel("Local access token")
-    .fill(process.env.LOCAL_DEMO_TOKEN);
-  await click("Sign in");
   await click("Register patient");
   await page.getByLabel("Patient code").fill("TEST-" + Date.now());
   await click("Save patient");
@@ -65,11 +61,8 @@ try {
   page.once("dialog", (d) => d.accept());
   await click("Delete patient and recordings");
   await page.getByText("Patient directory").waitFor();
-  await click("Sign out");
-  await page.getByText("Sign in").waitFor();
-  console.log(
-    "Upload, rejection, evidence, notes, PDF, deletion and sign-out passed",
-  );
+
+  console.log("Upload, rejection, evidence, notes, PDF, and deletion passed");
 } catch (e) {
   console.log((await page.locator("body").innerText()).slice(-850));
   throw e;

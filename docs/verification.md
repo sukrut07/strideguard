@@ -12,12 +12,12 @@ uv pip install -r backend/ml/requirements.txt
 npm ci --prefix supabase/tests
 node supabase/tests/check.mjs
 npm run lint --prefix web
-NEXT_PUBLIC_DEMO=true npm run build --prefix web
+npm run build --prefix web
 ffmpeg -y -i data/pose_squats.mp4 -vf scale=640:480 -pix_fmt yuv420p data/test.y4m
 # With the API and demo web server running
 cd web
 npx playwright install chromium
-LOCAL_DEMO_TOKEN=$(cat ../data/test-token) TEST_CAMERA=1 node tests/workflow.mjs
+TEST_CAMERA=1 node tests/workflow.mjs
 ```
 
 ## Observed locally
@@ -29,7 +29,7 @@ LOCAL_DEMO_TOKEN=$(cat ../data/test-token) TEST_CAMERA=1 node tests/workflow.mjs
 | Additional media | The SAIL-TUG public GIF and OpenCV vtest.avi triggered multiple-person rejection. No valid real TUG duration was established. |
 | Synthetic tests | Controlled feature sequences exercised timing, speed, mirrored direction, insufficient steps, occlusion, jumps, missing cue and incomplete trials. Encoded dark and shifting texture clips exercised real video rejection. Screening boundary tests use explicitly constructed database records. |
 | Database | Embedded PGlite applied both migrations, checked two-owner isolation and denied direct client update/delete privileges. Auth and storage schemas were stand-ins. |
-| Browser | Chromium used a recorded clip as a virtual camera. Live MediaPipe detection, MediaRecorder preview decoding, separate MP4 upload, rejection, replay stepping, saved notes, PDF generation, deletion and sign-out passed. The PDF was checked for output size. |
+| Browser | Chromium used a recorded clip as a virtual camera. Live MediaPipe detection, MediaRecorder preview decoding, separate MP4 upload, rejection, replay stepping, saved notes, PDF generation, and deletion passed. The PDF was checked for output size. |
 | Public pages | Next production build, TypeScript, ESLint and Ruff passed. Public routes, workspace, robots, sitemap and Open Graph image returned HTTP 200. Checked canonical URLs, workspace noindex and 375 px viewport widths. |
 | Packaging | YAML parsed. Docker was unavailable. No hosted Supabase project was configured. |
 
