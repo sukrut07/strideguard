@@ -138,6 +138,7 @@ export default function Overview({
               <div
                 key={d.label}
                 tabIndex={0}
+                role="img"
                 aria-label={
                   d.label +
                   ", patients " +
