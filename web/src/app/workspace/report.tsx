@@ -256,7 +256,10 @@ function Replay({
         I(n);
         c.width = video.videoWidth;
         c.height = video.videoHeight;
-        draw(c, last > frames.at(-1)!.t + 0.1 ? undefined : frames[n].points);
+        draw(
+          c,
+          Math.abs(last - frames[n].t) > 0.15 ? undefined : frames[n].points,
+        );
       }
       raf = requestAnimationFrame(sync);
     }
@@ -271,6 +274,7 @@ function Replay({
     v.current!.pause();
     v.current!.currentTime = t;
   }
+  const [table, showTable] = useState(false);
   const [size, resize] = useState([0, 0]);
   const [view, select] = useState("Angles");
   const series = useMemo(
@@ -455,7 +459,10 @@ function Replay({
               )
               .join(" · ")}
           </p>
-          <details className="no-print">
+          <details
+            className="no-print"
+            onToggle={(e) => showTable(e.currentTarget.open)}
+          >
             <summary>Sample table</summary>
             <div className="samples">
               <table>
@@ -468,22 +475,23 @@ function Replay({
                   </tr>
                 </thead>
                 <tbody>
-                  {series.map((f, i) => (
-                    <tr key={i}>
-                      <td>
-                        <button className="ghost" onClick={() => seek(f.t)}>
-                          {f.t.toFixed(3)}
-                        </button>
-                      </td>
-                      {keys.map((k) => (
-                        <td key={k}>
-                          {Object.entries(f).find(
-                            ([name]) => name === k,
-                          )?.[1] ?? "—"}
+                  {table &&
+                    series.map((f, i) => (
+                      <tr key={i}>
+                        <td>
+                          <button className="ghost" onClick={() => seek(f.t)}>
+                            {f.t.toFixed(3)}
+                          </button>
                         </td>
-                      ))}
-                    </tr>
-                  ))}
+                        {keys.map((k) => (
+                          <td key={k}>
+                            {Object.entries(f).find(
+                              ([name]) => name === k,
+                            )?.[1] ?? "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
