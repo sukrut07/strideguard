@@ -570,3 +570,236 @@ progress {
     display: none !important;
   }
 }
+.light {
+  --bg: #f8fafc;
+  --card: #fff;
+  --text: #0f172a;
+  --border: #dde6ee;
+  --muted: #475569;
+  --a: #087568;
+}
+.hero {
+  padding: 60px 0;
+}
+.hero h1 {
+  font-weight: 700;
+}
+.hero p {
+  font-size: 18px;
+}
+.indexband,
+.indexband > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.indexband {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding: 26px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.indexband b {
+  font: 500 30px "JetBrains Mono Variable";
+  color: var(--text);
+  letter-spacing: -2px;
+}
+.indexband a {
+  color: var(--a);
+}
+.clinic {
+  padding: 30px 0 72px;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 32px;
+  min-height: 78vh;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-right: 1px solid var(--border);
+  padding-right: 16px;
+}
+.rail small {
+  margin: 0 0 22px 14px;
+}
+.rail a,
+.rail button {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  font-size: 14px;
+  gap: 10px;
+  color: var(--muted);
+  background: none;
+  border-radius: 9px;
+  font-weight: 500;
+  padding: 13px;
+}
+.rail button[aria-pressed="true"],
+.rail button:hover,
+.rail a:hover {
+  background: color-mix(in srgb, var(--a) 9%, transparent);
+  color: var(--a);
+}
+.records {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.records h2 {
+  font-size: 32px;
+}
+.records .totals {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 14px 0 24px;
+}
+.totals .panel {
+  padding: 20px;
+  border-radius: 12px;
+}
+.totals h2 {
+  font-size: 38px;
+  font-weight: 500;
+  margin: 10px 0 0;
+}
+.launch {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.launch > div {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.launch > div:first-child {
+  background: linear-gradient(115deg, #10394b, #0c2438);
+  color: white;
+  --muted: #c2d7e2;
+  --a: #59e6c6;
+}
+.launch h3 {
+  margin: 16px 0 0;
+}
+.launch p {
+  font-size: 14px;
+  flex: 1;
+}
+.records .visitrow {
+  display: grid;
+  grid-template-columns: 1.3fr 1.4fr 1fr 0.7fr;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  padding: 16px;
+}
+.visitrow strong {
+  text-align: right;
+  color: var(--a);
+}
+.visitrow span {
+  text-transform: capitalize;
+}
+.visitrow time {
+  color: var(--muted);
+}
+.records .find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.records .find input {
+  margin: 0;
+  padding: 8px;
+  font-size: 14px;
+  max-width: 160px;
+}
+@media (max-width: 900px) {
+  .clinic {
+    display: block;
+  }
+  .rail {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding: 0 0 12px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .rail small {
+    display: none;
+  }
+  .rail a,
+  .rail button {
+    padding: 8px;
+  }
+  .totals .panel {
+    padding: 12px;
+  }
+  .totals small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .records .totals {
+    gap: 6px;
+  }
+  .records .visitrow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .indexband {
+    gap: 12px;
+  }
+  .indexband > div {
+    gap: 8px;
+  }
+  .indexband b {
+    font-size: 21px;
+  }
+  .indexband {
+    font-size: 12px;
+  }
+  .hero {
+    padding: 38px 0;
+  }
+  .hero h1 {
+    font-size: clamp(40px, 12vw, 66px);
+  }
+}
+@media (max-width: 460px) {
+  header .brand {
+    font-size: 16px;
+    gap: 3px;
+  }
+  header .brand svg {
+    width: 22px;
+  }
+  header .btn {
+    font-size: 11px;
+  }
+  .controls,
+  .instrument {
+    padding: 14px;
+  }
+  .studio small {
+    letter-spacing: 1px;
+  }
+}
+@media print {
+  .clinic {
+    display: block;
+    padding: 0;
+  }
+  .rail {
+    display: none;
+  }
+}

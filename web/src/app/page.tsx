@@ -29,28 +29,43 @@ export default function Home() {
       <section className="hero">
         <div>
           <small>
-            <span className="dot" /> Supervised mobility assessment
+            <span className="dot" /> Mobility research / Clinical tools
           </small>
           <h1>
-            See the story
+            Movement,
             <br />
-            in <em>every step.</em>
+            <em>measured.</em>
           </h1>
           <p>
-            Turn a phone or webcam recording into a Timed Up and Go timeline.
-            Review each movement and compare progress across visits.
+            Guide a timed movement session from your camera. Review repetitions,
+            inspect gait and compare supervised assessments across visits.
           </p>
           <div className="row">
-            <Link className="btn" href="/workspace">
-              Open workspace <ArrowRight size={18} />
-            </Link>
-            <Link href="/timed-up-and-go">View protocol ↗</Link>
+            {!process.env.NEXT_PUBLIC_SUPABASE_URL && (
+              <Link className="btn" href="/live">
+                Live assessment <ArrowRight size={18} />
+              </Link>
+            )}
+            <Link href="/workspace">Open workspace</Link>
           </div>
         </div>
         <Figure />
       </section>
+      <div className="indexband">
+        {[
+          ["33", "Pose landmarks"],
+          ["05", "Timed movements"],
+          ["03", "Action plans"],
+        ].map(([n, label]) => (
+          <div key={label}>
+            <b>{n}</b>
+            {label}
+          </div>
+        ))}
+        <Link href="/methodology">Research methods ↗</Link>
+      </div>
       <section id="features">
-        <small>Clinical workflow</small>
+        <small>01 / Clinical workflow</small>
         <h2>
           <BlurText text="From recording to review" delay={45} />
         </h2>
@@ -86,13 +101,17 @@ export default function Home() {
         </div>
       </section>
       <section id="metrics">
-        <small>Measurement guide</small>
+        <small>02 / Measurement guide</small>
         <h2>What StrideGuard measures</h2>
         <p>
           Research estimates for clinician review. Availability depends on
           visibility, camera angle and the number of usable steps.
         </p>
         {[
+          [
+            "Timed actions",
+            "Chair stands · arm raises · left and right seated marches · knee bends",
+          ],
           [
             "Timing",
             "Total TUG time · cue to standing · rise onset delay · turn zone",
