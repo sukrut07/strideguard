@@ -1,4 +1,6 @@
 import Link from "next/link";
+import "@fontsource-variable/inter/latin.css";
+import "@fontsource-variable/jetbrains-mono/latin.css";
 import "./style.css";
 import { Activity } from "lucide-react";
 import Theme from "./theme";

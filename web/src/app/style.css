@@ -21,7 +21,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Inter Variable", Arial, sans-serif;
   line-height: 1.55;
 }
 .wrap {
@@ -130,7 +130,7 @@ button:disabled {
   width: 100%;
 }
 small {
-  font: 600 12px/1.6 monospace;
+  font: 600 12px/1.6 "JetBrains Mono Variable", monospace;
   text-transform: uppercase;
   letter-spacing: 1.6px;
 }
