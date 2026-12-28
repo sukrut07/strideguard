@@ -30,7 +30,7 @@ const nav = [
 ));
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="light">
       <body>
         <Link href="#main" className="sr-only focus:not-sr-only">
           Skip navigation

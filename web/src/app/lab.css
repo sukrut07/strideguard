@@ -250,3 +250,196 @@ footer a {
     overflow: auto;
   }
 }
+.light body:has(.public) {
+  --bg: #fff;
+  --text: #0c191b;
+}
+header nav {
+  background: var(--surface);
+  padding: 10px 18px;
+  border-radius: 40px;
+  font-size: 14px;
+}
+header .btn,
+.public .btn,
+header button.ghost {
+  border-radius: 60px;
+}
+.light header .btn:not(.ghost),
+.public .hero .btn:not(.ghost) {
+  color: white;
+  background: #081213;
+}
+.public #product {
+  background: #a1e4e2;
+  color: #081213;
+  position: relative;
+  border-radius: 28px;
+  overflow: hidden;
+  min-height: clamp(500px, 43vw, 630px);
+  padding: 0;
+  gap: 0;
+  border: 0;
+  grid-template-columns: 46% 54%;
+}
+.public .copy {
+  padding: 50px 6% 55px 0;
+  position: relative;
+}
+.public .copy h1 {
+  font-weight: 500;
+  font-size: clamp(54px, 6.2vw, 95px);
+  line-height: 1;
+  letter-spacing: -0.067em;
+  margin: 18px 0;
+}
+.public .copy p {
+  color: #163638;
+  margin: 0 0 25px;
+  max-width: 41ch;
+}
+.public .copy p.intro {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.public .copy .ghost {
+  background: transparent;
+  border: 1px solid #427779;
+  color: #081213;
+}
+.public .copy .btn svg {
+  background: white;
+  border-radius: 50%;
+  color: #081213;
+  padding: 6px;
+  width: 32px;
+  height: 32px;
+  transform: rotate(-40deg);
+  transition: transform 0.2s;
+}
+.public .copy .btn:hover svg {
+  transform: rotate(0);
+}
+.public .copy .btn:first-child {
+  padding: 9px 10px 9px 20px;
+}
+.portrait {
+  align-self: stretch;
+  position: relative;
+  isolation: isolate;
+  background: #a1e4e2;
+}
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  mix-blend-mode: luminosity;
+  mask-image:
+    linear-gradient(90deg, #000 75%, transparent),
+    linear-gradient(transparent, #000 15%);
+  mask-composite: intersect;
+  filter: contrast(1.12);
+}
+.portrait span {
+  position: absolute;
+  right: 10%;
+  top: 16%;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 12px #ffffff47;
+  padding: 18px;
+  color: #006762;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.tiles > a {
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  padding: clamp(18px, 2vw, 32px);
+  color: #101816;
+  background: #ffec78;
+  min-height: 208px;
+  gap: 5px;
+}
+.tiles a:nth-child(2) {
+  background: #f5f6f6;
+}
+.tiles a:last-child {
+  background: #a9e982;
+}
+.tiles strong {
+  font-size: clamp(19px, 1.65vw, 26px);
+  letter-spacing: -0.05em;
+  font-weight: 550;
+}
+.tiles span {
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.tiles b,
+.tiles svg,
+.tiles div {
+  margin-top: auto;
+}
+.tiles b {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 500;
+}
+.tiles sub {
+  vertical-align: middle;
+  font-size: 16px;
+}
+.tiles i {
+  display: inline-block;
+  border: 1px solid #bac4bf;
+  padding: 6px 14px;
+  border-radius: 32px;
+  font-style: normal;
+  margin: 2px;
+  font-size: 14px;
+}
+.tiles i:nth-child(odd) {
+  background: #111;
+  color: white;
+}
+.tiles svg {
+  height: 66px;
+  width: 100%;
+  transition: transform 0.3s;
+}
+.tiles a:hover svg {
+  transform: translateY(-6px);
+}
+@media (max-width: 850px) {
+  .public #product {
+    grid-template-columns: 1fr;
+  }
+  .public .copy {
+    padding: 32px 6% 0;
+    order: -1;
+  }
+  .public .copy h1 {
+    font-size: clamp(42px, 10vw, 72px);
+  }
+  .portrait {
+    height: clamp(240px, 62vw, 445px);
+  }
+  .portrait img {
+    object-position: center 14%;
+    mask-image: linear-gradient(transparent, #000 15%);
+  }
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+  .tiles > a {
+    min-height: 165px;
+  }
+}

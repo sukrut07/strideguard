@@ -9,6 +9,8 @@ import {
   Footprints,
   Move,
 } from "lucide-react";
+import Image from "next/image";
+import Entrance from "./entrance";
 import Figure from "./figure";
 import Walkthrough from "./walkthrough";
 import { site } from "./library";
@@ -42,22 +44,64 @@ export default function Home() {
         }}
       />
       <section className="hero" id="product">
-        <div>
-          <small>
-            <span className="dot" />
-            Clinical biomechanics
-          </small>
+        <div className="portrait">
+          <Image
+            src="/clinician.jpg"
+            alt="Clinician with a stethoscope"
+            width={1050}
+            height={700}
+            loading="eager"
+            fetchPriority="high"
+            sizes="(max-width:850px) 100vw, 55vw"
+          />
+          <span>
+            <Activity size={34} />
+          </span>
+        </div>
+        <div className="copy">
+          <Entrance />
           <h1>
-            Every movement <em>tells a story.</em>
+            Every step
+            <br />
+            tells a story.
           </h1>
           <p>
-            Turn ordinary camera recordings into measurable insights about gait,
-            balance and functional mobility.
+            See how someone stands, walks and turns. Review mobility with a
+            camera and a supervised assessment.
           </p>
           <Links />
         </div>
-        <Figure />
       </section>
+      <div className="tiles">
+        <Link href="/pose-estimation">
+          <strong>Pose tracking ↗</strong>
+          <span>Inspect joint angles and visibility</span>
+          <b>
+            33 <sub>landmarks</sub>
+          </b>
+        </Link>
+        <Link href="/timed-up-and-go">
+          <strong>Timed Up and Go ↗</strong>
+          <span>Follow the supervised protocol</span>
+          <div>
+            {["Rise", "Walk", "Turn", "Return", "Sit"].map((t) => (
+              <i key={t}>{t}</i>
+            ))}
+          </div>
+        </Link>
+        <Link href="/workspace#Movement-Analysis">
+          <strong>Movement analysis ↗</strong>
+          <span>Explore recorded evidence</span>
+          <svg viewBox="0 0 320 75" aria-hidden="true">
+            <path
+              d="M0 65 C40 65 36 6 86 35 S150 72 170 34 S222 66 252 30 S285 27 320 5"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="6"
+            />
+          </svg>
+        </Link>
+      </div>
       <section id="how">
         <small>01 / Workflow</small>
         <h2>From camera to clinical review</h2>
@@ -94,6 +138,7 @@ export default function Home() {
         <div>
           <small>02 / Pose estimation</small>
           <h2>See what the camera can measure</h2>
+          <Figure />
         </div>
         <div>
           <p>

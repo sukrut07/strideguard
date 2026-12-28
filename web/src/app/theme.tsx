@@ -10,7 +10,7 @@ export default function Theme() {
       );
     document.documentElement.classList.toggle(
       "light",
-      localStorage.theme === "light",
+      localStorage.theme !== "dark",
     );
   }, []);
   return (
