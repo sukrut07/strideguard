@@ -2,6 +2,12 @@
 
 Supervised Timed Up and Go video review for clinicians. Research software. Keep a trained person beside the participant throughout. Stop if unsafe. Use independent stopwatch timing and professional judgement. No automated measurement has been clinically validated.
 
+## Start here
+
+After starting both services, open [Live Detection](http://localhost:3000/live) for a temporary preview or [the clinician dashboard](http://localhost:3000/workspace) for consented recording and history. The default local installation requires no login or token. Use public test media and synthetic identifiers only. A hosted installation requires Supabase and clinical governance before accepting identifiable data.
+
+See the [studio and workspace guide](docs/workbench.md) for camera controls, evidence replay, display preferences and implementation details. The [verification record](docs/verification.md) covers automated tests, recorded inputs and outstanding validation.
+
 ## Architecture and delivery plan
 
 1. Define owner isolation and retention boundaries in [SQL](supabase/migrations/001_core.sql). One Supabase Auth account owns each patient and associated assessments. Use pseudonymous identifiers.
@@ -94,13 +100,13 @@ For free-text questions run Ollama on the same computer as FastAPI and install i
 ollama pull qwen2.5:0.5b
 ```
 
-The camera assistant provides continuous framing feedback. Try “How well am I being tracked?” or “What are my knee angles?”. Local rules handle common setup, privacy and safety questions. Other questions go through FastAPI to the loopback Ollama endpoint. Qwen selects a diagnostic tool from a fixed list. The browser computes responses from the current camera readings. Model output cannot supply angle values or trigger recording. Selection can be incorrect. Use the manual check buttons if necessary. Do not enter patient details. Questions go to the local service, while camera images stay in the browser on this page.
+The camera assistant provides continuous framing feedback. Try “How well am I being tracked?” or “What are my knee angles?”. Local rules handle common setup, privacy and safety questions. Other questions go through FastAPI to the loopback Ollama endpoint. Qwen selects a measurement or guidance tool from a fixed list. The browser computes responses from the current camera readings. Model output cannot supply angle values or trigger recording. Selection can be incorrect. Use the manual check buttons if necessary. Do not enter patient details. Questions go to the local service, while camera images stay in the browser on this page.
 
 Coverage means the proportion of analysed frames with one visible body, adequate lighting and key joints in view. Visibility uses a 0.55 threshold. The detector measures projected angles from image coordinates, so camera perspective matters. The page cannot determine clinical validity or whether walking is safe.
 
 ## Timed action plans
 
-Open [Live assessment](http://localhost:3000/live) in local mode. Use test identifiers only. Choose the action on the left and verify the camera on the right. Start with the requested resting posture. Set the duration and target, confirm consent and supervision, then select Start timed action. The tone follows a three-second countdown. Maintain supervision and stop the trial if necessary. A stopped trial is unscored.
+Open [Live assessment](http://localhost:3000/live) in local mode. Use test identifiers only. Open Timed actions, choose the movement and verify the participant in the camera panel. On narrow screens the controls appear below the camera. Start with the requested resting posture. Set the duration and target, confirm consent and supervision, then select Start timed action. The tone follows a three-second countdown. Maintain supervision and stop the trial if necessary. A stopped trial is unscored.
 
 - Mobility review offers chair stands, bilateral arm raises and knee bends. Set 5–120 seconds and an individual repetition target. This is not a population benchmark.
 - Parkinson’s follow-up offers left and right seated marches and bilateral arm raises. Select and start each task separately. Equal-duration left and right trials enable a descriptive comparison. The exercises have no validated severity score.
