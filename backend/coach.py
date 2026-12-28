@@ -8,7 +8,16 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 MODEL = "qwen2.5:0.5b"
-TOOLS = ["angles", "tracking", "framing", "protocol", "privacy", "unsupported"]
+TOOLS = [
+    "angles",
+    "tracking",
+    "framing",
+    "protocol",
+    "privacy",
+    "results",
+    "comparison",
+    "unsupported",
+]
 
 
 class Question(BaseModel):
@@ -28,6 +37,11 @@ def choose_tool(question: str):
         (
             "framing",
             r"nobody|no person|not detect|cannot see|can't see|position|lighting|too dark|out of frame",
+        ),
+        ("comparison", r"compar|side.to.side|difference|asymmetr"),
+        (
+            "results",
+            r"result|summary|last trial|performance|how did|score|repetitions|reps|target|my assessment|why.*reject",
         ),
         ("protocol", r"\btug\b|timed up|three metre|3 m|assessment setup|start record"),
     ]
@@ -52,6 +66,8 @@ tracking: landmark counts, visibility, detection rate, FPS, signal quality.
 framing: troubleshoot camera, position, lighting, no person, full body, readiness.
 protocol: how to start or record the supervised TUG assessment, chair or course setup.
 privacy: data, storage, sharing, deleting or consent.
+results: questions about completed trials, counts and performance.
+comparison: questions comparing left and right tasks.
 unsupported: diagnosis, medical advice, risk prediction or unrelated topics.
 Return JSON with key tool.""",
             },

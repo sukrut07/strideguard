@@ -130,7 +130,9 @@ button:disabled {
   width: 100%;
 }
 small {
-  font: 600 12px/1.6 "JetBrains Mono Variable", monospace;
+  font:
+    600 12px/1.6 "JetBrains Mono Variable",
+    monospace;
   text-transform: uppercase;
   letter-spacing: 1.6px;
 }
@@ -323,5 +325,248 @@ video {
 @media (max-width: 800px) {
   .live-grid {
     grid-template-columns: 1fr;
+  }
+}
+.studio {
+  padding: 34px 0;
+}
+.studio h2 {
+  margin: 14px 0 26px;
+}
+.live-grid {
+  grid-template-columns: minmax(292px, 0.78fr) minmax(0, 1.62fr);
+}
+.controls,
+.instrument,
+.paper,
+.assistantbox {
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  min-width: 0;
+}
+.instrument {
+  background: color-mix(in srgb, var(--card) 58%, var(--bg));
+}
+.studio p,
+.studio label,
+.studio summary {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.studio summary {
+  cursor: pointer;
+  color: var(--a);
+}
+.studio label {
+  font-weight: 500;
+}
+.controls button {
+  width: 100%;
+}
+.task,
+.task:hover {
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  margin: 4px 0;
+  padding: 12px;
+}
+.task b {
+  margin-left: auto;
+}
+.task span,
+.hud,
+.stamp,
+.measure b,
+.facts {
+  font-family: "JetBrains Mono Variable", monospace;
+}
+.task[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--a) 9%, transparent);
+  color: var(--a);
+  border-color: var(--a);
+}
+.fields,
+.measure,
+.facts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fields label {
+  flex: 1;
+  min-width: 86px;
+  margin-bottom: 0;
+}
+.scope {
+  position: relative;
+  background: #05121d;
+  min-height: 260px;
+  border: 1px solid #254457;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 16px;
+  display: grid;
+  align-items: center;
+}
+.scope > div:first-child {
+  position: relative;
+}
+.scope video {
+  display: block;
+  background: transparent;
+}
+.reticle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-direction: column;
+  text-align: center;
+  color: #bbcede;
+  background:
+    linear-gradient(#21425544 1px, transparent 1px),
+    linear-gradient(90deg, #21425544 1px, transparent 1px);
+  background-size: 34px 34px;
+  font-size: 13px;
+}
+.reticle svg {
+  color: #59e6c6;
+}
+.hud {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: #081622dd;
+  color: #afffe9;
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 5px;
+}
+.measure > div {
+  flex: 1;
+  min-width: 104px;
+  border-left: 2px solid var(--border);
+  padding-left: 12px;
+}
+.measure span,
+.facts,
+.stamp {
+  font-size: 12px;
+  color: var(--muted);
+}
+.measure b {
+  display: block;
+  font-size: 22px;
+  font-weight: 500;
+}
+.assistantbox,
+.paper {
+  margin-top: 24px;
+}
+.assistantbox hr {
+  margin: 12px 0;
+}
+.assistantbox form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.assistantbox form label {
+  flex: 1;
+  min-width: 180px;
+}
+.resultstrip,
+.trial {
+  border-top: 1px solid var(--border);
+  padding: 20px 0;
+}
+.resultstrip a,
+.trial h3 span {
+  color: var(--a);
+}
+.trial h3 {
+  margin: 10px 0;
+}
+.paper p {
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+.stop {
+  background: #ffaf95;
+}
+progress {
+  accent-color: var(--a);
+}
+@media (max-width: 800px) {
+  .live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls,
+  .paper,
+  .instrument,
+  .assistantbox {
+    padding: 16px;
+  }
+  .scope {
+    min-height: 225px;
+  }
+  .reticle span {
+    max-width: 220px;
+  }
+  .measure > div {
+    min-width: 40%;
+  }
+}
+@media print {
+  @page {
+    margin: 16mm;
+    size: A4;
+  }
+  body {
+    color-scheme: light;
+    --text: #102333;
+    --a: #056556;
+    --muted: #354756;
+    --border: #bdcad3;
+    --card: #fff;
+    --bg: #fff;
+  }
+  .wrap {
+    width: 100%;
+  }
+  .paper,
+  .studio {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .paper h2 {
+    font-size: 26px;
+  }
+  .paper h3 {
+    font-size: 17px;
+  }
+  .paper p {
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  .trial {
+    break-inside: avoid;
+    padding: 12px 0;
+  }
+  .paper small,
+  .facts,
+  .paper .stamp {
+    font-size: 10px;
+  }
+  .paper .no-print {
+    display: none !important;
   }
 }
