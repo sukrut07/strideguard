@@ -15,7 +15,9 @@ def analyse(frames, setup):
     cue = setup["cue"]
     if cue < 0.4 or cue >= t[-1] or np.max(np.diff(t)) > 0.25:
         return reject("Check Go time and frame gaps")
-    valid = np.array(["x" in f for f in frames])
+    valid = np.array(
+        [all(k in f for k in ("x", "tilt", "knee", "feet")) for f in frames]
+    )
     if (
         valid.sum() < 2
         or valid.mean() < 0.9
@@ -27,7 +29,10 @@ def analyse(frames, setup):
 
     def series(key):
         return median_filter(
-            np.interp(t, t[valid], [f[key] for f in frames if key in f]), 3
+            np.interp(
+                t, t[valid], [f[key] for f, ok in zip(frames, valid, strict=True) if ok]
+            ),
+            3,
         )
 
     x = (series("x") - setup["chair"]) / (setup["line"] - setup["chair"])

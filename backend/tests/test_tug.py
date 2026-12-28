@@ -44,3 +44,26 @@ def test_rejection(failure):
         for f in frames:
             f["x"] = 0.2
     assert "reason" in analyse(frames, dict(setup, cue=0 if failure == "no_cue" else 1))
+
+
+def test_insufficient_steps_suppress_gait_metrics():
+    frames = trace()
+    for f in frames:
+        f["feet"] = 0
+    result = analyse(frames, setup)
+    assert "Cadence (steps/min)" not in result["metrics"]
+    assert "Step asymmetry (%)" not in result["metrics"]
+
+
+def test_short_occlusion():
+    frames = trace()
+    del frames[105]["x"]
+    assert analyse(frames, setup)["metrics"]["TUG (s)"] == 12
+
+
+def test_out_of_order_return():
+    frames = trace()
+    for f in frames:
+        if 8.2 < f["t"] < 9.8:
+            f["x"] = 0.2
+    assert "reason" in analyse(frames, setup)
