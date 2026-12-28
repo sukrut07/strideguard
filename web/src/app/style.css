@@ -1,13 +1,13 @@
 @import "tailwindcss";
 :root {
   color-scheme: dark;
-  --bg: #07121f;
-  --card: #0d1d2e;
-  --text: #f4f8fc;
-  --muted: #abbed0;
-  --border: #223547;
-  --a: #59e6c6;
-  --cta: #59e6c6;
+  --bg: #080C11;
+  --card: #151C24;
+  --text: #F4F7FA;
+  --muted: #A8B4C2;
+  --border: #29343F;
+  --a: #57E5C0;
+  --cta: #57E5C0;
 }
 .light {
   color-scheme: light;
@@ -21,7 +21,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Inter Variable", Arial, sans-serif;
+  font-family: "Work Sans Variable", Arial, sans-serif;
   line-height: 1.55;
 }
 .wrap {
@@ -131,7 +131,7 @@ button:disabled {
 }
 small {
   font:
-    600 12px/1.6 "JetBrains Mono Variable",
+    600 12px/1.6 "Work Sans Variable",
     monospace;
   text-transform: uppercase;
   letter-spacing: 1.6px;
@@ -382,7 +382,7 @@ video {
 .stamp,
 .measure b,
 .facts {
-  font-family: "JetBrains Mono Variable", monospace;
+  font-family: "Work Sans Variable", monospace;
 }
 .task[aria-pressed="true"] {
   background: color-mix(in srgb, var(--a) 9%, transparent);
@@ -436,7 +436,7 @@ video {
   font-size: 13px;
 }
 .reticle svg {
-  color: #59e6c6;
+  color: #57E5C0;
 }
 .hud {
   position: absolute;
@@ -602,7 +602,7 @@ progress {
   font-size: 14px;
 }
 .indexband b {
-  font: 500 30px "JetBrains Mono Variable";
+  font: 500 30px "Work Sans Variable";
   color: var(--text);
   letter-spacing: -2px;
 }
@@ -683,7 +683,7 @@ progress {
   background: linear-gradient(115deg, #10394b, #0c2438);
   color: white;
   --muted: #c2d7e2;
-  --a: #59e6c6;
+  --a: #57E5C0;
 }
 .launch h3 {
   margin: 16px 0 0;
@@ -809,9 +809,9 @@ progress {
   top: 10px;
   padding: 8px 14px;
   border-radius: 8px;
-  background: #07121fea;
-  color: #59e6c6;
-  font: 600 19px "JetBrains Mono Variable";
+  background: #080C11ea;
+  color: #57E5C0;
+  font: 600 19px "Work Sans Variable";
 }
 .signal {
   margin: 16px 0;
@@ -853,3 +853,14 @@ progress {
     overflow-wrap: anywhere;
   }
 }
+:root{--surface:#10161D;--raised:#1B242E;--blue:#8CA9FF;--warn:#F5BE63;--danger:#FF737C;--gap:16px;--unit:8px;--radius:16px;--shadow:0 8px 28px #0002;--quick:150ms;--enter:240ms;--focus:3px solid var(--blue);--body:16px;--label:14px;--metric:clamp(32px,3vw,48px);--title:clamp(32px,3.3vw,40px)}
+.light{--surface:#f3f6fa;--raised:#e5edf5;--blue:#3154ad;--warn:#895300;--danger:#ad2435}
+body{font-variant-numeric:tabular-nums;font-size:var(--body)}
+button,.btn{transition:background-color var(--quick),transform var(--quick)}
+:focus-visible{outline:var(--focus)}
+.panel{border-radius:var(--radius)}
+:root.contrast{--muted:#fff;--border:#adbccc;--text:white;--bg:#000}
+:root.light.contrast{--muted:#10161d;--border:#384550;--text:black;--bg:#fff}
+html.large{font-size:118%;zoom:1.12}
+.reduce *,.reduce *:before,.reduce *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+[role=alert]:not(:empty){color:var(--danger)}

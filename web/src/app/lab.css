@@ -130,7 +130,7 @@ main:has(.hero) > .indexband {
 }
 .indexband b {
   font:
-    750 40px "Inter Variable",
+    750 40px "Work Sans Variable",
     sans-serif;
   letter-spacing: -2px;
   color: var(--text);

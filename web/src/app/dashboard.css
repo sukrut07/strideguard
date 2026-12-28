@@ -8,15 +8,15 @@
     max-width: none;
   }
   .spark {
-    --lime: #b8f500;
-    --pine: #206947;
+    --lime: #57E5C0;
+    --pine: #8CA9FF;
     --gray: #79908a;
     --gap: clamp(14px, 1.6vw, 26px);
     grid-template-columns: clamp(212px, 19vw, 280px) minmax(0, 1fr);
     gap: 0;
     padding: 0;
     min-height: 100vh;
-    font-family: "Plus Jakarta Sans Variable", sans-serif;
+    font-family: "Work Sans Variable", sans-serif;
     font-size: 14px;
   }
   .light .spark {
@@ -24,14 +24,14 @@
     --text: #101b15;
     --muted: #516a60;
     --bg: #f5f7f6;
-    --pine: #063321;
+    --pine: #182732;
     --gray: #a6b8b0;
     --border: #e7ece9;
     --a: #135b40;
     --cta: #073322;
   }
   .spark .rail {
-    background: #061e15;
+    background: #10161D;
     color: white;
     margin: 0;
     display: flex;
@@ -66,7 +66,7 @@
   .spark .rail button[aria-pressed="true"],
   .spark .rail button:hover,
   .spark .rail a:hover {
-    background: #122e23;
+    background: #1B242E;
     color: white;
   }
   .spark.collapsed {
@@ -178,7 +178,7 @@
     min-height: 215px;
   }
   .dashcard.startcard {
-    background: #063321;
+    background: #182732;
     color: white;
     display: flex;
     align-items: flex-start;
@@ -232,10 +232,10 @@
     left: 0;
     height: 55px;
     width: 100%;
-    color: #0abe74;
+    color: #57E5C0;
   }
   .trend:last-child svg {
-    color: #ed735a;
+    color: #8CA9FF;
   }
   .key,
   .axis {
