@@ -5,7 +5,7 @@ const browser = await chromium.launch({
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/test.y4m"),
+    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
   ],
 });
 const page = await browser.newPage();
