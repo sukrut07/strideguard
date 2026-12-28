@@ -143,7 +143,7 @@ function Trace({ t }: { t: Trial }) {
           <text
             key={n}
             textAnchor="middle"
-            x={x(n)}
+            x={x(n * t.seconds)}
             y="92"
             fontSize="10"
             fill="currentColor"

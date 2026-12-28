@@ -33,6 +33,10 @@ try {
   await p.locator("input[name=question]").fill("Explain my results");
   await button("Ask local AI").click();
   await p.getByText("Local guide · results", { exact: true }).waitFor();
+  const ticks = await p
+    .locator(".signal svg text")
+    .evaluateAll((nodes) => nodes.map((el) => Number(el.getAttribute("x"))));
+  assert.deepEqual(ticks, [12, 156, 300, 444, 588]);
   await p.pdf({
     path: "../data/StrideGuard-session.pdf",
     format: "A4",
