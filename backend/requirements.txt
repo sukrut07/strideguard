@@ -1,0 +1,12 @@
+av==18.1.1
+fastapi==0.170.1
+httpx==0.28.1
+mediapipe==1.5.0
+numpy==2.4.6
+opencv-contrib-python==5.1.0.95
+pytest==9.2.0
+python-multipart==0.0.37
+ruff==0.17.8
+scipy==1.17.1
+supabase==2.34.3
+uvicorn==0.58.0
