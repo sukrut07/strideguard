@@ -30,3 +30,44 @@ assert.equal(threshold(74, "Women"), 10);
 console.log(
   "Five action traces, tracking loss, interruption and age boundaries passed",
 );
+// Table transcription check and reference boundary tests, separate from video inference.
+const bands = [
+  [60, 14, 12],
+  [65, 12, 11],
+  [70, 12, 10],
+  [75, 11, 10],
+  [80, 10, 9],
+  [85, 8, 8],
+  [90, 7, 4],
+];
+for (const [start, men, women] of bands) {
+  for (const age of [start, start + 4]) {
+    for (const [group, cutoff] of [
+      ["Men", men],
+      ["Women", women],
+    ]) {
+      assert.equal(threshold(age, group), cutoff);
+      const trial = {
+        mode: "CDC chair stand",
+        seconds: 30,
+        hits: [],
+        issue: "",
+      };
+      assert.doesNotMatch(interpret(trial), /Below the CDC|At or above/);
+      for (const count of [cutoff - 1, cutoff]) {
+        const reviewed = { ...trial, review: { age, group, cutoff, count } };
+        assert.match(
+          interpret(reviewed),
+          count < cutoff ? /Below the CDC/ : /At or above/,
+        );
+        assert.doesNotMatch(
+          interpret({ ...reviewed, issue: "Stopped early" }),
+          /Below the CDC|At or above/,
+        );
+      }
+    }
+  }
+}
+console.log(
+  "All CDC age bands, clinician confirmation and suppression checks passed",
+);
