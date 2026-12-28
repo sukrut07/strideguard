@@ -1,0 +1,108 @@
+from pathlib import Path
+
+import av
+import cv2
+import mediapipe as mp
+import numpy as np
+
+from backend.biomechanics.tug import analyse
+
+MODEL = Path("data/pose.task")
+
+
+def features(points, w, h):
+    p = np.array(points)
+    if p[[0, 11, 12, 23, 24, 25, 26, 27, 28], 3].min() < 0.55 or np.any(
+        (p[[0, 27, 28], :2] < 0) | (p[[0, 27, 28], :2] > 1)
+    ):
+        return {}
+    xy = p[:, :2] * [w, h]
+    hips = xy[23:25].mean(0)
+    trunk = hips - xy[11:13].mean(0)
+    angles = []
+    for i in [23, 24]:
+        a, b = xy[i] - xy[i + 2], xy[i + 4] - xy[i + 2]
+        angles.append(
+            np.degrees(
+                np.arccos(
+                    np.clip(
+                        a @ b / max(np.linalg.norm(a) * np.linalg.norm(b), 1e-6), -1, 1
+                    )
+                )
+            )
+        )
+    return {
+        "x": float(hips[0] / w),
+        "knee": round(float(np.mean(angles)), 2),
+        "tilt": round(float(np.degrees(np.arctan2(abs(trunk[0]), trunk[1]))), 2),
+        "feet": float(p[27, 0] - p[28, 0]),
+    }
+
+
+def run(path, setup):
+    vision = mp.tasks.vision
+    opts = vision.PoseLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
+        running_mode=vision.RunningMode.VIDEO,
+        num_poses=2,
+    )
+    frames = []
+    with (
+        av.open(path, format=None, options={"protocol_whitelist": "file"}) as container,
+        vision.PoseLandmarker.create_from_options(opts) as detector,
+    ):
+        stream = container.streams.video[0]
+        if stream.width * stream.height > 9000000:
+            raise ValueError("Resolution")
+        reference = None
+        for f in container.decode(stream):
+            if f.time is None:
+                raise ValueError("Missing timestamps")
+            if not frames:
+                origin = f.time
+            t = round(f.time - origin, 4)
+            if frames and t - frames[-1]["t"] < 0.049:
+                continue
+            if t > 90:
+                return {"reason": "Limit recording to 90 seconds"}
+            rgb = f.to_ndarray(format="rgb24")
+            rotation = getattr(f, "rotation", 0)
+            if rotation:
+                rgb = np.ascontiguousarray(np.rot90(rgb, int(rotation / 90)))
+            h, w = rgb.shape[:2]
+            if w > 960:
+                rgb = cv2.resize(rgb, (960, round(960 * h / w)))
+            gray = cv2.cvtColor(cv2.resize(rgb, (240, 135)), cv2.COLOR_RGB2GRAY)
+            if reference is None:
+                reference = gray.astype("float32")
+            shift, response = cv2.phaseCorrelate(reference, gray.astype("float32"))
+            poses = detector.detect_for_video(
+                mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), round(t * 1000)
+            ).pose_landmarks
+            frame = {"t": t}
+            frames.append(frame)
+            if len(poses) > 1:
+                return {
+                    "reason": "Multiple people detected. Reframe while keeping supervision.",
+                    "frames": frames,
+                }
+            if response > 0.25 and np.linalg.norm(shift) > 5:
+                return {
+                    "reason": "Camera moved. Use a fixed support.",
+                    "frames": frames,
+                }
+            if len(poses) == 1 and gray.mean() > 35:
+                points = [
+                    [
+                        round(v, 4)
+                        for v in (
+                            landmark.x,
+                            landmark.y,
+                            landmark.z,
+                            landmark.visibility,
+                        )
+                    ]
+                    for landmark in poses[0]
+                ]
+                frame.update(points=points, **features(points, w, h))
+    return {**analyse(frames, setup), "frames": frames}

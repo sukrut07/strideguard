@@ -1,0 +1,46 @@
+import numpy as np
+import pytest
+
+from backend.biomechanics.tug import analyse
+
+setup = {"cue": 1, "line": 0.8, "chair": 0.2}
+
+
+def trace():
+    return [
+        {
+            "t": float(t),
+            "x": float(np.interp(t, [0, 3, 7, 8, 12], [0.2, 0.2, 0.8, 0.8, 0.2])),
+            "knee": 100 if t < 2 or t >= 13 else 170,
+            "tilt": 4,
+            "feet": np.sin(t * 10) * 0.08,
+        }
+        for t in np.arange(0, 14, 0.05)
+    ]
+
+
+def test_trace():
+    frames = trace()
+    result = analyse(frames, setup)
+    assert result["metrics"]["TUG (s)"] == 12
+    assert result["metrics"]["Mean walking speed (m/s)"] == 0.75
+    for f in frames:
+        f["x"] = 1 - f["x"]
+    assert (
+        analyse(frames, {"cue": 1, "line": 0.2, "chair": 0.8})["metrics"]
+        == result["metrics"]
+    )
+
+
+@pytest.mark.parametrize("failure", ["gap", "incomplete", "no_walk", "no_cue"])
+def test_rejection(failure):
+    frames = trace()
+    if failure == "gap":
+        for f in frames[50:70]:
+            del f["x"]
+    if failure == "incomplete":
+        frames = frames[:130]
+    if failure == "no_walk":
+        for f in frames:
+            f["x"] = 0.2
+    assert "reason" in analyse(frames, dict(setup, cue=0 if failure == "no_cue" else 1))
