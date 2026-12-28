@@ -33,7 +33,13 @@ export const segments: Record<number, [number, number]> = {
 };
 export function reliable(p?: number[]) {
   return (
-    !!p && p[3] >= 0.55 && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1
+    !!p &&
+    p[3] <= 1 &&
+    p[3] >= 0.55 &&
+    p[0] >= 0 &&
+    p[0] <= 1 &&
+    p[1] >= 0 &&
+    p[1] <= 1
   );
 }
 export function projected(
@@ -41,6 +47,7 @@ export function projected(
   id: number,
   w: number,
   h: number,
+  precise = false,
 ) {
   const pair = segments[id],
     b = points[id];
@@ -50,15 +57,15 @@ export function projected(
     (points[k][1] - b[1]) * h,
   ]);
   if (dirs.some((v) => Math.hypot(...v) < 1)) return;
-  return Math.round(
+  const degrees =
     (Math.acos(
       Math.cos(
         Math.atan2(dirs[0][1], dirs[0][0]) - Math.atan2(dirs[1][1], dirs[1][0]),
       ),
     ) *
       180) /
-      Math.PI,
-  );
+    Math.PI;
+  return precise ? degrees : Math.round(degrees);
 }
 export function contain(width: number, height: number, w: number, h: number) {
   const scale = Math.min(width / w, height / h);

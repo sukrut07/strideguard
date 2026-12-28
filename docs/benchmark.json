@@ -1,0 +1,104 @@
+{
+  "live": {
+    "node": "v24.13.0",
+    "parity": 6208,
+    "cold_us": 285.5419999999995,
+    "features_and_network_us": {
+      "p50": 2.917,
+      "p95": 3.125,
+      "p99": 3.625
+    },
+    "bilateral_tracker_us": {
+      "p50": 6.208,
+      "p95": 6.416,
+      "p99": 7.792
+    }
+  },
+  "gates": {
+    "precision": false,
+    "recall": false,
+    "f1": false,
+    "specificity": false,
+    "accuracy": false,
+    "balanced_accuracy": false,
+    "external": true,
+    "latency": true
+  },
+  "comparison": [
+    [
+      "precision",
+      "40.45",
+      "72.85",
+      "32.41",
+      "80.12"
+    ],
+    [
+      "recall",
+      "61.60",
+      "67.90",
+      "6.30",
+      "10.23"
+    ],
+    [
+      "f1",
+      "48.83",
+      "70.29",
+      "21.46",
+      "43.95"
+    ],
+    [
+      "specificity",
+      "82.58",
+      "95.14",
+      "12.56",
+      "15.21"
+    ],
+    [
+      "accuracy",
+      "79.20",
+      "90.75",
+      "11.55",
+      "14.58"
+    ]
+  ],
+  "saved": {
+    "confusion": [
+      [
+        4955,
+        253
+      ],
+      [
+        321,
+        679
+      ]
+    ],
+    "precision": 0.7285407725321889,
+    "recall": 0.679,
+    "specificity": 0.95142089093702,
+    "accuracy": 0.9075386597938144,
+    "balanced_accuracy": 0.8152104454685101,
+    "f1": 0.7028985507246377,
+    "mcc": 0.6487923711585948,
+    "roc_auc": 0.9196657066052226,
+    "average_precision": 0.6620110752215658,
+    "brier": 0.07999332425799857,
+    "coverage": 1,
+    "false_positive_rate": 0.04857910906298002,
+    "false_negative_rate": 0.32099999999999995
+  },
+  "external": {
+    "rows": 30612,
+    "matches": 54,
+    "rate": 0.0017640141121128968,
+    "activities": {
+      "barbell_dead_row": 8786,
+      "dumbbell_biceps_curls": 6085,
+      "dumbbell_overhead_shoulder_press": 6287,
+      "dumbbell_reverse_lunge": 9454
+    },
+    "false_matches": {
+      "dumbbell_biceps_curls": 49,
+      "dumbbell_overhead_shoulder_press": 5
+    }
+  }
+}

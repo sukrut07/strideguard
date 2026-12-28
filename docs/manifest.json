@@ -1,0 +1,55 @@
+{
+  "sources": [
+    {
+      "file": "kaggle.zip",
+      "dataset": "mrigaankjaswal/exercise-detection-dataset",
+      "license": "CC0 per listing",
+      "transform": "left joint degrees",
+      "splits": [
+        "train",
+        "validation",
+        "test"
+      ]
+    },
+    {
+      "file": "hf.csv",
+      "dataset": "shanover/exercise-mediapipe-4exercise",
+      "license": "unspecified, external research only",
+      "transform": "left cosines to degrees, standardized ankle features zeroed"
+    }
+  ],
+  "kaggle": [
+    {
+      "Jumping Jacks": 2932,
+      "Pull ups": 3802,
+      "Push Ups": 5665,
+      "Russian twists": 2449,
+      "Squats": 2805
+    },
+    {
+      "Jumping Jacks": 590,
+      "Pull ups": 808,
+      "Push Ups": 1274,
+      "Russian twists": 470,
+      "Squats": 558
+    },
+    {
+      "Jumping Jacks": 1042,
+      "Pull ups": 1332,
+      "Push Ups": 1953,
+      "Russian twists": 881,
+      "Squats": 1000
+    }
+  ],
+  "duplicates": 0,
+  "purged": 3472,
+  "external": {
+    "barbell_dead_row": 8786,
+    "dumbbell_biceps_curls": 6085,
+    "dumbbell_overhead_shoulder_press": 6287,
+    "dumbbell_reverse_lunge": 9454
+  },
+  "subjects": null,
+  "recordings": null,
+  "window": 96
+}

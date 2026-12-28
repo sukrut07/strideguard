@@ -19,6 +19,22 @@ export default function Entrance() {
         anchors: true,
       });
       const ctx = gsap.context(() => {
+        gsap.from(
+          ".public .copy h1, .public .copy > p:not(.intro), .public .copy .row",
+          { y: 16, duration: 0.7, stagger: 0.08, ease: "power3.out" },
+        );
+        gsap.from(".portrait span", {
+          scale: 0.65,
+          rotation: -18,
+          duration: 0.85,
+          ease: "back.out(1.6)",
+        });
+        gsap.from(".tiles path", {
+          strokeDasharray: 420,
+          strokeDashoffset: 420,
+          duration: 1.35,
+          ease: "power2.inOut",
+        });
         gsap.from(".tiles>a", {
           y: 20,
           duration: 0.65,

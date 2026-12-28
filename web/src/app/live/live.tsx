@@ -656,7 +656,7 @@ function Studio() {
                 <>
                   <h2>{tab === "Quality" ? "Tracking quality" : "Movement"}</h2>
                   <Signals samples={samples} quality={tab === "Quality"} />
-                  {tab === "Movement" && !timed && <Research reading={r} />}
+                  {tab === "Movement" && !timed && <Research samples={samples} />}
                 </>
               )}
               {tab === "Actions" && (

@@ -443,3 +443,20 @@ header button.ghost {
     min-height: 165px;
   }
 }
+.research strong {
+  display: block;
+  border-radius: 16px;
+  background: #d8f6ef;
+  color: #114941;
+  padding: 12px 16px;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tiles > a {
+    transition: translate .25s ease, box-shadow .25s ease;
+  }
+  .tiles > a:hover, .tiles > a:focus-visible {
+    translate: 0 -4px;
+    box-shadow: 0 12px 28px #103d3914;
+  }
+}
