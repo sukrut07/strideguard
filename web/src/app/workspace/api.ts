@@ -22,6 +22,14 @@ export type Visit = {
   screen?: boolean;
   metrics?: Record<string, number>;
   result?: {
+    summary?: {
+      samples: number;
+      detected: number;
+      usable: number;
+      low: number;
+      high: number;
+      tilt: number;
+    };
     frames?: Frame[];
     reason?: string;
     metrics?: Record<string, number>;

@@ -129,6 +129,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     };
   }, [api, rev, pending]);
   const person = people.find((p) => p.id === selected);
+  const sample = demo && visits.find((v) => v.status === "pose only");
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
@@ -250,6 +251,19 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               </label>
               <button>Save patient</button>
             </form>
+          )}
+          {mode === "Overview" && sample && (
+            <div className="panel">
+              <small>MediaPipe Pose Full · Recorded demo</small>
+              <h3>Squat movement analysis</h3>
+              <p>
+                Review projected knee angles, trunk tilt and landmark tracking
+                on a public test recording.
+              </p>
+              <button onClick={() => open(sample)}>
+                View MediaPipe results
+              </button>
+            </div>
           )}
           {mode === "Overview" && (
             <div className="cards">

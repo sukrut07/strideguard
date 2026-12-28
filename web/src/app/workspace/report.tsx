@@ -47,17 +47,50 @@ export default function Report({ api, id, previous, changed }: Props) {
         {error || "Processing recording… " + (visit?.status || "")}
       </p>
     );
-  const { metrics, reason, events, frames } = visit.result;
+  const { metrics, reason, events, frames, summary } = visit.result;
   const past = previous.find(
     (v) => v.created_at < visit.created_at && v.reviewed && v.metrics,
   );
   return (
     <>
       <small>
-        StrideGuard · Timed Up and Go ·{" "}
+        StrideGuard · {summary ? "MediaPipe Pose Full" : "Timed Up and Go"} ·{" "}
         {new Date(visit.created_at).toLocaleString()}
       </small>
       <h2>Clinician overview</h2>
+      {summary && (
+        <>
+          <p>
+            Demo recording · Squat movement. No timed walk was recorded, so TUG
+            duration and fall-risk screening are unavailable.
+          </p>
+          <div className="cards">
+            <div className="panel">
+              <small>33 landmarks detected</small>
+              <h2>
+                {summary.detected} / {summary.samples}
+              </h2>
+              sampled frames
+            </div>
+            <div className="panel">
+              <small>Mean knee angle range</small>
+              <h2>
+                {summary.low.toFixed(1)}° – {summary.high.toFixed(1)}°
+              </h2>
+              left and right averaged
+            </div>
+            <div className="panel">
+              <small>Peak trunk tilt</small>
+              <h2>{summary.tilt.toFixed(1)}°</h2>from image vertical
+            </div>
+          </div>
+          <p>
+            Angles were measurable in {summary.usable} samples. These are
+            two-dimensional projections. Check the highlighted frames for camera
+            perspective and joint visibility.
+          </p>
+        </>
+      )}
       {reason && (
         <div className="panel">
           <b>Measurement unavailable · {visit.status}</b>

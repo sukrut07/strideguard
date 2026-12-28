@@ -72,3 +72,14 @@ Alternatively use `docker compose up --build` after downloading the model and co
 | scripts and data | Asset acquisition and ignored local downloads |
 
 Read the [protocol and interpretation guide](docs/measurements.md), [verification record](docs/verification.md) and [operations guide](docs/operations.md) before evaluating the product.
+
+## Run the MediaPipe demonstration
+
+With the local environment configured and no Supabase settings, run the following from the project root. The clip is a public TensorFlow.js test recording. Each run saves a fresh local observation.
+
+```sh
+curl -fLsS https://raw.githubusercontent.com/tensorflow/tfjs-models/master/pose-detection/test_data/pose_squats.mp4 -o data/pose_squats.mp4
+.venv/bin/python -m backend.demo
+```
+
+Open or refresh the doctor dashboard and choose **View MediaPipe results**. Inspect the measured angles and select a timestamp to seek to its source sample. Use Print / Save PDF to export the report. The demo cannot issue a TUG screen because the clip contains squats without a measured walking course or a Go cue.

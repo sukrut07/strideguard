@@ -41,3 +41,22 @@ def test_camera_rejection(tmp_path, condition):
         str(path), {"cue": 0.5, "chair": 0.2, "line": 0.8, "mime": "video/mp4"}
     )
     assert ("Low light" if condition == "dark" else "Camera moved") in result["reason"]
+
+
+@pytest.mark.skipif(
+    not Path("data/pose_squats.mp4").exists(), reason="Requires research clip"
+)
+def test_demo_summary(tmp_path, monkeypatch):
+    from backend.demo import sample
+    from backend.store import Store
+
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    db = Store()
+    db.root = tmp_path
+    visit = sample(db)
+    result = visit["result"]
+    summary = result["summary"]
+    assert 0 < summary["usable"] <= summary["detected"] <= summary["samples"]
+    assert "metrics" not in result and visit["status"] == "pose only"
+    assert summary["low"] == min(f["knee"] for f in result["frames"] if "knee" in f)

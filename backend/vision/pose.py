@@ -124,4 +124,27 @@ def run(path, setup):
             "frames": frames,
             "reason": "Low light. Increase even lighting and repeat.",
         }
+    if setup.get("pose_only"):
+        usable = [f for f in frames if "knee" in f]
+        if not usable:
+            return {"reason": "No usable geometry", "frames": frames}
+        low = min(usable, key=lambda f: f["knee"])
+        high = max(usable, key=lambda f: f["knee"])
+        tilt = max(usable, key=lambda f: f["tilt"])
+        return {
+            "frames": frames,
+            "summary": {
+                "samples": len(frames),
+                "detected": sum(len(f.get("points", [])) == 33 for f in frames),
+                "usable": len(usable),
+                "low": low["knee"],
+                "high": high["knee"],
+                "tilt": tilt["tilt"],
+            },
+            "events": {
+                "Minimum knee angle": low["t"],
+                "Maximum knee angle": high["t"],
+                "Peak trunk tilt": tilt["t"],
+            },
+        }
     return {**analyse(frames, setup), "frames": frames}

@@ -24,7 +24,7 @@ TEST_CAMERA=1 node tests/workflow.mjs
 
 | Check | Outcome |
 |---|---|
-| Python | 14 tests passed with optional research dependencies and assets. One Starlette TestClient deprecation warning. |
+| Python | 15 tests passed with optional research dependencies and assets. One Starlette TestClient deprecation warning. |
 | Real pose clips | Google Full detected 33 points on 60/60 sampled frames of pose_1 and 65/65 of pose_squats. LiteRT Full also detected 33 on 60/60 for pose_1. Both clips failed the seated start check. Detection count does not measure joint accuracy. |
 | Additional media | The SAIL-TUG public GIF and OpenCV vtest.avi triggered multiple-person rejection. No valid real TUG duration was established. |
 | Synthetic tests | Controlled feature sequences exercised timing, speed, mirrored direction, insufficient steps, occlusion, jumps, missing cue and incomplete trials. Encoded dark and shifting texture clips exercised real video rejection. Screening boundary tests use explicitly constructed database records. |
