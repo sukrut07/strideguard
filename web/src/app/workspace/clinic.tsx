@@ -9,18 +9,21 @@ const Report = dynamic(() => import("./report"), {
   loading: () => <p>Opening evidence…</p>,
 });
 export default function Clinic() {
-  const [token, set] = useState(""),
+  const [account, accountChanged] = useState("demo"),
+    [token, set] = useState(""),
     [message, msg] = useState(""),
     [busy, wait] = useState(false);
   useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, s) =>
-      set(s?.access_token || ""),
-    );
+    const listener = cloud?.auth.onAuthStateChange((_, s) => {
+      accountChanged(s?.user.id || "demo");
+      set(s?.access_token || "");
+    });
     return () => listener?.data.subscription.unsubscribe();
   }, []);
   if (token)
     return (
       <Workspace
+        key={account}
         token={token}
         logout={() => {
           set("");

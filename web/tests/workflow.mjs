@@ -34,7 +34,14 @@ try {
     await click("Enable camera");
     await page.getByText("Full body visible").waitFor();
     console.log("Live landmark check passed");
-    await click("Cancel");
+    await click("Record and cue");
+    await page.waitForTimeout(3400);
+    await click("Stop recording");
+    await page.getByText("Use playback position").waitFor();
+    await page.waitForFunction(
+      () => document.querySelector("video")?.readyState >= 2,
+    );
+    console.log("Recorded preview decoded");
   }
   await page
     .locator("input[type=file]")

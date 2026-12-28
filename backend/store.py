@@ -35,14 +35,21 @@ class Store:
             if table == "assessments" and "id" not in filters
             else "*"
         )
-        return (
-            self.db.table(table)
-            .select(columns)
-            .match(filters)
-            .order("created_at", desc=True)
-            .execute()
-            .data
-        )
+        records = []
+        while True:
+            page = (
+                self.db.table(table)
+                .select(columns)
+                .match(filters)
+                .order("created_at", desc=True)
+                .order("id")
+                .range(len(records), len(records) + 249)
+                .execute()
+                .data
+            )
+            records.extend(page)
+            if len(page) < 250:
+                return records
 
     def get(self, table, owner, id):
         rows = self.rows(table, owner, id=id)

@@ -240,6 +240,11 @@ function Replay({
   return (
     <>
       <h3>Timestamped evidence</h3>
+      <p className="hidden print:block">
+        {Object.entries(events || {})
+          .map(([label, t]) => label + " " + t.toFixed(2) + " s")
+          .join(" · ")}
+      </p>
       <div className="row">
         {Object.entries(events || {}).map(([name, t]) => (
           <button
