@@ -9,3 +9,4 @@ node_modules/
 web/public/vision/
 .DS_Store
 *.tsbuildinfo
+web/next-env.d.ts
