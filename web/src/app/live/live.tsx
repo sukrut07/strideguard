@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffectEvent, useEffect, useState, useRef } from "react";
 import { monitor, type Reading } from "../workspace/detector";
-import { client, demo } from "../workspace/api";
+import { client, demo, cloud } from "../workspace/api";
 import {
   Maximize,
   Minimize,
@@ -97,6 +97,26 @@ function explain(
   return r.advice;
 }
 export default function Live() {
+  const [owner, setOwner] = useState(demo ? "demo" : "");
+  useEffect(() => {
+    const listener = cloud?.auth.onAuthStateChange((_, session) =>
+      setOwner(session?.user.id || ""),
+    );
+    return () => listener?.data.subscription.unsubscribe();
+  }, []);
+  if (!owner)
+    return (
+      <section className="narrow">
+        <h1>Live detection</h1>
+        <p>Open your clinician workspace to sign in before using the camera.</p>
+        <Link className="btn" href="/workspace">
+          Open workspace
+        </Link>
+      </section>
+    );
+  return <Studio key={owner} />;
+}
+function Studio() {
   const video = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const [active, start] = useState(false),
@@ -305,7 +325,7 @@ export default function Live() {
     }
   }
   const ready = reading && signal(task, reading) !== undefined;
-  if (!demo) return <Link href="/workspace">Return to workspace</Link>;
+
   const r = reading;
   const feet = [27, 28, 29, 30, 31, 32].every((i) => reliable(r?.points[i]));
   const stats = {
@@ -831,42 +851,49 @@ export default function Live() {
                       </button>
                     ))}
                   </div>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const question = String(
-                        new FormData(e.currentTarget).get("question"),
-                      ).trim();
-                      if (!question) return;
-                      wait(true);
-                      try {
-                        const result = await client("")<{
-                          tool: Tool;
-                          model: string;
-                        }>("/coach", "POST", { question });
-                        choose(result.tool);
-                        label(result.model + " · " + result.tool);
-                      } catch (err) {
-                        choose("framing");
-                        label("Offline · " + String(err));
-                      } finally {
-                        wait(false);
-                      }
-                    }}
-                  >
-                    <label>
-                      Ask about this session
-                      <input
-                        required
-                        maxLength={240}
-                        name="question"
-                        placeholder="How well am I being tracked?"
-                      />
-                    </label>
-                    <button disabled={busy}>
-                      {busy ? "Checking…" : "Ask local AI"}
-                    </button>
-                  </form>
+                  {demo ? (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const question = String(
+                          new FormData(e.currentTarget).get("question"),
+                        ).trim();
+                        if (!question) return;
+                        wait(true);
+                        try {
+                          const result = await client("")<{
+                            tool: Tool;
+                            model: string;
+                          }>("/coach", "POST", { question });
+                          choose(result.tool);
+                          label(result.model + " · " + result.tool);
+                        } catch (err) {
+                          choose("framing");
+                          label("Offline · " + String(err));
+                        } finally {
+                          wait(false);
+                        }
+                      }}
+                    >
+                      <label>
+                        Ask about this session
+                        <input
+                          required
+                          maxLength={240}
+                          name="question"
+                          placeholder="How well am I being tracked?"
+                        />
+                      </label>
+                      <button disabled={busy}>
+                        {busy ? "Checking…" : "Ask local AI"}
+                      </button>
+                    </form>
+                  ) : (
+                    <p>
+                      Local AI offline in hosted mode. Choose a question above
+                      for on-device guidance.
+                    </p>
+                  )}{" "}
                   <p role="status" className="accent">
                     {agent}
                   </p>

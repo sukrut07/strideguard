@@ -226,12 +226,10 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           <Activity />
           StrideGuard
         </Link>
-        {demo && (
-          <Link href="/live" title="Live Detection">
-            <ScanLine size={18} />
-            Live Detection
-          </Link>
-        )}
+        <Link href="/live" title="Live Detection">
+          <ScanLine size={18} />
+          Live Detection
+        </Link>
         {routes.map((m, i) => {
           const Icon = [
             LayoutDashboard,
@@ -255,12 +253,10 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             </button>
           );
         })}
-        {demo && (
-          <Link href="/live#assistant" title="AI Assistant">
-            <MessagesSquare size={18} />
-            AI Assistant
-          </Link>
-        )}
+        <Link href="/live#assistant" title="AI Assistant">
+          <MessagesSquare size={18} />
+          AI Assistant
+        </Link>
         <Link href="/methodology" title="Methodology">
           <BookOpen size={18} />
           Methodology
