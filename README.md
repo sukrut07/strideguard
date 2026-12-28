@@ -11,3 +11,65 @@ Supervised Timed Up and Go video review for clinicians. Research software. Keep 
 5. Verify builds, inference and workflow. Before clinical use, validate timing against independent raters across cameras, mobility aids, lighting and populations. Measure rejection rates and subgroup errors as well as agreement.
 
 See the [CDC protocol](https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf). The older-adult screening threshold requires a valid supervised test. A shorter time cannot rule out a fall.
+
+## Run locally
+
+Requirements include Python 3.11, uv, Node 24, npm, curl and shasum. Start at the repository root. The tested machine used macOS on Apple Silicon. Download model weights before starting either service.
+
+```sh
+uv venv --python 3.11
+uv pip install -r backend/requirements.txt
+sh scripts/assets.sh
+npm ci --prefix web
+npm run assets --prefix web
+```
+
+For an isolated demo use two terminals. Keep both services on loopback. Use synthetic IDs and only public or appropriately authorised recordings. The demo token is a shared password for one local workspace. Files under data/demo are unencrypted. No demo records are prepopulated.
+
+```sh
+# Terminal A
+umask 077
+openssl rand -hex 24 > data/test-token
+LOCAL_DEMO_TOKEN=$(cat data/test-token) .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --no-access-log
+```
+
+```sh
+# Terminal B
+NEXT_PUBLIC_DEMO=true npm run dev --prefix web -- -H 127.0.0.1
+```
+
+Open [the local workspace](http://localhost:3000/workspace). Enter the contents of data/test-token. Use localhost in the browser to match the API origin policy. When finished, delete test patients from Patient history, stop both processes and discard the token. Rotating the token leaves existing local files intact.
+
+## Supabase and deployment
+
+1. Use a dedicated development project. Apply both SQL files from supabase/migrations in numeric order through the SQL editor or your migration runner. Leave supabase/tests out of the hosted database. Confirm that recordings is private, upload size meets the intended limit and email confirmation redirects to your origin.
+2. Copy .env.example to .env. Set SUPABASE_URL and the server-only SUPABASE_SERVICE_ROLE_KEY. Copy just the NEXT_PUBLIC entries into web/.env.local for native Next.js. Use the same project URL and its public key. Set NEXT_PUBLIC_SITE_URL to the canonical origin without a trailing slash, WEB_ORIGIN to the browser origin and NEXT_PUBLIC_API to the browser-accessible HTTPS API origin.
+3. Unset LOCAL_DEMO_TOKEN and NEXT_PUBLIC_DEMO. Start the API with the command below. Build after changing public settings. Confirm a new user can register, confirm email and sign in. For a restricted deployment provision clinician accounts externally and disable open sign-ups at the provider.
+4. Use separate test accounts to exercise access denial for patients, clips, review notes and exports before any deployment. See [operations](docs/operations.md) for remaining controls.
+
+```sh
+set -a
+. ./.env
+set +a
+.venv/bin/uvicorn backend.main:app --no-access-log
+# In a separate terminal
+npm run build --prefix web
+npm start --prefix web
+```
+
+Alternatively use `docker compose up --build` after downloading the model and configuring .env. Compose reads the public Supabase URL from SUPABASE_URL. It binds both exposed ports to loopback for a local reverse proxy. The containers have not been executed on this machine.
+
+## Repository guide
+
+| Area | Responsibility |
+|---|---|
+| web/src/app | Public metadata, responsive home, guides and theme |
+| web/src/app/workspace | Session boundary, overview, directory, review queue, capture, timeline and report |
+| web/src/components | shadcn/ui button and React Bits BlurText with upstream licences in web |
+| backend/main.py and store.py | Authenticated API, storage operations and background analysis |
+| backend/vision and biomechanics | Video decoding, tracking, phase gates and measurements |
+| backend/ml | Optional offline analysis of paired timing error |
+| supabase | Migrations and disposable database isolation checks |
+| scripts and data | Asset acquisition and ignored local downloads |
+
+Read the [protocol and interpretation guide](docs/measurements.md), [verification record](docs/verification.md) and [operations guide](docs/operations.md) before evaluating the product.
