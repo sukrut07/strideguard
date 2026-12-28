@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
   args: [
+    "--use-fake-ui-for-media-stream",
     "--use-fake-device-for-media-stream",
     "--use-file-for-fake-video-capture=" + resolve("../data/pose.y4m"),
   ],
@@ -13,15 +14,23 @@ try {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const url = "http://localhost:3000/live";
-  await p.context().grantPermissions([], { origin: "http://localhost:3000" });
-  await p.goto(url);
+  await p.goto(url, { waitUntil: "networkidle" });
+  // Stub just one permission refusal. All subsequent media and inference are real.
+  await p.evaluate(() => {
+    const media = navigator.mediaDevices;
+    const original = media.getUserMedia;
+    media.getUserMedia = async () => {
+      media.getUserMedia = original;
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await click("Enable Camera");
   await p
     .getByRole("alert")
     .filter({ hasText: /allow camera/i })
     .waitFor();
-  await p.context().grantPermissions(["camera"]);
+
   await p.route("**/pose.task", (route) =>
     route.fulfill({ status: 404, body: "" }),
   );
