@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { cloud, client, demo, type Patient, type Visit } from "./api";
 const Capture = dynamic(() => import("./capture"), {
@@ -154,6 +155,11 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             ? "Doctor dashboard · local demo · test data only"
             : "Clinical workspace"}
         </small>
+        {demo && (
+          <Link className="btn" href="/live">
+            Live detector
+          </Link>
+        )}
         {["Overview", "Patients", "Review queue"].map((m) => (
           <button className="ghost" key={m} onClick={() => go(m)}>
             {m}
@@ -278,6 +284,11 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                 </div>
               ))}
             </div>
+          )}
+          {demo && (
+            <Link className="btn" href="/live">
+              Live detector
+            </Link>
           )}
           {["Overview", "Patients"].includes(mode) && (
             <>

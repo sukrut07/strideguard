@@ -83,3 +83,17 @@ curl -fLsS https://raw.githubusercontent.com/tensorflow/tfjs-models/master/pose-
 ```
 
 Open or refresh the doctor dashboard and choose **View MediaPipe results**. Inspect the measured angles and select a timestamp to seek to its source sample. Use Print / Save PDF to export the report. The demo cannot issue a TUG screen because the clip contains squats without a measured walking course or a Go cue.
+
+## Live camera and local assistant
+
+Open [Live detector](http://localhost:3000/live) from the local doctor dashboard. Click Start camera and grant video permission. No microphone is requested on this page. Switching tabs stops the preview. The separate consented TUG recorder uses the same detector with microphone access for cue review.
+
+For free-text questions run Ollama on the same computer as FastAPI and install its small local model once.
+
+```sh
+ollama pull qwen2.5:0.5b
+```
+
+The camera assistant provides continuous framing feedback. Try “How well am I being tracked?” or “What are my knee angles?”. Local rules handle common setup, privacy and safety questions. Other questions go through FastAPI to the loopback Ollama endpoint. Qwen selects a diagnostic tool from a fixed list. The browser computes responses from the current camera readings. Model output cannot supply angle values or trigger recording. Selection can be incorrect. Use the manual check buttons if necessary. Do not enter patient details. Questions go to the local service, while camera images stay in the browser on this page.
+
+Coverage means the proportion of analysed frames with one visible body, adequate lighting and key joints in view. Visibility uses a 0.55 threshold. The detector measures projected angles from image coordinates, so camera perspective matters. The page cannot determine clinical validity or whether walking is safe.

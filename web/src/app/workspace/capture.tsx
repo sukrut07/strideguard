@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useEffect, useState } from "react";
 import type { Requester, Visit } from "./api";
-import { draw } from "./skeleton";
+import { monitor } from "./detector";
 type Props = { api: Requester; patient: string; done: (v: Visit) => void };
 export default function Capture(props: Props) {
   const [consent, set] = useState(false);
@@ -37,6 +37,7 @@ function Recorder({ api, patient, done }: Props) {
     [live, L] = useState(false),
     [recording, R] = useState(false),
     [status, S] = useState(""),
+    [advice, help] = useState(""),
     [error, E] = useState(""),
     [busy, B] = useState(false),
     [chair, A] = useState(0.2),
@@ -55,105 +56,30 @@ function Recorder({ api, patient, done }: Props) {
   }, [file]);
   useEffect(() => {
     if (!live) return;
-    let active = true,
-      stream: MediaStream | undefined,
-      frame = 0;
-    const v = video.current!,
-      canvas = overlay.current!;
-    let model: import("@mediapipe/tasks-vision").PoseLandmarker | undefined;
-    async function start() {
-      try {
-        if (
-          !navigator.mediaDevices ||
-          !window.MediaRecorder ||
-          !window.speechSynthesis
-        )
-          throw Error("Use a supported HTTPS browser or upload a recording.");
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 } },
-          audio: true,
-        });
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        v.srcObject = stream;
-        await v.play();
-        const { FilesetResolver, PoseLandmarker } =
-          await import("@mediapipe/tasks-vision");
-        model = await PoseLandmarker.createFromOptions(
-          await FilesetResolver.forVisionTasks("/vision"),
-          {
-            baseOptions: { modelAssetPath: "/vision/pose.task" },
-            runningMode: "VIDEO",
-            numPoses: 2,
-          },
-        );
-        if (!active) {
-          model.close();
-          return;
-        }
-        canvas.width = v.videoWidth;
-        canvas.height = v.videoHeight;
-        const probe = document.createElement("canvas");
-        probe.width = 32;
-        probe.height = 20;
-        const ctx = probe.getContext("2d")!;
-        let last = 0;
-        function detect(now: number) {
-          if (!active) return;
-          if (now - last > 100 && v.readyState >= 2) {
-            last = now;
-            ctx.drawImage(v, 0, 0, 32, 20);
-            const data = ctx.getImageData(0, 0, 32, 20).data;
-            const light =
-              data.reduce((a, b, i) => (i % 4 === 3 ? a : a + b), 0) / 1920;
-            const poses = model!.detectForVideo(v, now).landmarks;
-            const points = poses[0]?.map((p) => [p.x, p.y, p.z, p.visibility]);
-            draw(canvas, points);
-            S(
-              light < 35
-                ? "Increase lighting"
-                : poses.length > 1
-                  ? "Multiple people visible"
-                  : !points
-                    ? "No participant detected"
-                    : [0, 11, 12, 23, 24, 25, 26, 27, 28].some(
-                          (i) =>
-                            points[i][3] < 0.55 ||
-                            points[i][1] > 0.98 ||
-                            points[i][1] < 0.02,
-                        )
-                      ? "Show the full body including both feet"
-                      : "Full body visible",
-            );
-          }
-          frame = requestAnimationFrame(detect);
-        }
-        detect(performance.now());
-      } catch (e) {
-        if (active) {
-          E(
-            "Camera or model unavailable. Check camera and microphone access. " +
-              String(e),
-          );
-          L(false);
-        }
-      }
-    }
-    void start();
+    const stop = monitor(
+      video.current!,
+      overlay.current!,
+      true,
+      (r) => {
+        S(r.status);
+        help(r.advice);
+      },
+      (message) => {
+        E(message);
+        L(false);
+        R(false);
+      },
+    );
+    const timeout = timer;
     return () => {
-      active = false;
-      cancelAnimationFrame(frame);
-      clearTimeout(timer.current);
-      stream?.getTracks().forEach((t) => t.stop());
-      model?.close();
-      v.srcObject = null;
-      draw(canvas);
+      clearTimeout(timeout.current);
+      stop();
     };
   }, [live]);
   function record() {
     try {
+      if (!window.MediaRecorder || !window.speechSynthesis)
+        throw Error("Recording or speech unavailable. Upload a clip instead.");
       const parts: Blob[] = [];
       const r = (rec.current = new MediaRecorder(
         video.current!.srcObject as MediaStream,
@@ -279,6 +205,7 @@ function Recorder({ api, patient, done }: Props) {
           {live && (
             <>
               <p role="status">{status}</p>
+              <p>{advice}</p>
               <label>
                 <input
                   type="checkbox"

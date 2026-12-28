@@ -48,3 +48,14 @@ Native OpenCV and PyAV libraries emitted duplicate Objective-C class warnings on
 Collect consented side-view TUG recordings with independently timed Go and seat contact. Separate participants across development and evaluation sets. Have two blinded reviewers annotate transitions and adjudicate disagreements. Report absolute timing error, signed bias, limits of agreement, rejection fraction, missed turns and inter-rater variability. Stratify by camera, mobility aid and supervision visibility. Compare cadence with labelled contacts before clinical interpretation.
 
 For paired visits run `.venv/bin/python -m backend.ml.audit path/to/paired.csv`. Required columns are participant, estimate_s, stopwatch_s, coverage, median_visibility, fps, path_fraction and mean_luminance. Supply measured quality features and pseudonymous groups. Five participant groups are the minimum for the cross-validation splitter. A useful study requires a separately justified sample size. The offline XGBoost model estimates absolute timing disagreement. SHAP summarises feature contributions on held-out groups. Only synthetic smoke tests were performed. No output from this experiment affects a patient report.
+
+## Live assistant regression
+
+The expanded backend suite passed 20 tests. With the local API, web server, Ollama model and test.y4m fixture already available, run the following from web.
+
+```sh
+node tests/live.mjs
+TEST_CAMERA=1 node tests/workflow.mjs
+```
+
+Chromium replayed a real squat recording through a virtual camera. Verified visible joint measurements, automatic framing guidance, real Ollama routing to angles and tracking, four explicit question rules and camera release. The consented recorder also passed the preview and upload workflow. These checks do not validate clinical accuracy, sustained frame rate, or the user's physical camera permissions.
