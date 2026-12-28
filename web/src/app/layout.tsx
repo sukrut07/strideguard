@@ -6,7 +6,7 @@ import "./lab.css";
 import { Activity } from "lucide-react";
 import Theme from "./theme";
 import { site, library } from "./library";
-import { Button } from "../components/ui/button";
+
 const title = "StrideGuard | Video gait analysis and mobility review";
 const description =
   "Review supervised Timed Up and Go recordings, inspect movement phases and compare rehabilitation visits.";
@@ -17,6 +17,17 @@ export const metadata = {
   openGraph: { title, description, type: "website" },
   twitter: { card: "summary_large_image", title, description },
 };
+const nav = [
+  ["Product", "/#product"],
+  ["How it works", "/#how"],
+  ["Assessments", "/#assessments"],
+  ["Research", "/#research"],
+  ["Documentation", "/documentation"],
+].map(([name, href]) => (
+  <Link key={name} href={href}>
+    {name}
+  </Link>
+));
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -30,17 +41,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Activity />
               StrideGuard
             </Link>
-            <nav>
-              <Link href="/">Home</Link>
-              <Link href="/#features">Workflow</Link>
-              <Link href="/#metrics">Metrics</Link>
-              <Link href="/methodology">Methodology</Link>
-              <Link href="/rehabilitation">Rehabilitation</Link>
-            </nav>
+            <nav>{nav}</nav>
             <Theme />
-            <Button asChild className="btn">
-              <Link href="/workspace">Doctor dashboard ↗</Link>
-            </Button>
+            <Link className="ghost btn" href="/workspace">
+              Launch workspace
+            </Link>
+            <Link className="btn" href="/live">
+              Try live detection
+            </Link>
+            <details>
+              <summary>Menu</summary>
+              <div>
+                {nav}
+                <Link href="/workspace">Launch workspace</Link>
+                <Link href="/live">Try live detection</Link>
+              </div>
+            </details>
           </div>
         </header>
         <main className="wrap" id="main">

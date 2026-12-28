@@ -1,6 +1,41 @@
 export const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const library = [
   [
+    "documentation",
+    "Documentation",
+    "Using StrideGuard",
+    "Start Live Detection opens a temporary camera session. Choose Enable Camera after obtaining consent. Use Quality to check visibility, Joints to inspect a landmark and Actions to configure a trial. A tone follows the countdown. Save the session report before leaving.",
+    "For a recorded Timed Up and Go, open the workspace, register a test code and choose New assessment. Confirm consent and supervision. Record or upload a video, align the markers and check the Go timestamp before processing. Review the evidence before confirming any result.",
+  ],
+  [
+    "pose-estimation",
+    "Human pose estimation",
+    "What the skeleton represents",
+    "Pose Landmarker Full estimates 33 landmarks from an image. The overlay follows the video frame, including when the preview is mirrored. Select a joint to see its visibility estimate and recent coordinates.",
+    "Angles use the camera plane. Turning away from the camera, hidden joints or foreshortening can change a projected angle without an equivalent change in the body. Compare the overlay with the original video.",
+  ],
+  [
+    "functional-mobility",
+    "Functional mobility",
+    "Breaking a task into observable movements",
+    "A chair rise, a short walk and a turn all contribute to everyday mobility. Reviewing individual phases can help a clinician identify where extra time was spent.",
+    "Use the same chair, course and usual aid when comparing visits. Document any assistance or interruptions. Review a change with the care team before drawing clinical conclusions.",
+  ],
+  [
+    "limitations",
+    "Clinical limitations",
+    "When to withhold interpretation",
+    "A clear camera image cannot establish safety, balance capacity or a diagnosis. Missing landmarks, an unverified cue or an incomplete path can prevent a valid measurement.",
+    "Use the original recording and independent timing. If a supervisor needs to assist, stop the trial. Treat an unscored attempt as missing evidence and document why it stopped.",
+  ],
+  [
+    "camera-setup",
+    "Camera setup",
+    "Fit the entire participant into the frame",
+    "Use a stable, level camera with even front lighting. Include the head, heels and toes as well as the chair and measured course. Move the camera farther away if the subject leaves the frame.",
+    "Use a side view for projected knee movement. Select the camera in Settings before starting. Black bars preserve the original proportions. If another person is detected, keep the supervisor beside the participant and use direct observation if needed.",
+  ],
+  [
     "chair-stand",
     "Chair stand",
     "How many times can a person stand in 30 seconds?",

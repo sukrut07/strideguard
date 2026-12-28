@@ -44,7 +44,32 @@ export default async function Page(p: Props) {
           }),
         }}
       />
-      <small>{title}</small>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "StrideGuard",
+                item: site + "/",
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: title,
+                item: site + "/" + slug,
+              },
+            ],
+          }),
+        }}
+      />
+      <small>
+        <Link href="/">StrideGuard</Link> / {title}
+      </small>
       <h1>{heading}</h1>
       {body.map((t) => (
         <p key={t}>{t}</p>
@@ -65,6 +90,17 @@ export default async function Page(p: Props) {
         ↗
       </Link>
       <hr />
+      {slug === "documentation" && (
+        <ul>
+          {library
+            .filter((a) => a[0] !== slug)
+            .map((a) => (
+              <li key={a[0]}>
+                <Link href={"/" + a[0]}>{a[1]} →</Link>
+              </li>
+            ))}
+        </ul>
+      )}
       <Link className="btn" href="/workspace">
         Open workspace →
       </Link>

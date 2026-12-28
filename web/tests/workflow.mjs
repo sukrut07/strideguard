@@ -18,7 +18,7 @@ const click = (name) => page.getByText(name, { exact: true }).first().click();
 try {
   await page.goto("http://localhost:3000");
   await page.screenshot({ path: "/tmp/stride-home.png" });
-  await click("Open workspace");
+  await click("Explore Dashboard");
   await click("Register patient");
   await page.getByLabel("Patient code").fill("TEST-" + Date.now());
   await click("Save patient");

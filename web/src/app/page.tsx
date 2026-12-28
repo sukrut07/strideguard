@@ -1,22 +1,33 @@
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ArrowRight,
   Video,
   ScanLine,
-  Layers,
-  Timer,
-  Move,
   ChartSpline,
-  ClipboardCheck,
-  ArrowRight,
+  Timer,
+  Activity,
+  Footprints,
+  Move,
 } from "lucide-react";
-import BlurText from "../components/BlurText";
 import Figure from "./figure";
-import { site, library } from "./library";
+import Walkthrough from "./walkthrough";
+import { site } from "./library";
 export const metadata = { alternates: { canonical: "/" } };
+function Links() {
+  return (
+    <div className="row">
+      <Link className="btn" href="/live">
+        Start Live Detection <ArrowRight size={18} />
+      </Link>
+      <Link className="btn ghost" href="/workspace">
+        Explore Dashboard
+      </Link>
+    </div>
+  );
+}
 export default function Home() {
   return (
-    <>
+    <div className="public">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -30,118 +41,175 @@ export default function Home() {
           }),
         }}
       />
-      <section className="hero">
+      <section className="hero" id="product">
         <div>
-          <h1>Assess mobility through computer vision</h1>
+          <small>
+            <span className="dot" />
+            Clinical biomechanics
+          </small>
+          <h1>
+            Every movement <em>tells a story.</em>
+          </h1>
           <p>
-            Guide timed movements with a phone or webcam. Review gait, joint
-            angles and changes across supervised visits.
+            Turn ordinary camera recordings into measurable insights about gait,
+            balance and functional mobility.
           </p>
-          <div className="row">
-            {!process.env.NEXT_PUBLIC_SUPABASE_URL && (
-              <Link className="btn" href="/live">
-                Live assessment <ArrowRight size={18} />
-              </Link>
-            )}
-            <Link href="/workspace">Open workspace</Link>
-          </div>
+          <Links />
         </div>
-        <div className="art" aria-hidden="true">
-          <Figure />
-        </div>
+        <Figure />
       </section>
-      <div className="indexband">
-        {[
-          { Icon: ScanLine, n: 33, title: "Pose landmarks" },
-          { Icon: Move, n: 5, title: "Timed movements" },
-          { Icon: Timer, n: 3, title: "Action plans" },
-          { Icon: Layers, n: library.length, title: "Clinical guides" },
-        ].map(({ Icon, n, title }) => (
-          <div key={title}>
-            <Icon />
-            <b>{n}</b>
-            {title}
-          </div>
-        ))}
-      </div>
-      <section id="features">
-        <small>01 / Clinical workflow</small>
-        <h2>
-          <BlurText text="From recording to review" delay={45} />
-        </h2>
-        <div className="cards">
+      <section id="how">
+        <small>01 / Workflow</small>
+        <h2>From camera to clinical review</h2>
+        <div className="three">
           {[
             [
               Video,
+              "Set up",
+              "Position a fixed phone or webcam so the entire participant and course stay visible.",
+              "camera-setup",
+            ],
+            [
               ScanLine,
-              Layers,
-              Timer,
-              Move,
-              "Capture a walk",
-              "Mark a measured three-metre path. Record with live framing guidance or upload a clip.",
-              "timed-up-and-go",
+              "Track movement",
+              "Inspect 33 estimated landmarks. Check light and visibility before a trial.",
+              "pose-estimation",
             ],
             [
               ChartSpline,
-              "Inspect the movement",
-              "Follow a skeleton overlay, step through sampled frames and check phase boundaries.",
-              "gait-analysis",
+              "Review evidence",
+              "Check event times, compare visits and add observations to a printable report.",
+              "methodology",
             ],
-            [
-              ClipboardCheck,
-              "Review progress",
-              "Compare previous visits, record clinical observations and print a patient report.",
-              "rehabilitation",
-            ],
-          ].map(([Icon, name, body, path]) => (
-            <Link className="panel" key={String(name)} href={"/" + path}>
+          ].map(([Icon, title, body, path]) => (
+            <Link href={"/" + path} key={String(title)}>
               <Icon className="accent" />
-              <h3>
-                {String(name)} <ArrowUpRight size={17} />
-              </h3>
+              <h3>{String(title)} ↗</h3>
               <p>{String(body)}</p>
             </Link>
           ))}
         </div>
       </section>
-      <section id="metrics">
-        <small>02 / Measurement guide</small>
-        <h2>What StrideGuard measures</h2>
-        <p>
-          Research estimates for clinician review. Availability depends on
-          visibility, camera angle and the number of usable steps.
-        </p>
+      <section className="split">
+        <div>
+          <small>02 / Pose estimation</small>
+          <h2>See what the camera can measure</h2>
+        </div>
+        <div>
+          <p>
+            Follow a skeleton overlay, select a joint and inspect the angle
+            history. When a joint disappears behind a walking aid, the studio
+            flags missing evidence.
+          </p>
+          <Link href="/pose-estimation">How landmarks work →</Link>
+        </div>
+      </section>
+      <section id="assessments">
+        <small>03 / Assessment walkthrough</small>
+        <h2>Timed Up and Go</h2>
+        <Walkthrough />
+        <Link href="/timed-up-and-go">Read the full protocol →</Link>
+      </section>
+      <section className="split">
+        <div>
+          <small>04 / Movement metrics</small>
+          <h2>Look beyond total time</h2>
+          <div className="bento">
+            {[
+              [Timer, "Phase duration"],
+              [Move, "Knee angle"],
+              [Activity, "Trunk inclination"],
+              [Footprints, "Step timing"],
+            ].map(([Icon, text]) => (
+              <div key={String(text)}>
+                <Icon />
+                {String(text)}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="comparison">
+          <small>Illustrative comparison · TUG</small>
+          {[
+            ["Before", 16],
+            ["After", 14],
+          ].map(([name, n]) => (
+            <div key={name}>
+              <strong>
+                {name} · {n} seconds
+              </strong>
+              <div style={{ width: (Number(n) / 18) * 100 + "%" }} />
+            </div>
+          ))}
+          <p>
+            Compare similar conditions. A shorter time alone does not establish
+            recovery.
+          </p>
+        </div>
+      </section>
+      <section>
+        <small>05 / Clinical applications</small>
+        <h2>Choose a review pathway</h2>
+        <div className="row">
+          {[
+            ["Chair stands", "chair-stand"],
+            ["Gait analysis", "gait-analysis"],
+            ["Rehabilitation", "rehabilitation"],
+            ["Parkinson’s follow-up", "parkinsons-follow-up"],
+          ].map(([name, url]) => (
+            <Link className="ghost btn" key={url} href={"/" + url}>
+              {name} ↗
+            </Link>
+          ))}
+        </div>
+      </section>
+      <section id="research" className="split">
+        <div>
+          <small>06 / Privacy</small>
+          <h2>Local preview by default</h2>
+          <p>
+            Live tracking runs in your browser. The recording workflow sends
+            consented videos to the configured assessment server. Use test data
+            only in the open demo.
+          </p>
+        </div>
+        <div>
+          <small>07 / Research</small>
+          <h2>Measurement limits</h2>
+          <p>
+            Camera angle, visibility and timing affect results. Automated
+            estimates require independent verification.
+          </p>
+          <Link href="/methodology">Read the methodology →</Link>
+        </div>
+      </section>
+      <section>
+        <small>08 / FAQ</small>
+        <h2>Before you start</h2>
         {[
           [
-            "Timed actions",
-            "Chair stands · arm raises · left and right seated marches · knee bends",
+            "Do I need special equipment?",
+            "Use a camera with a clear full-body view. Formal tests also need the specified chair, course and independent timing.",
           ],
           [
-            "Timing",
-            "Total TUG time · cue to standing · rise onset delay · turn zone",
+            "Can I use this without signing in?",
+            "Yes. The temporary camera preview requires browser permission and participant consent. Clinical storage uses a separate workflow.",
           ],
           [
-            "Walking",
-            "Mean walking speed · cadence · step time variability · asymmetry",
+            "Can a recording diagnose a condition?",
+            "No. Use this research prototype for supervised review. It cannot diagnose disease or predict an individual fall.",
           ],
-          ["Posture", "Projected knee angle · trunk inclination"],
-          [
-            "Test coverage",
-            "Real video landmark detection and rejection checks · synthetic phase timing and mirrored paths",
-          ],
-        ].map(([k, v]) => (
-          <div className="metric" key={k}>
-            <b>{k}</b>
-            <span>{v}</span>
-          </div>
+        ].map(([q, a]) => (
+          <details key={q}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
         ))}
-        <p>
-          Clinical accuracy remains unverified.{" "}
-          <Link className="accent" href="/methodology">
-            Explore methodology →
-          </Link>
-        </p>
       </section>
-    </>
+      <section>
+        <h2>Ready to check your setup?</h2>
+        <Links />
+      </section>
+    </div>
   );
 }

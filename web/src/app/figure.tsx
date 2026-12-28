@@ -1,128 +1,184 @@
-const poses = [
-  [
-    [124, 91],
-    [115, 151],
-    [102, 254],
-    [133, 252],
-    [81, 205],
-    [45, 241],
-    [169, 187],
-    [209, 205],
-    [73, 321],
-    [56, 402],
-    [170, 329],
-    [207, 398],
-  ],
-  [
-    [232, 80],
-    [225, 139],
-    [209, 241],
-    [243, 241],
-    [213, 201],
-    [187, 250],
-    [261, 193],
-    [280, 221],
-    [225, 319],
-    [206, 403],
-    [291, 301],
-    [248, 369],
-  ],
-  [
-    [347, 68],
-    [331, 132],
-    [305, 241],
-    [345, 240],
-    [271, 188],
-    [216, 220],
-    [389, 188],
-    [449, 156],
-    [264, 326],
-    [204, 392],
-    [401, 309],
-    [452, 402],
-  ],
-];
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+type Point = [number, number];
+const rad = Math.PI / 180;
+function link([x, y]: Point, len: number, a: number): Point {
+  return [x + len * Math.sin(a * rad), y + len * Math.cos(a * rad)];
+}
+function pose(t: number, side: number) {
+  const swing = side * Math.cos(t),
+    lift = Math.max(0, side * Math.sin(-t));
+  const hip: Point = [269 + side * 8, 230 + 4 * Math.cos(t * 2)];
+  const shoulder: Point = [284 + side * 15, hip[1] - 111];
+  const knee = link(hip, 88, 9 + 24 * swing + 13 * lift);
+  const flex = 9 + 47 * lift * lift;
+  const ankle = link(knee, 89, 9 + 24 * swing + 13 * lift - flex);
+  const toe = link(ankle, 37, 83 - 21 * lift);
+  const elbow = link(shoulder, 62, -10 - 25 * swing);
+  const wrist = link(elbow, 60, 22 - 21 * swing);
+  return {
+    knee,
+    ankle,
+    hip,
+    flex,
+    shoulder,
+    links: [toe, ankle, knee, hip, shoulder, elbow, wrist],
+  };
+}
 export default function Figure() {
+  const [t, time] = useState(0.45),
+    [paused, pause] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current!,
+      media = matchMedia("(prefers-reduced-motion: reduce)");
+    let id = 0,
+      visible = false,
+      last = 0;
+    const loop = (now: number) => {
+      if (now - last >= 40) {
+        last = now;
+        time((n) => (n + 0.095) % (Math.PI * 2));
+      }
+      id = requestAnimationFrame(loop);
+    };
+    function sync() {
+      cancelAnimationFrame(id);
+      if (
+        visible &&
+        !paused &&
+        !media.matches &&
+        !document.documentElement.classList.contains("reduce")
+      )
+        id = requestAnimationFrame(loop);
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    io.observe(el);
+    media.addEventListener("change", sync);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(id);
+      media.removeEventListener("change", sync);
+    };
+  }, [paused]);
+  const near = pose(t, 1);
   return (
-    <svg
-      className="figure"
-      viewBox="0 0 560 480"
-      role="img"
-      aria-label="Illustration of three successive walking poses"
+    <div
+      className="walk"
+      ref={root}
+      onPointerMove={(e) => {
+        if (
+          e.pointerType === "mouse" &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          !document.documentElement.classList.contains("reduce")
+        )
+          e.currentTarget.style.setProperty(
+            "--offset",
+            ((e.clientX - e.currentTarget.getBoundingClientRect().left) /
+              e.currentTarget.clientWidth -
+              0.5) *
+              12 +
+              "px",
+          );
+      }}
     >
-      <defs>
-        <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
-          <path
-            d="M28 0H0V28"
-            fill="none"
-            stroke="currentColor"
-            opacity=".13"
-          />
-        </pattern>
-        <filter id="glow">
-          <feGaussianBlur stdDeviation="5" />
-        </filter>
-      </defs>
-      <g opacity=".28" stroke="currentColor" fill="none">
-        {Array.from({ length: 19 }, (_, i) => (
-          <path
-            key={i}
-            d={`M-230 ${340 + i * 3} Q-90 ${180 + i * 9} 98 ${326 + i * 4} T394 ${220 + i * 5} T760 ${130 - i * 8}`}
-            strokeWidth=".42"
-          />
-        ))}
-      </g>
-      {poses.map((p, i) => (
-        <g key={i} opacity={[0.18, 0.38, 1][i]}>
-          {[28, 2].map((w) => (
+      <div className="legend">
+        <small>Illustration · Walking cycle</small>
+        <button
+          className="ghost"
+          aria-label={paused ? "Play walking cycle" : "Pause walking cycle"}
+          onClick={() => pause(!paused)}
+        >
+          {paused ? <Play size={18} /> : <Pause size={18} />}
+        </button>
+      </div>
+      <svg
+        viewBox="0 0 560 455"
+        role="img"
+        aria-label="Illustrative walking cycle with knee angle and ankle trajectories"
+      >
+        <path
+          d="M32 416H530M270 40V416"
+          stroke="var(--border)"
+          strokeDasharray="5 5"
+        />
+        <circle
+          cx="300"
+          cy={near.shoulder[1] - 53}
+          r="28"
+          fill="var(--raised)"
+          stroke="var(--a)"
+          strokeWidth="2"
+        />
+        <path
+          d={`M294 ${near.shoulder[1] - 25}L284 ${near.shoulder[1]}L269 ${near.hip[1]}`}
+          stroke="var(--a)"
+          strokeWidth="4"
+        />
+        {[-1, 1].map((side) => {
+          const p = pose(t, side);
+          return (
             <g
-              key={w}
-              stroke="currentColor"
-              strokeWidth={w}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={w === 28 ? 0.13 : 1}
-              fill="none"
+              key={side}
+              stroke={side === 1 ? "var(--a)" : "var(--blue)"}
+              opacity={side === 1 ? 1 : 0.64}
             >
-              <circle cx={p[0][0]} cy={p[0][1]} r={w === 28 ? 15 : 29} />
-              {[
-                [0, 1, 2, 3, 1, 4, 5],
-                [1, 6, 7],
-                [2, 8, 9],
-                [3, 10, 11],
-              ].map((ids, j) => (
-                <polyline
-                  key={j}
-                  points={ids.map((id) => p[id].join(",")).join(" ")}
+              <polyline
+                points={Array.from({ length: 36 }, (_, i) =>
+                  pose(t - i * 0.06, side).ankle.join(","),
+                ).join(" ")}
+                strokeWidth="2"
+                strokeDasharray="3 5"
+                fill="none"
+              />
+              <polyline
+                points={p.links.map((a) => a.join(",")).join(" ")}
+                strokeWidth="20"
+                opacity=".13"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <polyline
+                points={p.links.map((a) => a.join(",")).join(" ")}
+                strokeWidth="3"
+                fill="none"
+              />
+              {p.links.map(([x, y], i) => (
+                <circle
+                  key={i}
+                  cx={x}
+                  cy={y}
+                  r={6}
+                  fill="var(--bg)"
+                  strokeWidth="3"
                 />
               ))}
-              {[9, 11].map((id) => (
-                <path key={id} d={`M${p[id]} l27 10`} />
-              ))}
             </g>
-          ))}
-          {p.slice(1).map(([x, y], j) => (
-            <g key={j}>
-              <circle
-                cx={x}
-                cy={y}
-                r={11}
-                fill="currentColor"
-                filter="url(#glow)"
-              />
-              <circle
-                cx={x}
-                cy={y}
-                r={6}
-                stroke="currentColor"
-                fill="#072634"
-                strokeWidth={2}
-              />
-              <circle cx={x} cy={y} r={2.5} fill="white" />
-            </g>
-          ))}
+          );
+        })}
+        <g fill="var(--text)" fontSize="17">
+          <path
+            d={`M${near.knee} L420 270H510 M${near.hip}L156 201H49`}
+            stroke="var(--muted)"
+            fill="none"
+            strokeDasharray="4 4"
+          />
+          <text x="420" y="260">
+            Knee {Math.round(180 - near.flex)}°
+          </text>
+          <text x="50" y="191">
+            Hip centre
+          </text>
+          <text x="42" y="439" fill="var(--muted)">
+            Sagittal view
+          </text>
         </g>
-      ))}
-    </svg>
+      </svg>
+    </div>
   );
 }
