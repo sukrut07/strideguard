@@ -33,7 +33,7 @@ class Store:
                 reverse=True,
             )
         columns = (
-            "id,patient,created_at,status,reviewed,setup,metrics:result->metrics"
+            "id,patient,created_at,status,reviewed,notes,setup,metrics:result->metrics"
             if table == "assessments" and "id" not in filters
             else "*"
         )

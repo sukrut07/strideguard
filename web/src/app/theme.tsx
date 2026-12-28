@@ -3,6 +3,11 @@ import { SunMoon } from "lucide-react";
 import { useEffect } from "react";
 export default function Theme() {
   useEffect(() => {
+    for (const key of ["large", "contrast", "reduce"])
+      document.documentElement.classList.toggle(
+        key,
+        localStorage[key] === "on",
+      );
     document.documentElement.classList.toggle(
       "light",
       localStorage.theme === "light",

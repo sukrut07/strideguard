@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(25000);
   await page.goto("http://localhost:3000/workspace");
-  await page.getByText("Live detector", { exact: true }).click();
+  await page.getByText("Live Detection", { exact: true }).click();
   await page.getByText("Start camera").click();
   await page.getByText("Full body visible", { exact: true }).waitFor();
   await page.waitForFunction(() => document.body.innerText.includes("°"));

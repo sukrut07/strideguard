@@ -8,8 +8,8 @@
     max-width: none;
   }
   .spark {
-    --lime: #57E5C0;
-    --pine: #8CA9FF;
+    --lime: #57e5c0;
+    --pine: #8ca9ff;
     --gray: #79908a;
     --gap: clamp(14px, 1.6vw, 26px);
     grid-template-columns: clamp(212px, 19vw, 280px) minmax(0, 1fr);
@@ -31,7 +31,7 @@
     --cta: #073322;
   }
   .spark .rail {
-    background: #10161D;
+    background: #10161d;
     color: white;
     margin: 0;
     display: flex;
@@ -66,7 +66,7 @@
   .spark .rail button[aria-pressed="true"],
   .spark .rail button:hover,
   .spark .rail a:hover {
-    background: #1B242E;
+    background: #1b242e;
     color: white;
   }
   .spark.collapsed {
@@ -232,10 +232,10 @@
     left: 0;
     height: 55px;
     width: 100%;
-    color: #57E5C0;
+    color: #57e5c0;
   }
   .trend:last-child svg {
-    color: #8CA9FF;
+    color: #8ca9ff;
   }
   .key,
   .axis {
@@ -384,6 +384,100 @@
     }
     .spark .records {
       padding-bottom: 38px;
+    }
+  }
+}
+@media screen {
+  .spark .rail {
+    overflow: auto;
+    padding: 18px 12px;
+  }
+  .spark .rail .dashlogo {
+    margin-bottom: 12px;
+  }
+  .spark .rail :is(button, a) {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .spark .rail svg {
+    flex: none;
+  }
+  .spark .dash-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    background: var(--bg);
+    padding-block: 10px;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .dash-toolbar summary {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    cursor: pointer;
+  }
+  .spark .commands {
+    margin: auto;
+    width: min(95vw, 530px);
+    max-height: 80dvh;
+    color: var(--text);
+    overflow: auto;
+  }
+  .commands::backdrop {
+    background: #0009;
+  }
+  .commands button {
+    margin: 4px;
+  }
+  .spark nav {
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+  .spark .totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .spark .totals strong {
+    display: block;
+    font-size: 28px;
+  }
+  .spark .totals .panel {
+    margin: 0;
+    padding: 16px;
+  }
+  .spark .row select {
+    width: auto;
+  }
+  @media (min-width: 1001px) {
+    .spark {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+    .spark.collapsed {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+    .spark.collapsed .rail {
+      display: flex;
+    }
+    .spark.collapsed .rail :is(button, a, .dashlogo) {
+      font-size: 0;
+      gap: 0;
+      justify-content: center;
+    }
+  }
+  @media (max-width: 740px) {
+    .spark .dash-toolbar {
+      position: static;
+    }
+    .spark .rail {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+    .spark .rail > * {
+      flex: none;
+      white-space: nowrap;
     }
   }
 }

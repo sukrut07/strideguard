@@ -1,6 +1,12 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import {
+  Settings,
+  History,
+  ChartSpline,
+  FileText,
+  Plus,
+  MessagesSquare,
   LayoutDashboard,
   Users,
   ClipboardCheck,
@@ -12,6 +18,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
+import { Records, Appearance } from "./records";
 import Theme from "../theme";
 import Overview from "./overview";
 import dynamic from "next/dynamic";
@@ -107,6 +114,16 @@ export default function Clinic() {
     </section>
   );
 }
+const routes = [
+  "Overview",
+  "New Assessment",
+  "Patients",
+  "Movement Analysis",
+  "Assessment History",
+  "Clinical Reports",
+  "Review queue",
+  "Settings",
+];
 function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
@@ -145,22 +162,60 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   const [query, search] = useState("");
   const person = people.find((p) => p.id === selected);
   const [collapsed, toggle] = useState(false);
+  const palette = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    function sync() {
+      const [name, id = "", report = ""] = location.hash.slice(1).split("/");
+      const mode = name.replaceAll("-", " ");
+      const detail = ["Capture", "Patient", "Report"].includes(mode);
+      M(
+        detail || routes.includes(mode) || mode === "Register patient"
+          ? mode
+          : "Overview",
+      );
+      S(detail ? id : "");
+      R(mode === "Report" ? report : "");
+      search("");
+    }
+    function shortcut(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        palette.current?.showModal();
+      }
+    }
+    queueMicrotask(sync);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, []);
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
     : mode === "Review queue"
       ? queue
-      : visits;
-  function go(mode: string, id = "") {
+      : mode === "Clinical Reports"
+        ? visits.filter((v) => v.reviewed)
+        : mode === "Movement Analysis"
+          ? visits.filter((v) =>
+              ["complete", "pose only", "rejected"].includes(v.status),
+            )
+          : visits;
+  function go(mode: string, id = "", report = "") {
+    palette.current?.close();
+    window.location.assign(
+      "#" + [mode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
+    );
     search("");
     M(mode);
     S(id);
-    R("");
+    R(report);
     E("");
   }
   function open(v: Visit) {
-    go("Report", v.patient);
-    R(v.id);
+    go("Report", v.patient, v.id);
   }
   return (
     <section className={"clinic spark" + (collapsed ? " collapsed" : "")}>
@@ -169,28 +224,45 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           <Activity />
           StrideGuard
         </Link>
-        <small>Menu</small>
-        {["Overview", "Patients", "Review queue"].map((m, i) => {
-          const Icon = [LayoutDashboard, Users, ClipboardCheck][i];
+        {demo && (
+          <Link href="/live" title="Live Detection">
+            <ScanLine size={18} />
+            Live Detection
+          </Link>
+        )}
+        {routes.map((m, i) => {
+          const Icon = [
+            LayoutDashboard,
+            Plus,
+            Users,
+            ChartSpline,
+            History,
+            FileText,
+            ClipboardCheck,
+            Settings,
+          ][i];
           return (
-            <button key={m} aria-pressed={mode === m} onClick={() => go(m)}>
+            <button
+              key={m}
+              title={m}
+              aria-pressed={mode === m}
+              onClick={() => go(m)}
+            >
               <Icon size={18} />
               {m}
             </button>
           );
         })}
-        <small>Tools</small>
         {demo && (
-          <Link href="/live">
-            <ScanLine size={18} />
-            Live detector
+          <Link href="/live#assistant" title="AI Assistant">
+            <MessagesSquare size={18} />
+            AI Assistant
           </Link>
         )}
-        <Link href="/methodology">
+        <Link href="/methodology" title="Methodology">
           <BookOpen size={18} />
           Methodology
         </Link>
-        {logout && <button onClick={logout}>Sign out</button>}
       </aside>
       <div className="records">
         <div className="dash-toolbar no-print">
@@ -207,7 +279,15 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               Register patient
             </button>
           )}
-          {["Overview", "Patients"].includes(mode) && (
+          {[
+            "Overview",
+            "Patients",
+            "New Assessment",
+            "Assessment History",
+            "Clinical Reports",
+            "Movement Analysis",
+            "Review queue",
+          ].includes(mode) && (
             <label className="find">
               <Search size={16} />
               <input
@@ -218,12 +298,59 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               />
             </label>
           )}
+          <button
+            className="ghost"
+            aria-label="Command palette"
+            onClick={() => palette.current?.showModal()}
+          >
+            ⌘ K
+          </button>
+          <dialog
+            className="panel commands"
+            aria-label="Command palette"
+            ref={palette}
+          >
+            <form method="dialog">
+              <button>Close</button>
+            </form>
+            <h3>Go to</h3>
+            {routes.map((r) => (
+              <button className="ghost" key={r} onClick={() => go(r)}>
+                {r}
+              </button>
+            ))}
+            <label>
+              Find a patient
+              <input value={query} onChange={(e) => search(e.target.value)} />
+            </label>
+            {people
+              .filter((p) =>
+                p.label.toLowerCase().includes(query.toLowerCase()),
+              )
+              .slice(0, 8)
+              .map((p) => (
+                <button
+                  className="ghost"
+                  key={p.id}
+                  onClick={() => go("Patient", p.id)}
+                >
+                  {p.label}
+                </button>
+              ))}
+          </dialog>
           <Theme />
-          <span>
-            <UserRound size={17} />
-            {demo ? "Doctor · Local demo" : "Clinician"}
-          </span>
+          <details>
+            <summary>
+              <UserRound size={17} />
+              {demo ? "Doctor · Local demo" : "Clinician"}
+            </summary>
+            <button onClick={() => go("Settings")}>Preferences</button>
+            {logout && <button onClick={logout}>Sign out</button>}
+          </details>
         </div>
+        <nav className="no-print" aria-label="Breadcrumb">
+          <a href="#Overview">Workspace</a> / {mode}
+        </nav>
         {err && <p role="alert">{err}</p>}
         {loading ? (
           <p>Loading records…</p>
@@ -232,7 +359,9 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             <div className="row">
               <h2 className="mr-auto">{person.label}</h2>
               {mode === "Patient" ? (
-                <button onClick={() => M("Capture")}>New assessment</button>
+                <button onClick={() => go("Capture", selected)}>
+                  New assessment
+                </button>
               ) : (
                 <button
                   className="ghost"
@@ -272,6 +401,23 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           </>
         ) : (
           <>
+            {mode === "Settings" && <Appearance />}
+            {selected && (
+              <p>Record unavailable. Choose a patient from the directory.</p>
+            )}
+            {mode === "New Assessment" && (
+              <p>
+                Select a participant or register a patient to begin consent.
+              </p>
+            )}
+            {mode === "Movement Analysis" && (
+              <p>
+                Open a recording to explore joint angles and tracking over time.
+              </p>
+            )}
+            {mode === "Clinical Reports" && (
+              <p>Reviewed assessments ready to print.</p>
+            )}
             {mode !== "Overview" && <h2>{mode}</h2>}
             {mode === "Register patient" && (
               <form
@@ -315,7 +461,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                 register={() => go("Register patient")}
               />
             )}
-            {["Overview", "Patients"].includes(mode) && (
+            {["Overview", "Patients", "New Assessment"].includes(mode) && (
               <>
                 <h3>Patient directory</h3>
                 {query &&
@@ -331,7 +477,12 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                       <button
                         className="ghost"
                         key={p.id}
-                        onClick={() => go("Patient", p.id)}
+                        onClick={() =>
+                          go(
+                            mode === "New Assessment" ? "Capture" : "Patient",
+                            p.id,
+                          )
+                        }
                       >
                         {p.label} →
                       </button>
@@ -344,61 +495,56 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             )}
           </>
         )}
-        {!visit && !["Capture", "Register patient"].includes(mode) && (
-          <>
-            <hr />
-            <h3>Assessment history</h3>
-            {!list.length && <p>No assessments here yet.</p>}
-            {list
-              .filter(
-                (v) =>
-                  !query ||
-                  people.some(
-                    (p) =>
-                      p.id === v.patient &&
-                      p.label.toLowerCase().includes(query.toLowerCase()),
-                  ),
-              )
-              .map((v) => (
-                <button
-                  className="ghost visitrow"
-                  onClick={() => open(v)}
-                  key={v.id}
-                >
-                  <b>{people.find((p) => p.id === v.patient)?.label}</b>
-                  <time>{new Date(v.created_at).toLocaleString()}</time>
-                  <span>{v.reviewed ? "Reviewed" : v.status}</span>
-                  <strong>
-                    {v.metrics ? v.metrics["TUG (s)"] + " s" : "View"} ↗
-                  </strong>
-                </button>
-              ))}
-            {person && (
-              <>
-                <hr />
-                <button
-                  className="ghost"
-                  onClick={async () => {
-                    if (
-                      confirm(
-                        "Permanently delete this patient, all recordings and reports?",
+        {!visit &&
+          ![
+            "Settings",
+            "New Assessment",
+            "Capture",
+            "Register patient",
+          ].includes(mode) && (
+            <>
+              <hr />
+              <Records
+                key={mode + selected + query}
+                progress={!!person}
+                people={people}
+                open={open}
+                list={list.filter(
+                  (v) =>
+                    !query ||
+                    people.some(
+                      (p) =>
+                        p.id === v.patient &&
+                        p.label.toLowerCase().includes(query.toLowerCase()),
+                    ),
+                )}
+              />
+              {person && (
+                <>
+                  <hr />
+                  <button
+                    className="ghost"
+                    onClick={async () => {
+                      if (
+                        confirm(
+                          "Permanently delete this patient, all recordings and reports?",
+                        )
                       )
-                    )
-                      try {
-                        await api("/patients/" + selected, "DELETE");
-                        go("Patients");
-                        B((n) => n + 1);
-                      } catch (e) {
-                        E(String(e));
-                      }
-                  }}
-                >
-                  Delete patient and recordings
-                </button>
-              </>
-            )}
-          </>
-        )}
+                        try {
+                          await api("/patients/" + selected, "DELETE");
+                          go("Patients");
+                          B((n) => n + 1);
+                        } catch (e) {
+                          E(String(e));
+                        }
+                    }}
+                  >
+                    Delete patient and recordings
+                  </button>
+                </>
+              )}
+            </>
+          )}
       </div>
     </section>
   );

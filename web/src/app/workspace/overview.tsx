@@ -92,6 +92,20 @@ export default function Overview({
           ))}
         </select>
       </div>
+      <div className="totals">
+        {Object.entries({
+          Participants: people.length,
+          "Completed TUG": visits.filter((v) => v.status === "complete").length,
+          "Awaiting review": pending,
+          "Rejected recordings": visits.filter((v) => v.status === "rejected")
+            .length,
+        }).map(([label, value]) => (
+          <div className="panel" key={label}>
+            {label}
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
       <div className="dash-top">
         <div className="dashcard startcard">
           <Activity size={140} aria-hidden="true" />
@@ -170,6 +184,45 @@ export default function Overview({
           </div>
         </div>
       </div>
+      <details>
+        <summary>Daily activity table</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Patients</th>
+              <th>Assessments</th>
+            </tr>
+          </thead>
+          <tbody>
+            {patients.map((p, i) => (
+              <tr key={p.label}>
+                <td>{p.label}</td>
+                <td>{p.count}</td>
+                <td>{assessments[i].count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      {visits.some((v) => v.notes) && (
+        <div className="dashcard">
+          <h3>Recent clinical observations</h3>
+          {visits
+            .filter((v) => v.notes)
+            .slice(0, 3)
+            .map((v) => (
+              <button
+                key={v.id}
+                className="ghost visitrow"
+                onClick={() => open(v)}
+              >
+                {people.find((p) => p.id === v.patient)?.label} ·{" "}
+                {v.notes?.slice(0, 100)}
+              </button>
+            ))}
+        </div>
+      )}
       {sample && (
         <div className="dashcard samplebar">
           <div>
