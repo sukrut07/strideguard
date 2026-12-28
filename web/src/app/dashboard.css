@@ -1,0 +1,389 @@
+@media screen {
+  body:has(.spark) header,
+  body:has(.spark) footer {
+    display: none;
+  }
+  main.wrap:has(.spark) {
+    width: 100%;
+    max-width: none;
+  }
+  .spark {
+    --lime: #b8f500;
+    --pine: #206947;
+    --gray: #79908a;
+    --gap: clamp(14px, 1.6vw, 26px);
+    grid-template-columns: clamp(212px, 19vw, 280px) minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    min-height: 100vh;
+    font-family: "Plus Jakarta Sans Variable", sans-serif;
+    font-size: 14px;
+  }
+  .light .spark {
+    --card: #fff;
+    --text: #101b15;
+    --muted: #516a60;
+    --bg: #f5f7f6;
+    --pine: #063321;
+    --gray: #a6b8b0;
+    --border: #e7ece9;
+    --a: #135b40;
+    --cta: #073322;
+  }
+  .spark .rail {
+    background: #061e15;
+    color: white;
+    margin: 0;
+    display: flex;
+    padding: 28px 22px;
+    gap: 5px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .spark .rail .dashlogo {
+    color: white;
+    font-size: 21px;
+    font-weight: 700;
+    margin-bottom: 34px;
+  }
+  .dashlogo svg,
+  .spark .rail button[aria-pressed="true"] svg {
+    color: var(--lime);
+  }
+  .spark .rail small {
+    color: #91aaa0;
+    margin: 22px 0 10px 14px;
+    font-family: inherit;
+    font-size: 11px;
+  }
+  .spark .rail button,
+  .spark .rail a {
+    color: #b0c3bb;
+    padding: 15px 14px;
+    font-size: 15px;
+  }
+  .spark .rail button[aria-pressed="true"],
+  .spark .rail button:hover,
+  .spark .rail a:hover {
+    background: #122e23;
+    color: white;
+  }
+  .spark.collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spark.collapsed .rail {
+    display: none;
+  }
+  .spark .records {
+    background: var(--bg);
+    color: var(--text);
+    padding: 0 3vw 56px;
+  }
+  .spark .records button {
+    font-size: 13px;
+    border-radius: 12px;
+  }
+  .light .spark .records button:not(.ghost) {
+    color: white;
+  }
+  .dash-toolbar,
+  .dash-toolbar span,
+  .dash-head,
+  .samplebar,
+  .axis,
+  .key,
+  .key span,
+  .startcard a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .dash-toolbar {
+    margin: 0 -3vw 28px;
+    padding: 18px 3vw;
+    border-bottom: 1px solid var(--border);
+    gap: 18px;
+  }
+  .dash-toolbar button.ghost {
+    padding: 10px;
+  }
+  .dash-toolbar .find {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 2px 20px;
+    flex: 1;
+    max-width: 480px;
+    margin: auto;
+  }
+  .dash-toolbar .find input {
+    background: transparent;
+    max-width: none;
+    border: 0;
+  }
+  .dash-toolbar button[aria-label="Toggle light mode"] {
+    margin-left: auto;
+  }
+  .dash-toolbar span {
+    font-weight: 650;
+  }
+  .dash-head,
+  .samplebar,
+  .axis {
+    justify-content: space-between;
+  }
+  .spark h2,
+  .spark h3 {
+    letter-spacing: -0.035em;
+    font-weight: 700;
+  }
+  .dash-head h2,
+  .dashcard h3 {
+    margin: 0;
+  }
+  .dash-head p,
+  .samplebar p {
+    margin: 5px 0;
+  }
+  .dash-head select {
+    width: auto;
+    margin: 0;
+    background: var(--card);
+    border-radius: 40px;
+  }
+  .dash-top,
+  .dash-charts {
+    display: grid;
+    gap: var(--gap);
+    margin: var(--gap) 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dash-charts {
+    grid-template-columns: 2fr 1fr;
+  }
+  .dashcard {
+    border-radius: 24px;
+    background: var(--card);
+    padding: clamp(18px, 2vw, 30px);
+    box-shadow: 0 9px 30px #032c1909;
+    position: relative;
+    overflow: hidden;
+  }
+  .dashcard h3 {
+    font-size: 19px;
+  }
+  .dash-top .dashcard {
+    min-height: 215px;
+  }
+  .dashcard.startcard {
+    background: #063321;
+    color: white;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .startcard > svg {
+    position: absolute;
+    bottom: -26px;
+    right: -34px;
+    color: var(--lime);
+    transform: rotate(-20deg);
+    pointer-events: none;
+  }
+  .startcard > span {
+    background: #ffffff17;
+    padding: 5px 12px;
+    font-size: 12px;
+    border-radius: 40px;
+  }
+  .startcard a {
+    color: var(--lime);
+    font-weight: 650;
+    position: relative;
+  }
+  .startcard h3 {
+    max-width: 80%;
+    line-height: 1.22;
+    font-size: clamp(18px, 1.5vw, 25px);
+  }
+  .trend span,
+  .trend p,
+  .key,
+  .axis {
+    color: var(--muted);
+  }
+  .trend strong {
+    display: block;
+    margin-top: 20px;
+    font-size: 38px;
+    line-height: 1.1;
+  }
+  .trend p {
+    font-size: 12px;
+    margin: 6px 0 42px;
+  }
+  .trend svg {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 55px;
+    width: 100%;
+    color: #0abe74;
+  }
+  .trend:last-child svg {
+    color: #ed735a;
+  }
+  .key,
+  .axis {
+    font-size: 11px;
+    font-weight: 600;
+    gap: 12px;
+  }
+  .key {
+    margin-top: 18px;
+  }
+  .key span {
+    gap: 5px;
+  }
+  .key span:before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--pine);
+  }
+  .key span:nth-child(2):before {
+    background: var(--lime);
+  }
+  .key span:nth-child(3):before {
+    background: var(--gray);
+  }
+  .bars {
+    height: 172px;
+    margin: 30px 0 10px;
+    display: flex;
+    gap: 2%;
+    background: repeating-linear-gradient(
+      var(--border) 0 1px,
+      transparent 1px 25%
+    );
+    border-bottom: 1px solid var(--border);
+  }
+  .bars > div {
+    flex: 1;
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 4%;
+    position: relative;
+  }
+  .bars i {
+    width: 38%;
+    max-width: 23px;
+    background: var(--pine);
+  }
+  .bars i + i {
+    background: var(--lime);
+  }
+  .bars > div:is(:hover, :focus):after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 50%;
+    background: #051e15;
+    color: white;
+    padding: 8px;
+    border-radius: 8px;
+    z-index: 1;
+    font-size: 12px;
+    min-width: 94px;
+  }
+  .bars > div:first-child:after {
+    left: 0;
+  }
+  .bars > div:last-child:after {
+    right: 0;
+  }
+  .axis {
+    justify-content: space-between;
+  }
+  .donut {
+    width: min(170px, 100%);
+    aspect-ratio: 1;
+    margin: 22px auto;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .donut div {
+    background: var(--card);
+    width: 76%;
+    height: 76%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .donut strong {
+    font-size: 32px;
+  }
+  @media (max-width: 1000px) {
+    .spark {
+      display: block;
+    }
+    .spark .rail {
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+      height: auto;
+      align-items: center;
+      padding: 10px;
+    }
+    .spark .rail small {
+      display: none;
+    }
+    .spark .rail .dashlogo {
+      margin: 0;
+    }
+    .spark .rail button,
+    .spark .rail a {
+      padding: 10px;
+    }
+    .dash-toolbar {
+      gap: 10px;
+    }
+    .dashcard {
+      border-radius: 18px;
+    }
+  }
+  @media (max-width: 740px) {
+    .dash-top,
+    .dash-charts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dash-top .dashcard {
+      min-height: 155px;
+    }
+    .dash-toolbar .find {
+      order: 5;
+      min-width: 100%;
+    }
+    .dash-toolbar span {
+      display: none;
+    }
+    .dash-head select {
+      font-size: 12px;
+    }
+    .spark .rail a,
+    .spark .rail button {
+      font-size: 12px;
+    }
+    .spark .records {
+      padding-bottom: 38px;
+    }
+  }
+}

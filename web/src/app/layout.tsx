@@ -2,6 +2,8 @@ import Link from "next/link";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
 import "./style.css";
+import "@fontsource-variable/plus-jakarta-sans";
+import "./dashboard.css";
 import { Activity } from "lucide-react";
 import Theme from "./theme";
 import { site, library } from "./library";
@@ -18,7 +20,7 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="light">
       <body>
         <Link href="#main" className="sr-only focus:not-sr-only">
           Skip navigation

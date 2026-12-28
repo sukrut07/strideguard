@@ -5,7 +5,7 @@ export default function Theme() {
   useEffect(() => {
     document.documentElement.classList.toggle(
       "light",
-      localStorage.theme === "light",
+      localStorage.theme !== "dark",
     );
   }, []);
   return (

@@ -5,7 +5,12 @@ export const cloud =
     ? createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     : null;
 export const demo = !url && !cloud;
-export type Patient = { id: string; label: string; history: string };
+export type Patient = {
+  created_at: string;
+  id: string;
+  label: string;
+  history: string;
+};
 export type Frame = {
   t: number;
   knee?: number;

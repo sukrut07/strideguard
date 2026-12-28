@@ -7,9 +7,13 @@ import {
   ScanLine,
   BookOpen,
   Search,
-  ArrowUpRight,
+  Activity,
+  PanelLeft,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
+import Theme from "../theme";
+import Overview from "./overview";
 import dynamic from "next/dynamic";
 import { cloud, client, demo, type Patient, type Visit } from "./api";
 const Capture = dynamic(() => import("./capture"), {
@@ -140,7 +144,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   }, [api, rev, pending]);
   const [query, search] = useState("");
   const person = people.find((p) => p.id === selected);
-  const sample = demo && visits.find((v) => v.status === "pose only");
+  const [collapsed, toggle] = useState(false);
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
@@ -159,9 +163,13 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     R(v.id);
   }
   return (
-    <section className="clinic">
+    <section className={"clinic spark" + (collapsed ? " collapsed" : "")}>
       <aside className="rail no-print">
-        <small>Workspace</small>
+        <Link className="dashlogo" href="/">
+          <Activity />
+          StrideGuard
+        </Link>
+        <small>Menu</small>
         {["Overview", "Patients", "Review queue"].map((m, i) => {
           const Icon = [LayoutDashboard, Users, ClipboardCheck][i];
           return (
@@ -171,6 +179,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             </button>
           );
         })}
+        <small>Tools</small>
         {demo && (
           <Link href="/live">
             <ScanLine size={18} />
@@ -184,11 +193,37 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
         {logout && <button onClick={logout}>Sign out</button>}
       </aside>
       <div className="records">
-        <small className="no-print">
-          {demo
-            ? "Doctor dashboard · local demo · test data only"
-            : "Clinical workspace"}
-        </small>
+        <div className="dash-toolbar no-print">
+          <button
+            className="ghost"
+            aria-label="Toggle sidebar"
+            aria-expanded={!collapsed}
+            onClick={() => toggle(!collapsed)}
+          >
+            <PanelLeft size={18} />
+          </button>
+          {mode !== "Register patient" && (
+            <button onClick={() => go("Register patient")}>
+              Register patient
+            </button>
+          )}
+          {["Overview", "Patients"].includes(mode) && (
+            <label className="find">
+              <Search size={16} />
+              <input
+                aria-label="Search patient codes"
+                placeholder="Search patients"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+          )}
+          <Theme />
+          <span>
+            <UserRound size={17} />
+            {demo ? "Doctor · Local demo" : "Clinician"}
+          </span>
+        </div>
         {err && <p role="alert">{err}</p>}
         {loading ? (
           <p>Loading records…</p>
@@ -237,14 +272,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           </>
         ) : (
           <>
-            <div className="row">
-              <h2 className="mr-auto">{mode}</h2>
-              {mode !== "Register patient" && (
-                <button onClick={() => go("Register patient")}>
-                  Register patient
-                </button>
-              )}
-            </div>
+            {mode !== "Overview" && <h2>{mode}</h2>}
             {mode === "Register patient" && (
               <form
                 className="panel"
@@ -279,62 +307,17 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                 <button>Save patient</button>
               </form>
             )}
-            {mode === "Overview" && (
-              <div className="cards totals">
-                {[
-                  ["Patients", people.length],
-                  ["Assessments", visits.length],
-                  ["Awaiting review", queue.length],
-                ].map(([k, v]) => (
-                  <div className="panel" key={k}>
-                    <small>{k}</small>
-                    <h2>{v}</h2>
-                  </div>
-                ))}
-              </div>
-            )}
-            {demo && mode === "Overview" && (
-              <div className="launch">
-                <div>
-                  <small>Timed assessments</small>
-                  <h3>Direct a live session</h3>
-                  <p>
-                    Choose movements, set the timer and review each repetition.
-                    Export the session report before leaving.
-                  </p>
-                  <Link className="btn" href="/live">
-                    Start session <ArrowUpRight size={16} />
-                  </Link>
-                </div>
-                {sample && (
-                  <div>
-                    <small>Recorded demo</small>
-                    <h3>Squat analysis</h3>
-                    <p>
-                      Explore measured joint angles, the skeleton overlay and
-                      timestamped evidence.
-                    </p>
-                    <button className="ghost" onClick={() => open(sample)}>
-                      View MediaPipe results
-                    </button>
-                  </div>
-                )}
-              </div>
+            {mode === "Overview" && !query && (
+              <Overview
+                people={people}
+                visits={visits}
+                open={open}
+                register={() => go("Register patient")}
+              />
             )}
             {["Overview", "Patients"].includes(mode) && (
               <>
-                <div className="row">
-                  <h3 className="mr-auto">Patient directory</h3>
-                  <label className="find">
-                    <Search size={16} />
-                    <input
-                      aria-label="Search patient codes"
-                      placeholder="Find patient"
-                      value={query}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                  </label>
-                </div>
+                <h3>Patient directory</h3>
                 {query &&
                   !people.some((p) =>
                     p.label.toLowerCase().includes(query.toLowerCase()),
@@ -366,20 +349,30 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             <hr />
             <h3>Assessment history</h3>
             {!list.length && <p>No assessments here yet.</p>}
-            {list.map((v) => (
-              <button
-                className="ghost visitrow"
-                onClick={() => open(v)}
-                key={v.id}
-              >
-                <b>{people.find((p) => p.id === v.patient)?.label}</b>
-                <time>{new Date(v.created_at).toLocaleString()}</time>
-                <span>{v.reviewed ? "Reviewed" : v.status}</span>
-                <strong>
-                  {v.metrics ? v.metrics["TUG (s)"] + " s" : "View"} ↗
-                </strong>
-              </button>
-            ))}
+            {list
+              .filter(
+                (v) =>
+                  !query ||
+                  people.some(
+                    (p) =>
+                      p.id === v.patient &&
+                      p.label.toLowerCase().includes(query.toLowerCase()),
+                  ),
+              )
+              .map((v) => (
+                <button
+                  className="ghost visitrow"
+                  onClick={() => open(v)}
+                  key={v.id}
+                >
+                  <b>{people.find((p) => p.id === v.patient)?.label}</b>
+                  <time>{new Date(v.created_at).toLocaleString()}</time>
+                  <span>{v.reviewed ? "Reviewed" : v.status}</span>
+                  <strong>
+                    {v.metrics ? v.metrics["TUG (s)"] + " s" : "View"} ↗
+                  </strong>
+                </button>
+              ))}
             {person && (
               <>
                 <hr />
