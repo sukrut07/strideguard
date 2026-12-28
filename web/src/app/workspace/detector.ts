@@ -89,6 +89,8 @@ export function monitor(
         "Allow camera" +
         (audio ? " and microphone" : "") +
         " access in browser settings, then retry.",
+      NotSupportedError:
+        "Camera capture unsupported. Try a current browser with video access.",
       NotFoundError: "No camera found. Connect a camera, then retry.",
       NotReadableError: "Camera busy. Close other video apps and retry.",
       OverconstrainedError: "Camera unavailable. Select the default camera.",
@@ -127,6 +129,13 @@ export function monitor(
     await video.play();
     if (!active) return;
     stage("LOADING_MODEL");
+    timeout = window.setTimeout(
+      () =>
+        error(
+          "Model loading timed out. Check the local vision assets and retry.",
+        ),
+      30000,
+    );
     let delegate: "CPU" | "GPU" = "CPU";
     try {
       const { FilesetResolver, PoseLandmarker } =
@@ -140,8 +149,17 @@ export function monitor(
           numPoses: 2,
         });
       try {
-        if (!document.createElement("canvas").getContext("webgl2"))
-          throw Error("No WebGL2");
+        const gl = document.createElement("canvas").getContext("webgl2");
+        if (!gl) throw Error("No WebGL2");
+        // Software WebGL stalls live capture. Keep the renderer check local.
+        const info = gl.getExtension("WEBGL_debug_renderer_info");
+        const software =
+          info &&
+          /swiftshader|llvmpipe|software/i.test(
+            gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+          );
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        if (software) throw Error("Use CPU on software WebGL");
         model = await load("GPU");
         delegate = "GPU";
       } catch {
