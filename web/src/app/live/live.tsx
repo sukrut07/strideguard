@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Stage } from "../workspace/detector";
 import { draw } from "../workspace/skeleton";
+import Research from "../../components/pose/research";
 import CameraStage from "../../components/camera/stage";
 import { Checks, Signals } from "../../components/camera/measurements";
 import { Inspector, Metrics, deg } from "../../components/pose/inspector";
@@ -655,6 +656,7 @@ function Studio() {
                 <>
                   <h2>{tab === "Quality" ? "Tracking quality" : "Movement"}</h2>
                   <Signals samples={samples} quality={tab === "Quality"} />
+                  {tab === "Movement" && !timed && <Research reading={r} />}
                 </>
               )}
               {tab === "Actions" && (

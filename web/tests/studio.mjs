@@ -69,6 +69,9 @@ try {
   await click("Exit fullscreen");
   await click("Focus mode");
   await click("Show panel");
+  await click("Movement");
+  await p.getByText(/Research preview/).click();
+  await p.getByText(/Both sides resemble|Neither side matched|Sides disagree/).waitFor();
   await click("Joints");
   await p.getByLabel("Inspect joint").selectOption("26");
   await click("Freeze for replay");
