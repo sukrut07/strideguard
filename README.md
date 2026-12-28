@@ -115,3 +115,7 @@ Open [Live assessment](http://localhost:3000/live) in local mode. Use test ident
 The live assistant can explain the latest trial with “How did I perform?” and compare sides with “Compare my seated marches.” Results come from the browser’s measured signals and review rules. The local model routes questions and never invents a score. Interrupted or low-quality trials withhold interpretation.
 
 Use one participant per page session. The report contains measured traces, action markers, quality coverage, review text and printable clinician notes. Select Print / Save PDF before leaving or refreshing. Live trials remain in memory, separate from saved patient TUG recordings. The demonstration is intentionally open on loopback. Do not publish it with patient data.
+
+## Experimental pose research
+
+See the [training guide and error analysis](docs/exercise-model.md) for dataset provenance, training commands, limitations and browser integration. The optional Movement preview has no role in clinical scoring.
