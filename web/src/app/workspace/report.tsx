@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { projected, reliable } from "../../components/pose/geometry";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
+  ReferenceLine,
   LineChart,
   Line,
   Tooltip,
@@ -269,7 +271,39 @@ function Replay({
     v.current!.pause();
     v.current!.currentTime = t;
   }
-  const frame = frames[index];
+  const [size, resize] = useState([0, 0]);
+  const [view, select] = useState("Angles");
+  const series = useMemo(
+    () =>
+      frames.map((f) => {
+        const p = f.points;
+        if (!p) return f;
+        return {
+          ...f,
+          left: projected(p, 25, size[0], size[1]),
+          right: projected(p, 26, size[0], size[1]),
+          visibility: Math.round(
+            (p.reduce((sum, j) => sum + j[3], 0) * 100) / p.length,
+          ),
+          hip:
+            reliable(p[23]) && reliable(p[24])
+              ? Math.round((p[23][0] + p[24][0]) * 50)
+              : undefined,
+        };
+      }),
+    [frames, size],
+  );
+  const frame = series[index];
+  const signals: Record<string, string[]> = {
+    Angles: ["knee", "tilt"],
+    "Left / right knee": ["left", "right"],
+    "Hip position": ["hip"],
+    "Mean visibility": ["visibility"],
+  };
+  const keys = signals[view];
+  const marks = Object.entries(events || {}).sort((a, b) => a[1] - b[1]);
+  const [message, notify] = useState("");
+
   return (
     <>
       <h3>Timestamped evidence</h3>
@@ -279,21 +313,27 @@ function Replay({
           .join(" · ")}
       </p>
       <div className="row">
-        {Object.entries(events || {}).map(([name, t]) => (
+        {marks.map(([name, t], i) => (
           <button
             className="ghost print:inline"
             key={name}
             onClick={() => seek(t)}
           >
-            {name} · {t.toFixed(2)} s
+            {name} · {t.toFixed(2)} s{" "}
+            {marks[i + 1] &&
+              " · " + (marks[i + 1][1] - t).toFixed(2) + " s to next event"}
           </button>
         ))}
       </div>
       <div className="cards">
         <div className="no-print">
-          <div className="relative">
+          <div className="relative evidence">
             <video
               ref={v}
+              onLoadedMetadata={({ currentTarget: t }) =>
+                resize([t.videoWidth, t.videoHeight])
+              }
+              controlsList="nofullscreen"
               playsInline
               controls
               onError={() =>
@@ -331,12 +371,60 @@ function Replay({
               Next frame
             </button>
           </div>
-          <p>{error}</p>
+          <div className="row">
+            <select
+              aria-label="Playback speed"
+              defaultValue="1"
+              onChange={(e) =>
+                (v.current!.playbackRate = Number(e.target.value))
+              }
+            >
+              {[0.25, 0.5, 1, 1.5, 2].map((n) => (
+                <option value={n} key={n}>
+                  {n}×
+                </option>
+              ))}
+            </select>
+            <button
+              className="ghost"
+              onClick={async () => {
+                try {
+                  await v.current!.parentElement!.requestFullscreen();
+                } catch {
+                  notify("Fullscreen unavailable in this browser.");
+                }
+              }}
+            >
+              Fullscreen replay
+            </button>
+          </div>
+          <p role="status">{message || error}</p>
         </div>
         <div className="panel">
-          <small>Projected angles · degrees / seconds</small>
+          <label className="no-print">
+            Signal
+            <select value={view} onChange={(e) => select(e.target.value)}>
+              {Object.keys(signals).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          <small>
+            {view} ·{" "}
+            {keys[0] === "hip"
+              ? "% of image width"
+              : keys[0] === "visibility"
+                ? "%"
+                : "projected degrees"}{" "}
+            over seconds
+          </small>
           <ResponsiveContainer width="100%" height={235}>
-            <LineChart data={frames}>
+            <LineChart
+              data={series}
+              onClick={({ activeLabel }) => {
+                if (activeLabel != null) seek(+activeLabel);
+              }}
+            >
               <XAxis
                 dataKey="t"
                 type="number"
@@ -344,25 +432,62 @@ function Replay({
               />
               <YAxis width={40} />
               <Tooltip contentStyle={{ background: "var(--card)" }} />
-              <Line
-                name="Knee"
-                dataKey="knee"
-                stroke="#19b999"
-                dot={false}
-                isAnimationActive={false}
-              />
-              <Line
-                name="Trunk"
-                dataKey="tilt"
-                stroke="#dd9841"
-                dot={false}
-                isAnimationActive={false}
-              />
+              {keys.map((key, i) => (
+                <Line
+                  key={key}
+                  dataKey={key}
+                  stroke={i ? "#dd9841" : "#19b999"}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              ))}
+              <ReferenceLine x={frame.t} stroke="var(--text)" />
             </LineChart>
           </ResponsiveContainer>
           <p>
-            Knee {frame.knee ?? "—"}° · Trunk {frame.tilt ?? "—"}°
+            {keys
+              .map(
+                (k) =>
+                  k +
+                  " " +
+                  (Object.entries(frame).find(([name]) => name === k)?.[1] ??
+                    "—"),
+              )
+              .join(" · ")}
           </p>
+          <details className="no-print">
+            <summary>Sample table</summary>
+            <div className="samples">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time (s)</th>
+                    {keys.map((k) => (
+                      <th key={k}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {series.map((f, i) => (
+                    <tr key={i}>
+                      <td>
+                        <button className="ghost" onClick={() => seek(f.t)}>
+                          {f.t.toFixed(3)}
+                        </button>
+                      </td>
+                      {keys.map((k) => (
+                        <td key={k}>
+                          {Object.entries(f).find(
+                            ([name]) => name === k,
+                          )?.[1] ?? "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
           {frame.points ? (
             <details>
               <summary>

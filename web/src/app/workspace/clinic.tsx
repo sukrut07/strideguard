@@ -205,7 +205,9 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           : visits;
   function go(mode: string, id = "", report = "") {
     palette.current?.close();
-    window.location.assign(
+    window.history.pushState(
+      null,
+      "",
       "#" + [mode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
     );
     search("");
@@ -372,7 +374,9 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               )}
             </div>
             <p className="whitespace-pre-wrap">{person.history}</p>
-            {visit ? (
+            {visit && !list.some((v) => v.id === visit) ? (
+              <p role="status">No matching report for this participant.</p>
+            ) : visit ? (
               <Report
                 key={visit}
                 id={visit}
@@ -385,6 +389,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                 api={api}
                 patient={selected}
                 done={(v) => {
+                  V((old) => [v, ...old.filter((item) => item.id !== v.id)]);
                   B((n) => n + 1);
                   open(v);
                 }}

@@ -15,12 +15,13 @@ export default function Capture(props: Props) {
         set(true);
       }}
     >
-      <small>Recording consent</small>
+      <small>1 / 5 · Recording consent</small>
       <h3>Before you begin</h3>
       <p>
-        Explain video and audio capture, pose processing, private storage and
+        Explain video and audio capture, pose processing, server storage and
         clinical review. Records remain until deleted. Use the patient history
-        screen to erase the record. Stop if consent is withdrawn.
+        screen to erase the record. Use only test recordings in the open local
+        demo. Stop if consent is withdrawn.
       </p>
       <label>
         <input type="checkbox" required />
@@ -117,7 +118,7 @@ function Recorder({ api, patient, done }: Props) {
   if (!choice)
     return (
       <div className="panel">
-        <small>Assessment selection</small>
+        <small>2 / 5 · Assessment selection</small>
         <h3>Timed Up and Go</h3>
         <p>
           Supervised chair rise, three-metre walk, turn, return and sitting.
@@ -158,6 +159,18 @@ function Recorder({ api, patient, done }: Props) {
         }
       }}
     >
+      <small>
+        {busy
+          ? "5 / 5 · Sending for analysis"
+          : file
+            ? "4 / 5 · Verify recording"
+            : "3 / 5 · Camera and course setup"}
+      </small>
+      <progress
+        aria-label="Assessment progress"
+        max={5}
+        value={busy ? 5 : file ? 4 : 3}
+      />
       <h3>Calibrate the three-metre course</h3>
       <p>
         Use a standard armchair, regular shoes and the usual walking aid. Fix
