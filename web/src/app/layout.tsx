@@ -4,6 +4,7 @@ import "@fontsource-variable/jetbrains-mono/index.css";
 import "./style.css";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./dashboard.css";
+import "./lab.css";
 import { Activity } from "lucide-react";
 import Theme from "./theme";
 import { site, library } from "./library";
@@ -32,9 +33,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               StrideGuard
             </Link>
             <nav>
-              <Link href="/#features">Features</Link>
+              <Link href="/">Home</Link>
+              <Link href="/#features">Workflow</Link>
               <Link href="/#metrics">Metrics</Link>
               <Link href="/methodology">Methodology</Link>
+              <Link href="/rehabilitation">Rehabilitation</Link>
             </nav>
             <Theme />
             <Button asChild className="btn">

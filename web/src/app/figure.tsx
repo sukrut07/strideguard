@@ -63,10 +63,14 @@ export default function Figure() {
           <feGaussianBlur stdDeviation="5" />
         </filter>
       </defs>
-      <rect width="560" height="448" fill="url(#grid)" />
-      <g fill="none" stroke="currentColor" opacity=".6">
-        <path d="M1 24V1H24M536 1H559V24M559 424V447H536M24 447H1V424M20 415H540" />
-        <path strokeDasharray="3 6" d="M10 241H547M331 22V432" />
+      <g opacity=".28" stroke="currentColor" fill="none">
+        {Array.from({ length: 19 }, (_, i) => (
+          <path
+            key={i}
+            d={`M-230 ${340 + i * 3} Q-90 ${180 + i * 9} 98 ${326 + i * 4} T394 ${220 + i * 5} T760 ${130 - i * 8}`}
+            strokeWidth=".42"
+          />
+        ))}
       </g>
       {poses.map((p, i) => (
         <g key={i} opacity={[0.18, 0.38, 1][i]}>
@@ -119,28 +123,6 @@ export default function Figure() {
           ))}
         </g>
       ))}
-      <g
-        fill="currentColor"
-        fontFamily="monospace"
-        fontSize="12"
-        letterSpacing="1.5"
-      >
-        <text x="21" y="32">
-          01 / GAIT CYCLE
-        </text>
-        <text x="410" y="435">
-          SIDE VIEW
-        </text>
-        <text x="23" y="435">
-          ILLUSTRATION
-        </text>
-      </g>
-      <path
-        d="M345 240H501V96H388M384 289Q369 316 410 330"
-        stroke="currentColor"
-        fill="none"
-        strokeDasharray="4 4"
-      />
     </svg>
   );
 }

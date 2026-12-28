@@ -2,13 +2,17 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Video,
+  ScanLine,
+  Layers,
+  Timer,
+  Move,
   ChartSpline,
   ClipboardCheck,
   ArrowRight,
 } from "lucide-react";
 import BlurText from "../components/BlurText";
 import Figure from "./figure";
-import { site } from "./library";
+import { site, library } from "./library";
 export const metadata = { alternates: { canonical: "/" } };
 export default function Home() {
   return (
@@ -28,17 +32,10 @@ export default function Home() {
       />
       <section className="hero">
         <div>
-          <small>
-            <span className="dot" /> Mobility research / Clinical tools
-          </small>
-          <h1>
-            Movement,
-            <br />
-            <em>measured.</em>
-          </h1>
+          <h1>Assess mobility through computer vision</h1>
           <p>
-            Guide a timed movement session from your camera. Review repetitions,
-            inspect gait and compare supervised assessments across visits.
+            Guide timed movements with a phone or webcam. Review gait, joint
+            angles and changes across supervised visits.
           </p>
           <div className="row">
             {!process.env.NEXT_PUBLIC_SUPABASE_URL && (
@@ -49,20 +46,23 @@ export default function Home() {
             <Link href="/workspace">Open workspace</Link>
           </div>
         </div>
-        <Figure />
+        <div className="art" aria-hidden="true">
+          <Figure />
+        </div>
       </section>
       <div className="indexband">
         {[
-          ["33", "Pose landmarks"],
-          ["05", "Timed movements"],
-          ["03", "Action plans"],
-        ].map(([n, label]) => (
-          <div key={label}>
+          { Icon: ScanLine, n: 33, title: "Pose landmarks" },
+          { Icon: Move, n: 5, title: "Timed movements" },
+          { Icon: Timer, n: 3, title: "Action plans" },
+          { Icon: Layers, n: library.length, title: "Clinical guides" },
+        ].map(({ Icon, n, title }) => (
+          <div key={title}>
+            <Icon />
             <b>{n}</b>
-            {label}
+            {title}
           </div>
         ))}
-        <Link href="/methodology">Research methods ↗</Link>
       </div>
       <section id="features">
         <small>01 / Clinical workflow</small>
@@ -73,6 +73,10 @@ export default function Home() {
           {[
             [
               Video,
+              ScanLine,
+              Layers,
+              Timer,
+              Move,
               "Capture a walk",
               "Mark a measured three-metre path. Record with live framing guidance or upload a clip.",
               "timed-up-and-go",
