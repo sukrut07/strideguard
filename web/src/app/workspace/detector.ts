@@ -4,6 +4,11 @@ export type Reading = {
   status: string;
   advice: string;
   left?: number;
+  hip?: number;
+  leftLift?: number;
+  rightLift?: number;
+  leftArm?: number;
+  rightArm?: number;
   right?: number;
   tilt?: number;
   visible: number;
@@ -173,7 +178,20 @@ export function monitor(
                     Math.PI,
                 )
               : undefined;
+          const torso = Math.max(0.04, midSafe());
+          function midSafe() {
+            return seen(11, 12, 23, 24) ? Math.abs(mid(23, 1) - mid(11, 1)) : 0;
+          }
+          const lift = (i: number) =>
+            ready ? (p[i][1] - p[i + 2][1]) / torso : undefined;
+          const arm = (i: number) =>
+            ready && seen(i + 4) ? (p[i][1] - p[i + 4][1]) / torso : undefined;
           update({
+            hip: ready ? mid(23, 1) : undefined,
+            leftLift: lift(23),
+            rightLift: lift(24),
+            leftArm: arm(11),
+            rightArm: arm(12),
             status,
             advice,
             left: knee(23),

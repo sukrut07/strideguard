@@ -1,0 +1,212 @@
+import type { Reading } from "../workspace/detector";
+
+export const tasks = {
+  chair: [
+    "Chair stands",
+    "Start seated, rise fully and sit again. Use a side view.",
+  ],
+  arms: [
+    "Bilateral arm raise",
+    "Face the camera. Start with both arms down, then lift both wrists above shoulder level and lower.",
+  ],
+  left: [
+    "Left seated march",
+    "Face the camera while seated. Start with feet down. Lift the left knee, then lower it.",
+  ],
+  right: [
+    "Right seated march",
+    "Face the camera while seated. Start with feet down. Lift the right knee, then lower it.",
+  ],
+  bend: [
+    "Knee bends",
+    "Start standing side-on. Bend both knees, then return to standing.",
+  ],
+};
+export type Task = keyof typeof tasks;
+export const modes = {
+  "Mobility review": ["chair", "arms", "bend"],
+  "Parkinson’s follow-up": ["left", "right", "arms"],
+  "CDC chair stand": ["chair"],
+} satisfies Record<string, Task[]>;
+export type Mode = keyof typeof modes;
+export const source =
+  "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf";
+export type Trial = {
+  task: Task;
+  mode: Mode;
+  seconds: number;
+  date: string;
+  hits: number[];
+  coverage: number;
+  issue: string;
+  range: number[];
+  target: number;
+  review?: { age: number; group: string; count: number; cutoff: number };
+};
+export function threshold(age: number, group: string) {
+  if (
+    !Number.isInteger(age) ||
+    age < 60 ||
+    age > 94 ||
+    !["Men", "Women"].includes(group)
+  )
+    return;
+  return (
+    group === "Men" ? [14, 12, 12, 11, 10, 8, 7] : [12, 11, 10, 10, 9, 8, 4]
+  )[Math.floor((age - 60) / 5)];
+}
+export function signal(task: Task, r: Reading) {
+  if (r.status !== "Full body visible") return;
+  if (task === "arms")
+    return r.leftArm !== undefined && r.rightArm !== undefined
+      ? Math.min(r.leftArm, r.rightArm)
+      : undefined;
+  if (task === "left" || task === "right")
+    return task === "left" ? r.leftLift : r.rightLift;
+  if (r.left !== undefined && r.right !== undefined)
+    return (r.left + r.right) / 2;
+}
+export function posture(task: Task, r: Reading) {
+  const v = signal(task, r);
+  if (v === undefined) return "Unclear";
+  if (task === "chair" || task === "bend")
+    return v >= 155 ? "Extended" : v <= 120 ? "Flexed" : "Transition";
+  if (task === "arms")
+    return v > 0.08
+      ? "Raised"
+      : Math.max(r.leftArm!, r.rightArm!) < -0.4
+        ? "Lowered"
+        : "Transition";
+  return v > 0.19 ? "Lifted" : v < 0.06 ? "Lowered" : "Transition";
+}
+export class Counter {
+  task: Task;
+  hits: number[] = [];
+  samples = 0;
+  valid = 0;
+  last = -1;
+  maxGap = 0;
+  candidate = "";
+  since = 0;
+  armed = false;
+  baseHip = 0;
+  min = Infinity;
+  max = -Infinity;
+  conflict = false;
+  constructor(task: Task) {
+    this.task = task;
+  }
+  feed(t: number, r: Reading) {
+    this.samples++;
+    if (r.status === "Multiple people visible") this.conflict = true;
+    const v = signal(this.task, r);
+    if (v === undefined) {
+      this.candidate = "";
+      return;
+    }
+    this.valid++;
+    const gap = t - Math.max(0, this.last);
+    if (gap > 0.4) {
+      this.armed = false;
+      this.candidate = "";
+    }
+    this.maxGap = Math.max(this.maxGap, gap);
+    this.last = t;
+    this.min = Math.min(this.min, v);
+    this.max = Math.max(this.max, v);
+    const phase = posture(this.task, r);
+    if (phase !== this.candidate) {
+      this.candidate = phase;
+      this.since = t;
+      return;
+    }
+    if (t - this.since < 0.14 || phase === "Transition") return;
+    const rest =
+      this.task === "chair"
+        ? "Flexed"
+        : this.task === "bend"
+          ? "Extended"
+          : "Lowered";
+    if (phase === rest) {
+      if (!this.armed) this.baseHip = r.hip ?? 0;
+      this.armed = true;
+    } else if (this.armed) {
+      if (this.task === "chair" && this.baseHip - (r.hip ?? 1) < 0.04) return;
+      if (this.task === "bend" && (r.hip ?? 0) - this.baseHip < 0.035) return;
+      this.hits.push(Number(this.since.toFixed(2)));
+      this.armed = false;
+    }
+  }
+  finish(mode: Mode, seconds: number, target: number, stopped = false): Trial {
+    const coverage = this.valid / Math.max(1, this.samples);
+    const issue = stopped
+      ? "Stopped early"
+      : this.conflict
+        ? "Multiple people detected"
+        : coverage < 0.85 ||
+            this.valid < seconds * 4 ||
+            Math.max(this.maxGap, seconds - this.last) > 0.6
+          ? "Insufficient continuous tracking"
+          : "";
+    return {
+      mode,
+      seconds,
+      target,
+      task: this.task,
+      date: new Date().toISOString(),
+      hits: this.hits,
+      coverage: Math.floor(coverage * 100),
+      issue,
+      range: this.valid ? [this.min, this.max] : [],
+    };
+  }
+}
+export function interpret(t: Trial) {
+  if (t.issue)
+    return (
+      t.issue + ". No performance comparison. Repeat only when appropriate."
+    );
+  const n = t.hits.length;
+  const event =
+    n === 0
+      ? "No complete movement detected. Check the starting posture and visibility."
+      : n +
+        " movement" +
+        (n === 1 ? "" : "s") +
+        " detected in " +
+        t.seconds +
+        " s.";
+  if (t.review) {
+    const { count, cutoff, age, group } = t.review;
+    return (
+      event +
+      " Clinician count " +
+      count +
+      " (" +
+      age +
+      " years, " +
+      group +
+      "). " +
+      (count < cutoff
+        ? "Below the CDC reference of " +
+          cutoff +
+          ". Review fall risk with the clinician."
+        : "At or above the CDC reference of " +
+          cutoff +
+          ". Falls remain possible.")
+    );
+  }
+  if (t.mode === "CDC chair stand")
+    return (
+      event +
+      " Confirm the protocol and manual count before comparing with CDC reference values."
+    );
+  return (
+    event +
+    " " +
+    (n >= t.target
+      ? "Clinician target met."
+      : t.target - n + " short of the clinician target.") +
+    " This target is specific to this session."
+  );
+}
