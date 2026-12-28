@@ -23,6 +23,7 @@ try {
   ]) {
     await p.getByRole("combobox", { name: /Signal/ }).selectOption(view);
     const rows = p.locator(".samples tbody tr");
+    await rows.nth(4).waitFor();
     assert((await rows.count()) > 1);
     const point = rows.nth(4).getByRole("button");
     const time = Number(await point.innerText());
