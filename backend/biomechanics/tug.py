@@ -17,7 +17,8 @@ def analyse(frames, setup):
         return reject("Check Go time and frame gaps")
     valid = np.array(["x" in f for f in frames])
     if (
-        valid.mean() < 0.9
+        valid.sum() < 2
+        or valid.mean() < 0.9
         or not valid[0]
         or not valid[-1]
         or np.diff(t[valid]).max() > 0.25
@@ -31,7 +32,7 @@ def analyse(frames, setup):
 
     x = (series("x") - setup["chair"]) / (setup["line"] - setup["chair"])
     knee = series("knee")
-    if np.max(abs(x[t <= cue])) > 0.12 or np.median(knee[t <= cue]) > 135:
+    if np.max(abs(x[t <= cue])) > 0.12 or np.max(knee[t <= cue]) > 135:
         return reject("Start seated at chair and verify the Go timestamp")
     if np.max(abs(np.diff(x))) > 0.16 or x.max() > 1.25 or x.min() < -0.18:
         return reject("Tracking discontinuity or inaccurate markers")
@@ -56,7 +57,11 @@ def analyse(frames, setup):
         if i >= len(t):
             return reject("Could not verify phase: " + label)
         events[label] = float(t[i])
-    if x.max() < 0.96 or np.max(knee[i:]) > 145 or np.max(abs(x[i:])) > 0.14:
+    if (
+        x[(t >= events["Turning"]) & (t <= events["Returning"])].max() < 0.96
+        or np.max(knee[i:]) > 145
+        or np.max(abs(x[i:])) > 0.14
+    ):
         return reject("Confirm line reached and remain seated at end")
     _, stand, out, turn, back, sit, end = events.values()
     if min(turn - out, sit - back) < 0.8 or back - turn < 0.25:
@@ -65,7 +70,7 @@ def analyse(frames, setup):
         "TUG (s)": end - cue,
         "Turn zone (s)": back - turn,
         "Cue to standing (s)": stand - cue,
-        "Peak trunk tilt (°)": max(series("tilt")),
+        "Peak trunk tilt (°)": max(series("tilt")[(t >= cue) & (t <= end)]),
     }
     first = np.where((t >= cue) & (knee > np.median(knee[t <= cue]) + 10))[0]
     if first.size:

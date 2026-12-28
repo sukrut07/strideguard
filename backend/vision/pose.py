@@ -48,19 +48,31 @@ def run(path, setup):
     )
     frames = []
     with (
-        av.open(path, format=None, options={"protocol_whitelist": "file"}) as container,
+        av.open(
+            path,
+            format={
+                "video/mp4": "mov",
+                "video/quicktime": "mov",
+                "video/webm": "matroska",
+            }.get(setup.get("mime")),
+            options={"protocol_whitelist": "file"},
+        ) as container,
         vision.PoseLandmarker.create_from_options(opts) as detector,
     ):
         stream = container.streams.video[0]
         if stream.width * stream.height > 9000000:
             raise ValueError("Resolution")
         reference = None
-        for f in container.decode(stream):
+        for number, f in enumerate(container.decode(stream)):
+            if number > 12000 or f.width * f.height > 9000000:
+                raise ValueError("Decode budget exceeded")
             if f.time is None:
                 raise ValueError("Missing timestamps")
             if not frames:
                 origin = f.time
             t = round(f.time - origin, 4)
+            if frames and t < frames[-1]["t"]:
+                return {"reason": "Non-monotonic timestamps"}
             if frames and t - frames[-1]["t"] < 0.049:
                 continue
             if t > 90:
@@ -91,7 +103,9 @@ def run(path, setup):
                     "reason": "Camera moved. Use a fixed support.",
                     "frames": frames,
                 }
-            if len(poses) == 1 and gray.mean() > 35:
+            if gray.mean() <= 35:
+                frame["dark"] = True
+            elif len(poses) == 1:
                 points = [
                     [
                         round(v, 4)
@@ -105,4 +119,9 @@ def run(path, setup):
                     for landmark in poses[0]
                 ]
                 frame.update(points=points, **features(points, w, h))
+    if frames and sum(bool(f.get("dark")) for f in frames) > 0.1 * len(frames):
+        return {
+            "frames": frames,
+            "reason": "Low light. Increase even lighting and repeat.",
+        }
     return {**analyse(frames, setup), "frames": frames}
