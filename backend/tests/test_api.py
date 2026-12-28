@@ -106,3 +106,16 @@ def test_coach(client, monkeypatch):
         == "angles"
     )
     assert client.request("POST", "/coach", json={"question": ""}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Am I at risk of falling?", "unsupported"),
+        ("Is video saved?", "privacy"),
+        ("How do I start TUG?", "protocol"),
+        ("Why is nobody detected?", "framing"),
+    ],
+)
+def test_coach_rules(client, question, expected):
+    assert client.post("/coach", json={"question": question}).json()["tool"] == expected

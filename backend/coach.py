@@ -1,6 +1,7 @@
 """Local intent selection. Only an approved diagnostic tool name can be returned."""
 
 import json
+import re
 
 import httpx
 from fastapi import HTTPException
@@ -15,6 +16,24 @@ class Question(BaseModel):
 
 
 def choose_tool(question: str):
+    rules = [
+        (
+            "unsupported",
+            r"risk|diagnos|disease|treat|medicat|falling|safe to|symptom|injur|pain",
+        ),
+        (
+            "privacy",
+            r"privac|stor(age|ed|ing)|sav(e|ing)|upload|consent|delet|shar(e|ing)",
+        ),
+        (
+            "framing",
+            r"nobody|no person|not detect|cannot see|can't see|position|lighting|too dark|out of frame",
+        ),
+        ("protocol", r"\btug\b|timed up|three metre|3 m|assessment setup|start record"),
+    ]
+    for tool, pattern in rules:
+        if re.search(pattern, question, re.IGNORECASE):
+            return {"tool": tool, "model": "Local guide"}
     payload = {
         "model": MODEL,
         "stream": False,
