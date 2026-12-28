@@ -37,6 +37,7 @@ export type Trial = {
   seconds: number;
   date: string;
   hits: number[];
+  trace: [number, number][];
   coverage: number;
   issue: string;
   range: number[];
@@ -82,6 +83,7 @@ export function posture(task: Task, r: Reading) {
 export class Counter {
   task: Task;
   hits: number[] = [];
+  trace: [number, number][] = [];
   samples = 0;
   valid = 0;
   last = -1;
@@ -105,6 +107,8 @@ export class Counter {
       return;
     }
     this.valid++;
+    if (!this.trace.length || t - this.trace[this.trace.length - 1][0] >= 0.1)
+      this.trace.push([t, v]);
     const gap = t - Math.max(0, this.last);
     if (gap > 0.4) {
       this.armed = false;
@@ -155,6 +159,7 @@ export class Counter {
       task: this.task,
       date: new Date().toISOString(),
       hits: this.hits,
+      trace: this.trace,
       coverage: Math.floor(coverage * 100),
       issue,
       range: this.valid ? [this.min, this.max] : [],

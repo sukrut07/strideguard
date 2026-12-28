@@ -199,6 +199,8 @@ export default function Live() {
         target,
       };
       tick(seconds + 3);
+      if (window.innerWidth < 801)
+        video.current?.scrollIntoView({ block: "center" });
       fail("");
     } catch {
       fail("Audio unavailable. Enable browser audio before starting.");
@@ -211,7 +213,9 @@ export default function Live() {
       <div className="no-print">
         <div className="row">
           <small className="mr-auto">Clinical workspace / 01</small>
-          <Link href="/workspace">Doctor dashboard ↗</Link>
+          <a href="#assistant" className="accent">
+            Ask about a trial ↓
+          </a>
         </div>
         <h2>Live movement assessment</h2>
         <div className="live-grid">
@@ -327,6 +331,13 @@ export default function Live() {
                 Start timed action
               </button>
             )}
+            {reading && !ready && (
+              <p role="status">
+                {reading.status === "Full body visible"
+                  ? "Include both wrists in the frame."
+                  : reading.advice}
+              </p>
+            )}
             <p>
               Three-second countdown. Begin at the tone. Stop if assistance is
               needed.
@@ -368,6 +379,13 @@ export default function Live() {
                   <ScanLine size={64} />
                   <b>Camera off</b>
                   <span>Video stays in this browser · No audio capture</span>
+                </div>
+              )}
+              {timed && (
+                <div className="countdown">
+                  {remaining > seconds
+                    ? "Ready · " + (remaining - seconds)
+                    : remaining + "s · " + count + " reps"}
                 </div>
               )}
               <div className="hud">
@@ -434,7 +452,7 @@ export default function Live() {
             )}
           </div>
         </div>
-        <div className="panel assistantbox">
+        <div id="assistant" className="panel assistantbox">
           <small>03 / Local assessment assistant</small>
           <hr />
           <div className="row">

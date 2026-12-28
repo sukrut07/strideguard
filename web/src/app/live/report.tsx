@@ -87,6 +87,74 @@ function Review({ trial, save }: { trial: Trial; save: (t: Trial) => void }) {
     </details>
   );
 }
+function Trace({ t }: { t: Trial }) {
+  const knees = t.task === "chair" || t.task === "bend";
+  const low = knees ? 0 : Math.min(-0.2, t.range[0]),
+    high = knees ? 180 : Math.max(0.25, t.range[1]);
+  const x = (seconds: number) => 12 + (576 * seconds) / t.seconds;
+  const y = (v: number) => 76 - (62 * (v - low)) / (high - low);
+  return (
+    <figure className="signal">
+      <figcaption>
+        {knees
+          ? "Mean projected knee angle (°)"
+          : t.task === "arms"
+            ? "Lower wrist height relative to shoulder (torso lengths)"
+            : "Knee height relative to hip (torso lengths)"}{" "}
+        · Markers indicate detected actions
+      </figcaption>
+      <svg
+        role="img"
+        aria-label="Movement over time with detected events"
+        viewBox="0 0 600 98"
+      >
+        {[14, 45, 76].map((y) => (
+          <path key={y} d={`M12 ${y}H588`} stroke="currentColor" opacity=".2" />
+        ))}
+        <path
+          fill="none"
+          stroke="var(--a)"
+          strokeWidth="1.9"
+          strokeLinejoin="round"
+          d={t.trace
+            .map(
+              ([time, value], i) =>
+                (i && time - t.trace[i - 1][0] < 0.35 ? "L" : "M") +
+                x(time) +
+                " " +
+                y(value),
+            )
+            .join(" ")}
+        />
+        {t.hits.map((time) => (
+          <g key={time}>
+            <line
+              x1={x(time)}
+              x2={x(time)}
+              y1="8"
+              y2="76"
+              stroke="currentColor"
+              strokeDasharray="3 3"
+            />
+            <circle cx={x(time)} cy="7" r="3" fill="currentColor" />
+          </g>
+        ))}
+        {[0, 0.25, 0.5, 0.75, 1].map((n) => (
+          <text
+            key={n}
+            textAnchor="middle"
+            x={x(n)}
+            y="92"
+            fontSize="10"
+            fill="currentColor"
+          >
+            {n * t.seconds}s
+          </text>
+        ))}
+      </svg>
+    </figure>
+  );
+}
 export default function Report({
   rows,
   change,
@@ -155,9 +223,10 @@ export default function Report({
             {!t.issue &&
               t.range.length > 0 &&
               ["chair", "bend"].includes(t.task) && (
-                <b>Mean knee angle {t.range.map(Math.round).join("–")}°</b>
+                <b>Knee angle range {t.range.map(Math.round).join("–")}°</b>
               )}
           </div>
+          {!t.issue && <Trace t={t} />}
           <p>{interpret(t)}</p>
           {!t.issue && (
             <p className="stamp">
