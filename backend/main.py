@@ -19,6 +19,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 
+from backend.coach import Question, choose_tool
 from backend.store import Store
 from backend.vision.pose import run
 
@@ -206,3 +207,10 @@ def erase(patient: UUID, owner=Depends(auth)):
         db.remove("assessments", owner, row["id"])
     db.remove("patients", owner, str(patient))
     return {"deleted": True}
+
+
+@app.post("/coach")
+def coach(body: Question, owner=Depends(auth)):
+    if not store().local:
+        raise HTTPException(404, "Local assistant only")
+    return choose_tool(body.question)

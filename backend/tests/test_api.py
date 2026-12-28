@@ -85,3 +85,24 @@ def test_upload(client):
     assert client.patch(visit, json={"notes": "", "reviewed": True}).status_code == 409
     assert client.delete(path).is_success
     assert client.get(visit).status_code == 404
+
+
+def test_coach(client, monkeypatch):
+    import httpx
+
+    def respond(self, url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"message": {"content": json.dumps({"tool": "angles"})}},
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", respond)
+    # Use request() so the test client still dispatches through FastAPI.
+    assert (
+        client.request("POST", "/coach", json={"question": "Show knee angles"}).json()[
+            "tool"
+        ]
+        == "angles"
+    )
+    assert client.request("POST", "/coach", json={"question": ""}).status_code == 422
