@@ -1,6 +1,21 @@
 export const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const library = [
   [
+    "chair-stand",
+    "Chair stand",
+    "How many times can a person stand in 30 seconds?",
+    "The CDC STEADI 30-second chair stand uses a straight-backed chair without armrests and a 17-inch seat. A supervisor stands beside the participant. Begin seated with feet flat, arms crossed against the chest and hands on opposite shoulders. On Go, rise fully and sit repeatedly for 30 seconds.",
+    "Time independently. If arms are needed to stand, stop and record zero. Count a final rise that is more than halfway complete when time expires. A clinician verifies the observed count before applying the published age and sex reference for ages 60–94. A below-average result prompts fall-risk review. No cutoff applies to custom durations.",
+    "The live detector estimates knee extension and hip displacement. It cannot confirm chair contact, arm assistance or the halfway rule. Review the video or observe directly.",
+  ],
+  [
+    "parkinsons-follow-up",
+    "Parkinson’s follow-up",
+    "Compare observed movement across visits.",
+    "For people with an established care plan, a clinician may choose seated knee lifts and arm raises for observation. Match the duration, chair, camera and instructions. Record assistance, fatigue and the timing of usual medication. Follow the treating team’s instructions and stop if support is needed.",
+    "Compare counts under similar conditions and inspect visibility before interpreting a difference. These are exploratory tasks. They do not implement a validated Parkinson’s rating scale. A movement count cannot determine the chance of developing Parkinson’s disease. Diagnosis requires clinical evaluation.",
+  ],
+  [
     "gait-analysis",
     "Gait analysis",
     "What changes between steps?",

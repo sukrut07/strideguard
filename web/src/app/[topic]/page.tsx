@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { library } from "../library";
+import { library, site } from "../library";
 import { notFound } from "next/navigation";
 type Props = { params: Promise<{ topic: string }> };
 export const generateStaticParams = () => library.map(([topic]) => ({ topic }));
@@ -9,12 +9,41 @@ async function article({ params }: Props) {
 }
 export async function generateMetadata(p: Props) {
   const [slug, title, description] = await article(p);
-  return { title, description, alternates: { canonical: "/" + slug } };
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: "/" + slug,
+      type: "article",
+      images: ["/opengraph-image"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/opengraph-image"],
+    },
+    alternates: { canonical: "/" + slug },
+  };
 }
 export default async function Page(p: Props) {
-  const [, title, heading, ...body] = await article(p);
+  const [slug, title, heading, ...body] = await article(p);
   return (
     <article className="narrow">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: heading,
+            url: site + "/" + slug,
+            author: { "@type": "Organization", name: "StrideGuard" },
+          }),
+        }}
+      />
       <small>{title}</small>
       <h1>{heading}</h1>
       {body.map((t) => (
@@ -22,9 +51,18 @@ export default async function Page(p: Props) {
       ))}
       <Link
         className="accent"
-        href="https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
+        href={
+          slug === "parkinsons-follow-up"
+            ? "https://www.parkinson.org/understanding-parkinsons/getting-diagnosed"
+            : slug === "chair-stand"
+              ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf"
+              : "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
+        }
       >
-        Read the CDC STEADI protocol ↗
+        {slug === "parkinsons-follow-up"
+          ? "Read the Parkinson’s Foundation guide"
+          : "Read the CDC STEADI protocol"}{" "}
+        ↗
       </Link>
       <hr />
       <Link className="btn" href="/workspace">
