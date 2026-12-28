@@ -16,6 +16,7 @@ try {
   await page.getByText("Start camera").click();
   await page.getByText("Full body visible", { exact: true }).waitFor();
   await page.waitForFunction(() => document.body.innerText.includes("°"));
+  await page.getByRole("button", { name: "Assistant", exact: true }).click();
   const ask = async (question, expected) => {
     await page.locator("input[name=question]").fill(question);
     await page.getByText("Ask local AI").click();
@@ -30,7 +31,7 @@ try {
   await ask("Is video saved?", "Local guide · privacy");
   await ask("Why is nobody detected?", "Local guide · framing");
   await page.getByText("Stop camera").click();
-  await page.getByText("Camera off").waitFor();
+  await page.getByText("Enable Camera").waitFor();
   assert.equal(await page.locator("video").evaluate((v) => v.srcObject), null);
 } finally {
   await browser.close();

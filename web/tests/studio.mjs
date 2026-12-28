@@ -1,0 +1,81 @@
+import { chromium } from "playwright";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+const b = await chromium.launch({
+  args: [
+    "--use-fake-device-for-media-stream",
+    "--use-file-for-fake-video-capture=" + resolve("../data/pose.y4m"),
+  ],
+});
+try {
+  const p = await b.newPage();
+  p.setDefaultTimeout(25000);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const url = "http://localhost:3000/live";
+  await p.context().grantPermissions([], { origin: "http://localhost:3000" });
+  await p.goto(url);
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  await click("Enable Camera");
+  await p
+    .getByRole("alert")
+    .filter({ hasText: /allow camera/i })
+    .waitFor();
+  await p.context().grantPermissions(["camera"]);
+  await p.route("**/pose.task", (route) =>
+    route.fulfill({ status: 404, body: "" }),
+  );
+  await click("Retry camera and model");
+  await p.getByRole("alert").filter({ hasText: /WASM/ }).waitFor();
+  await p.unroute("**/pose.task");
+  await click("Retry camera and model");
+  await p.waitForFunction(() =>
+    document
+      .querySelector(".feedline b")
+      .textContent.match(/DEGRADED|TRACKING/),
+  );
+  for (const [width, height] of [
+    [1280, 780],
+    [390, 840],
+    [844, 390],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForFunction(() => {
+      const v = document.querySelector("video"),
+        c = document.querySelector(".framebox canvas"),
+        rect = c.getBoundingClientRect();
+      return (
+        v.videoWidth === c.width &&
+        Math.abs(rect.width / rect.height - v.videoWidth / v.videoHeight) <
+          0.005 &&
+        Math.abs(rect.width - v.getBoundingClientRect().width) < 1 &&
+        rect.width <= document.querySelector(".camera-stage").clientWidth + 1
+      );
+    });
+  }
+  await click("Mirror");
+  await click("Fullscreen");
+  await p.waitForFunction(() => !!document.fullscreenElement);
+  await click("Exit fullscreen");
+  await click("Focus mode");
+  await click("Show panel");
+  await click("Joints");
+  await p.getByLabel("Inspect joint").selectOption("26");
+  await click("Freeze for replay");
+  await click("Resume live diagram");
+  await click("Switch camera");
+  await p.waitForFunction(() =>
+    document
+      .querySelector(".feedline b")
+      .textContent.match(/DEGRADED|TRACKING/),
+  );
+  await click("Stop camera");
+  assert.equal(await p.locator("video").evaluate((v) => v.srcObject), null);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Permission denial, missing asset recovery, aspect fit, rotation, mirroring, fullscreen, joint replay, device restart and cleanup passed",
+  );
+} finally {
+  await b.close();
+}

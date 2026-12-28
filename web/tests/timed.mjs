@@ -14,6 +14,7 @@ p.on("pageerror", (e) => console.log(e.message));
 try {
   await p.goto("http://localhost:3000/live");
   const button = (name) => p.getByRole("button", { name });
+  await button("Timed actions").click();
   await button("Knee bends").click();
   await p.getByLabel("Seconds").fill("10");
   await p.getByLabel("Target reps").fill("1");
@@ -30,6 +31,7 @@ try {
     .fill(
       "Engineering test using TensorFlow.js pose_squats.mp4 via virtual camera. Illustrative session target only.",
     );
+  await button("Assistant").click();
   await p.locator("input[name=question]").fill("Explain my results");
   await button("Ask local AI").click();
   await p.getByText("Local guide · results", { exact: true }).waitFor();
@@ -42,6 +44,7 @@ try {
     format: "A4",
     printBackground: true,
   });
+  await button("Timed actions").click();
   await p.getByLabel("Assessment mode").selectOption("CDC chair stand");
   assert.equal(await p.getByLabel("Seconds").inputValue(), "30");
   assert.ok(await p.getByLabel("Seconds").isDisabled());
