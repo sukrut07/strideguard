@@ -204,9 +204,10 @@ export default function BranchedMenu({
                         />
                       ))}
                     </svg>
-                    {kids.map(kid => (
+                    {kids.map((kid, index) => (
                       <button
                         key={kid.value}
+                        style={{ '--item-index': index }}
                         title={kid.label}
                         type="button"
                         className="branched-menu__item"

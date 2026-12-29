@@ -763,7 +763,14 @@
     padding:0 3px 0 calc(var(--bm-indent) + 6px);
     line-height:1.2;
   }
+  .clinic.spark .rail .branched-menu .branched-menu__section {
+    width:100%;
+    min-width:0;
+    align-items:stretch;
+  }
   .clinic.spark .rail .branched-menu .branched-menu__head {
+    width:100%;
+    text-align:left;
     justify-content:space-between;
     padding:12px 6px;
     color:var(--bm-ink);
@@ -785,4 +792,65 @@
     .spark .rail .branched-menu {width:100%}
     .spark .rail .branched-menu button {white-space:normal}
   }
+}
+
+@media screen {
+  .spark .dash-head {
+    align-items: center;
+    margin-bottom: var(--gap);
+  }
+  .spark .dash-head p { margin: 4px 0 0 }
+  .spark .dash-head + .totals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+    margin: 0;
+  }
+  .spark .dash-head + .totals .panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .spark .dash-charts {
+    grid-template-columns: minmax(0, calc((200% - var(--gap)) / 3)) minmax(0, 1fr);
+  }
+  @media (max-width: 740px) {
+    .spark .dash-head + .totals { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .spark .dash-head + .totals .panel { padding: 12px; font-size: 13px }
+    .spark .dash-charts { grid-template-columns: minmax(0, 1fr) }
+  }
+}
+
+@keyframes workspace-appear {
+  from { opacity: 0; transform: translateY(12px) }
+  to { opacity: 1; transform: translateY(0) }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .spark .branched-menu__head,
+  html:not(.reduce) .spark .branched-menu__section[data-open] .branched-menu__item {
+    animation: workspace-appear 480ms cubic-bezier(.22,1,.36,1) backwards;
+  }
+  .spark .branched-menu__section:nth-of-type(2) { --head-delay: 420ms }
+  .spark .branched-menu__section:nth-of-type(3) { --head-delay: 840ms }
+  html:not(.reduce) .spark .branched-menu__head { animation-delay: var(--head-delay, 0ms) }
+  html:not(.reduce) .spark .branched-menu__section[data-open] .branched-menu__item {
+    animation-delay: calc(var(--head-delay, 0ms) + 85ms + var(--item-index) * 85ms);
+  }
+  html:not(.reduce) .spark :is(.dash-head, .dash-head + .totals > .panel, .dash-top > .dashcard, .dash-charts > .dashcard) {
+    animation: workspace-appear 620ms cubic-bezier(.22,1,.36,1) calc(var(--order, 0) * 135ms) backwards;
+  }
+  .dash-head + .totals > :nth-child(1) { --order: 1 }
+  .dash-head + .totals > :nth-child(2) { --order: 2 }
+  .dash-head + .totals > :nth-child(3) { --order: 3 }
+  .dash-head + .totals > :nth-child(4) { --order: 4 }
+  .dash-top > :nth-child(1) { --order: 5 }
+  .dash-top > :nth-child(2) { --order: 6 }
+  .dash-top > :nth-child(3) { --order: 7 }
+  .dash-charts > :nth-child(1) { --order: 8 }
+  .dash-charts > :nth-child(2) { --order: 9 }
+  .spark .branched-menu__section:focus-within,
+  .spark .branched-menu__section:has(.branched-menu__head:hover) { --head-delay: 0ms }
+  .spark :is(.dash-head, .dashcard, .branched-menu button):focus-within { animation: none !important }
 }
