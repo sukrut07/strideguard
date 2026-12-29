@@ -15,7 +15,8 @@ import {
   ScanLine,
   BookOpen,
   Search,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   UserRound,
   ChevronRight,
 } from "lucide-react";
@@ -226,7 +227,8 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
       }
     }
     const narrow = window.matchMedia("(max-width: 1000px)");
-    const adapt = () => toggle(narrow.matches);
+    const adapt = () =>
+      toggle(narrow.matches || localStorage["sg.sidebar"] === "closed");
     narrow.addEventListener("change", adapt);
     queueMicrotask(() => {
       adapt();
@@ -271,61 +273,49 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   }
   return (
     <section className={"clinic spark" + (collapsed ? " collapsed" : "")}>
-      <aside className="rail no-print">
+      <aside id="workspace-rail" className="rail no-print">
         <Link className="dashlogo" href="/">
           <Brand />
         </Link>
-        {collapsed ? (
-          destinations.map((item) =>
-            item.value === "Methodology" ? (
-              <Link
-                href="/methodology"
-                key={item.value}
-                title={item.label}
-                aria-label={item.label}
-              >
-                {item.icon}
-              </Link>
-            ) : (
-              <button
-                key={item.value}
-                title={item.label}
-                aria-label={item.label}
-                aria-pressed={activeRoute === item.value}
-                onClick={() => go(item.value)}
-              >
-                {item.icon}
-              </button>
-            ),
-          )
-        ) : (
-          <BranchedMenu
-            items={branches}
-            defaultOpen={[0, 1, 2]}
-            activeValue={activeRoute}
-            onSelect={(value: string) =>
-              value === "Methodology" ? router.push("/methodology") : go(value)
-            }
-            color="var(--text)"
-            accentColor="var(--a)"
-            lineColor="var(--branch-line)"
-            indent={25}
-            trunk={7}
-            radius={9}
-            rowHeight={40}
-            fontSize={13}
-          />
-        )}
+        <BranchedMenu
+          items={branches}
+          defaultOpen={[0, 1, 2]}
+          activeValue={activeRoute}
+          onSelect={(value: string) =>
+            value === "Methodology" ? router.push("/methodology") : go(value)
+          }
+          color="var(--text)"
+          accentColor="var(--a)"
+          lineColor="var(--branch-line)"
+          indent={25}
+          trunk={7}
+          radius={9}
+          rowHeight={40}
+          fontSize={13}
+        />
       </aside>
-      <div className="records">
+      <div className={live ? "records live-records" : "records"}>
         <div className="dash-toolbar no-print">
           <button
             className="ghost"
             aria-label="Toggle sidebar"
             aria-expanded={!collapsed}
-            onClick={() => toggle(!collapsed)}
+            aria-controls="workspace-rail"
+            title={collapsed ? "Show sidebar" : "Hide sidebar"}
+            onClick={() => {
+              if (window.matchMedia("(min-width: 1001px)").matches)
+                localStorage["sg.sidebar"] = collapsed ? "open" : "closed";
+              toggle(!collapsed);
+            }}
           >
-            <PanelLeft size={18} />
+            {collapsed ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <PanelLeftClose size={18} />
+            )}
+            <span className="rail-toggle-label">
+              {collapsed ? "Show sidebar" : "Hide sidebar"}
+            </span>
           </button>
           {mode !== "Register patient" && (
             <button onClick={() => go("Register patient")}>

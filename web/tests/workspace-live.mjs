@@ -24,6 +24,19 @@ try {
   const track = await p
     .locator("video")
     .evaluateHandle((v) => v.srcObject.getVideoTracks()[0]);
+  const sidebar = p.getByRole("button", { name: "Toggle sidebar" });
+  for (const width of [1470, 1280, 1024]) {
+    await p.setViewportSize({ width, height: width === 1280 ? 720 : 768 });
+    for (const hidden of [true, false]) {
+      await sidebar.click();
+      assert.equal(await p.locator(".rail").isHidden(), hidden);
+      assert(
+        await p
+          .locator(".dock")
+          .evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight),
+      );
+    }
+  }
   await nav("AI Assistant");
   await p
     .locator(".tabstrip button[aria-pressed=true]")

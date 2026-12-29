@@ -454,17 +454,6 @@
     .spark {
       grid-template-columns: 240px minmax(0, 1fr);
     }
-    .spark.collapsed {
-      grid-template-columns: 72px minmax(0, 1fr);
-    }
-    .spark.collapsed .rail {
-      display: flex;
-    }
-    .spark.collapsed .rail :is(button, a, .dashlogo) {
-      font-size: 0;
-      gap: 0;
-      justify-content: center;
-    }
   }
   @media (max-width: 740px) {
     .spark .dash-toolbar {
@@ -853,4 +842,15 @@
   .spark .branched-menu__section:focus-within,
   .spark .branched-menu__section:has(.branched-menu__head:hover) { --head-delay: 0ms }
   .spark :is(.dash-head, .dashcard, .branched-menu button):focus-within { animation: none !important }
+}
+
+@media screen and (min-width: 1150px) {
+  .spark .dash-toolbar button[aria-controls="workspace-rail"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+}
+@media (max-width: 1149px) {
+  .spark .dash-toolbar .rail-toggle-label { display: none }
 }

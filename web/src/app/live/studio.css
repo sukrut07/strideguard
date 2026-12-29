@@ -683,7 +683,7 @@ main.wrap:has(.desk) {
   .records .desk .tabstrip button {padding:4px;font-size:12px}
   .records .guided .plan-rail {padding:12px;align-content:start}
   .records .guided .dock {flex-wrap:wrap}
-  @container (max-width:1020px) {
+  @container (max-width:910px) {
     .records .desk:not(:fullscreen) .guided {grid-template-columns:minmax(0,1fr) 305px}
     .records .desk:not(:fullscreen) .guided .plan-rail {
       grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));height:auto;align-items:center;
@@ -702,5 +702,90 @@ main.wrap:has(.desk) {
     .session-stats div {padding:10px}
     .session-stats div:first-child {grid-column:span 2}
     .session-stats dd {font-size:16px}
+  }
+}
+
+/* Keep the camera controls visible while long tool panels scroll independently. */
+@media screen and (min-width: 1001px) {
+  .clinic.spark .live-records {
+    display:flex;
+    flex-direction:column;
+    padding-bottom:12px;
+    height:calc(100dvh - 1px);
+    min-height:660px;
+  }
+  .live-records > :is(.dash-toolbar,nav,[role=alert]) {flex:none}
+  .spark .live-records nav[aria-label="Breadcrumb"] {display:none}
+  .live-records > .studio {flex:1;min-height:0}
+  .live-records .desk:not(:fullscreen) {
+    height:100%;
+    display:flex;
+    flex-direction:column;
+  }
+  .live-records .studio-head {margin-bottom:10px}
+  .live-records .studio-head h1 {font-size:26px;line-height:1.15}
+  .live-records .session-stats {margin-bottom:12px}
+  .live-records .session-stats div {padding:7px 12px}
+  .live-records .session-stats dd {font-size:18px}
+  .live-records .desk:not(:fullscreen) .workbench {
+    flex:1;
+    min-height:0;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .live-records .desk:not(:fullscreen) .workbench > :is(.feed,.monitor,.plan-rail) {
+    height:100%;
+    min-height:0;
+    max-height:none;
+  }
+  .live-records .desk:not(:fullscreen) .feed {display:flex;flex-direction:column;overflow:auto}
+  .live-records .desk:not(:fullscreen) .feed > * {flex:none}
+  .live-records .desk:not(:fullscreen) .feed .camera-stage {flex:1 0 245px;height:auto}
+  .live-records .feed :is(.feedline,.guidance,.dock) {padding:8px 10px;font-size:13px}
+  .live-records .standby {padding:12px}
+  .live-records .standby h2 {font-size:22px;margin-top:8px}
+  .live-records .standby p {margin:6px 0 12px;font-size:13px}
+  .live-records .guided :is(.tabstrip,.tool-content) {padding:10px}
+  .live-records .guided .tool-content p,.live-records .plan-rail p {font-size:13px}
+  .live-records .desk .dock button {padding-inline:8px}
+  .live-records .desk .dock select {max-width:125px}
+  .live-records .guided .plan-rail {gap:7px}
+  .live-records .desk .plan-item {padding:8px}
+  @container (max-width:910px) {
+    .live-records .session-stats {grid-template-columns:repeat(5,minmax(0,1fr))}
+    .live-records .session-stats div:first-child {grid-column:auto}
+    .live-records .session-stats div {padding:5px 7px}
+    .live-records .session-stats dt {font-size:11px}
+    .live-records .plan-rail label select {margin:0;min-height:36px;padding-block:5px}
+    .live-records .plan-rail .plan-item {flex-direction:row}
+    .live-records .desk:not(:fullscreen) .feed .camera-stage {flex-basis:195px}
+    .live-records .standby svg {width:30px;height:30px}
+    .live-records .desk .dock {gap:4px;padding:6px}
+    .live-records .desk .dock button {padding-inline:5px;font-size:12px}
+    .live-records .desk .dock select {max-width:107px;font-size:12px}
+    .live-records .desk:not(:fullscreen) .workbench.guided {
+      grid-template-columns:minmax(0,1fr) 300px;
+      grid-template-rows:auto minmax(0,1fr);
+    }
+    .live-records .desk:not(:fullscreen) .guided .plan-rail {
+      height:auto;
+      grid-template-columns:1.25fr repeat(3,1fr);
+      padding:8px;
+    }
+    .live-records .plan-rail label {grid-column:auto}
+    .live-records .plan-total {display:none}
+    .live-records .plan-rail p {grid-column:1/-1;margin:0;font-size:12px}
+    .live-records .plan-item em {display:none}
+    .live-records .desk .plan-item {font-size:12px}
+  }
+}
+@media screen and (min-width:1001px) {
+  @container (min-width:911px) {
+    .live-records .desk:not(:fullscreen) .guided .plan-rail {
+      grid-column:auto;
+      grid-template-columns:minmax(0,1fr);
+    }
+    .live-records .plan-rail p {grid-column:auto}
+    .live-records .plan-rail small {display:flex}
+    .live-records .plan-rail progress {display:block}
   }
 }
