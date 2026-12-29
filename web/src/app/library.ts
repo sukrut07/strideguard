@@ -10,9 +10,10 @@ export const library = [
   [
     "pose-estimation",
     "Human pose estimation",
-    "What the skeleton represents",
-    "Pose Landmarker Full estimates 33 landmarks from an image. The overlay follows the video frame, including when the preview is mirrored. Select a joint to see its visibility estimate and recent coordinates.",
-    "Angles use the camera plane. Turning away from the camera, hidden joints or foreshortening can change a projected angle without an equivalent change in the body. Compare the overlay with the original video.",
+    "How the camera tracks movement",
+    "StrideGuard connects 33 estimated body points to draw a skeleton over your video.",
+    "Select a joint to check its position and visibility.",
+    "Compare the overlay with the video. Hidden joints and camera position can skew angles.",
   ],
   [
     "functional-mobility",
@@ -60,9 +61,10 @@ export const library = [
   [
     "timed-up-and-go",
     "Timed Up and Go",
-    "One chair, three metres and a turn.",
-    "Set a standard armchair on a clear, level surface. Measure three metres to a visible line. Use regular shoes and the usual walking aid. Stay beside the participant. Stop immediately if support is needed.",
-    "Begin seated against the chair back. On “Go”, rise, walk at a normal pace to the line, turn, return and sit back down. Time from Go until seated again with a stopwatch. For older adults a valid time of 12 seconds or longer warrants fall-risk review. A shorter time cannot establish safety.",
+    "A supervised check of walking and turning",
+    "Mark a clear, level path 3 metres from an armchair. Start seated with usual shoes and walking aid.",
+    "On “Go”, stand, walk at a normal pace to the line, turn, return and sit. Time from “Go” until seated again.",
+    "Stay beside the participant. Stop if they need help. For older adults, review fall risk at 12 seconds or more. Faster times don’t rule out risk.",
   ],
   [
     "rehabilitation",

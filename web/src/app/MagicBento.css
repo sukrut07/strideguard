@@ -1,0 +1,194 @@
+/* Adapted from React Bits MagicBento-JS-CSS, https://reactbits.dev/r/MagicBento-JS-CSS.json */
+.magic-bento__card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--mb-radius);
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow);
+  color: var(--mb-ink);
+  text-decoration: none;
+  isolation: isolate;
+  outline: none;
+}
+.tug-guide nav {
+  position: sticky;
+  top: 84px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.tug-guide nav button {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  border-radius: 12px;
+}
+.tug-guide nav button[aria-current] {
+  background: #70ebd0;
+  color: #102e34;
+}
+.magic-bento {
+  margin: 16px 0 24px;
+  --mb-radius: 24px;
+  --mb-ink: #112e36;
+}
+.magic-bento__card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(22px, 2.3vw, 34px);
+  --mb-surface: #cbe9ff;
+  min-height: 260px;
+}
+.magic-bento__card:focus-visible {
+  outline: 3px solid var(--a);
+  outline-offset: 3px;
+}
+.magic-bento__card[data-step="2"] {
+  --mb-surface: #ffe1cc;
+}
+.magic-bento__card[data-step="3"] {
+  --mb-surface: #fff0b0;
+}
+.magic-bento__card[data-step="4"] {
+  --mb-surface: #ccfaeb;
+}
+.magic-bento__card[data-step="5"] {
+  --mb-surface: #c6ecff;
+}
+.magic-bento__card[data-step="6"] {
+  --mb-surface: #e2d4ff;
+}
+.magic-bento__card :is(img, .course-art) {
+  width: min(32%, 235px);
+  height: auto;
+}
+
+.magic-bento__card b {
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#assessments .magic-bento h3 {
+  color: inherit;
+  font-size: clamp(22px, 2vw, 30px);
+  margin: 16px 0 8px;
+  letter-spacing: -0.04em;
+}
+#assessments .magic-bento p {
+  color: #243e47;
+  line-height: 1.48;
+  margin: 0 0 20px;
+}
+#assessments .magic-bento a {
+  color: inherit;
+  font-weight: 650;
+  display: inline-flex;
+  background: #102e34;
+  color: white;
+  padding: 11px 18px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+@keyframes tug-enter {
+  from {
+    opacity: 0.45;
+    translate: 0 25px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes tug-drift {
+  from {
+    translate: 0 16px;
+  }
+  to {
+    translate: 0 -16px;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .magic-bento__card {
+      animation: tug-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    .magic-bento__card :is(img, .course-art) {
+      animation: tug-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@media (max-width: 980px) {
+  .magic-bento__card :is(img, .course-art) {
+    max-width: 190px;
+  }
+}
+@media (max-width: 710px) {
+  .tug-guide nav button span {
+    display: none;
+  }
+  .tug-guide nav {
+    top: 68px;
+  }
+  .magic-bento__card {
+    display: block;
+    min-height: 0;
+  }
+  .magic-bento__card :is(img, .course-art) {
+    position: absolute;
+    right: 16px;
+    top: 20px;
+    width: 62px;
+    text-align: center;
+  }
+  .magic-bento__card b {
+    display: block;
+    min-height: 56px;
+    padding-top: 12px;
+  }
+}
+
+.magic-bento .scroll-stack {
+  --pin: 164px;
+  --step: 22px;
+  margin-top: 0;
+  display: flow-root;
+}
+.magic-bento .scroll-stack::after {
+  content: "";
+  display: block;
+  height: 60px;
+}
+.magic-bento [data-stack-slot] + [data-stack-anchor] {
+  margin-top: 22px;
+}
+.magic-bento__card > div {
+  max-width: 65ch;
+}
+
+@media (max-width: 710px) {
+  .magic-bento .scroll-stack {
+    --pin: 144px;
+    --step: 14px;
+  }
+}

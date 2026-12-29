@@ -1,0 +1,72 @@
+.orbit-container {
+  position: relative;
+  margin: auto;
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.orbit-container[data-draggable] {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+.orbit-container[data-dragging],
+.orbit-container[data-dragging] * {
+  cursor: grabbing;
+}
+.orbit-path-svg,
+.orbit-center-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.orbit-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+.orbit-container[data-intro] .orbit-item {
+  opacity: 0;
+}
+.orbit-item[data-clickable] {
+  cursor: pointer;
+}
+.orbit-item-inner,
+.orbit-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.orbit-item-inner {
+  overflow: hidden;
+  border-radius: var(--orbit-radius);
+  transition: transform 0.35s;
+}
+.orbit-item:is(:hover, :focus-visible) .orbit-item-inner {
+  transform: scale(var(--orbit-hover-scale));
+}
+.orbit-item:focus-visible {
+  outline: 3px solid var(--a);
+  outline-offset: 4px;
+  border-radius: var(--orbit-radius);
+}
+.orbit-center-content {
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: clamp(14px, 1.6vw, 24px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-item-inner {
+    transition: none;
+  }
+}
+.orbit-item[aria-pressed="true"] .orbit-item-inner {
+  outline: 2px solid var(--a);
+  outline-offset: 4px;
+}

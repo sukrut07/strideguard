@@ -26,6 +26,9 @@ export type Task = keyof typeof tasks;
 export const modes = {
   "Mobility review": ["chair", "arms", "bend"],
   "Parkinson’s follow-up": ["left", "right", "arms"],
+  "Stroke recovery": ["arms", "left", "right"],
+  "Knee or hip osteoarthritis": ["chair", "bend"],
+  "Multiple sclerosis": ["left", "right"],
   "CDC chair stand": ["chair"],
 } satisfies Record<string, Task[]>;
 export type Mode = keyof typeof modes;
@@ -44,6 +47,31 @@ export type Trial = {
   target: number;
   review?: { age: number; group: string; count: number; cutoff: number };
 };
+// Trials retain the target agreed for that attempt. Only scored trials count.
+export function achieved(row: Trial) {
+  return (
+    !row.issue &&
+    row.hits.length > 0 &&
+    (row.mode === "CDC chair stand"
+      ? !!row.review
+      : row.hits.length >= row.target)
+  );
+}
+
+export function progress(mode: Mode, current: Task, rows: Trial[]) {
+  const plan: Task[] = modes[mode];
+  const completed = new Set(
+    rows
+      .filter((row) => row.mode === mode && achieved(row))
+      .map((row) => row.task),
+  );
+  const index = plan.indexOf(current);
+  const next = [...plan.slice(index + 1), ...plan.slice(0, index)].find(
+    (id) => !completed.has(id),
+  );
+  return { plan, completed, next };
+}
+
 export function threshold(age: number, group: string) {
   if (
     !Number.isInteger(age) ||
@@ -95,7 +123,10 @@ export class Counter {
   min = Infinity;
   max = -Infinity;
   conflict = false;
-  constructor(task: Task) {
+  pending = false;
+  fullCycle: boolean;
+  constructor(task: Task, fullCycle = false) {
+    this.fullCycle = fullCycle;
     this.task = task;
   }
   feed(t: number, r: Reading) {
@@ -112,6 +143,7 @@ export class Counter {
     const gap = t - Math.max(0, this.last);
     if (gap > 0.4) {
       this.armed = false;
+      this.pending = false;
       this.candidate = "";
     }
     this.maxGap = Math.max(this.maxGap, gap);
@@ -132,12 +164,17 @@ export class Counter {
           ? "Extended"
           : "Lowered";
     if (phase === rest) {
+      if (this.pending) {
+        this.hits.push(Number(this.since.toFixed(2)));
+        this.pending = false;
+      }
       if (!this.armed) this.baseHip = r.hip ?? 0;
       this.armed = true;
     } else if (this.armed) {
       if (this.task === "chair" && this.baseHip - (r.hip ?? 1) < 0.04) return;
       if (this.task === "bend" && (r.hip ?? 0) - this.baseHip < 0.035) return;
-      this.hits.push(Number(this.since.toFixed(2)));
+      if (this.fullCycle) this.pending = true;
+      else this.hits.push(Number(this.since.toFixed(2)));
       this.armed = false;
     }
   }

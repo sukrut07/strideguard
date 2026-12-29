@@ -1,184 +1,333 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
-type Point = [number, number];
-const rad = Math.PI / 180;
-function link([x, y]: Point, len: number, a: number): Point {
-  return [x + len * Math.sin(a * rad), y + len * Math.cos(a * rad)];
-}
-function pose(t: number, side: number) {
-  const swing = side * Math.cos(t),
-    lift = Math.max(0, side * Math.sin(-t));
-  const hip: Point = [269 + side * 8, 230 + 4 * Math.cos(t * 2)];
-  const shoulder: Point = [284 + side * 15, hip[1] - 111];
-  const knee = link(hip, 88, 9 + 24 * swing + 13 * lift);
-  const flex = 9 + 47 * lift * lift;
-  const ankle = link(knee, 89, 9 + 24 * swing + 13 * lift - flex);
-  const toe = link(ankle, 37, 83 - 21 * lift);
-  const elbow = link(shoulder, 62, -10 - 25 * swing);
-  const wrist = link(elbow, 60, 22 - 21 * swing);
-  return {
-    knee,
-    ankle,
-    hip,
-    flex,
-    shoulder,
-    links: [toe, ankle, knee, hip, shoulder, elbow, wrist],
-  };
-}
+import Link from "next/link";
+import { Pause, Play, Rotate3D } from "lucide-react";
+import "./figure.css";
+
+const actions = [
+  {
+    title: "Walk",
+    label: "walking cycle",
+    duration: 2.4,
+    phases: [
+      [
+        "Foot contact",
+        "The mint leg reaches forward as the foot meets the ground.",
+      ],
+      [
+        "Mid-stance",
+        "The hip moves over the supporting foot while the opposite leg swings forward.",
+      ],
+      [
+        "Push-off",
+        "The supporting leg trails behind the hip as the foot starts to lift.",
+      ],
+      [
+        "Swing",
+        "The knee bends to clear the floor, then straightens for the next step.",
+      ],
+    ],
+  },
+  {
+    title: "Squat",
+    label: "squat cycle",
+    duration: 4,
+    phases: [
+      ["Descent", "Watch the hip move back as both knees begin to bend."],
+      ["Lowering", "The knee angle decreases while the feet stay planted."],
+      [
+        "Bottom",
+        "The hips reach their lowest point and the direction of movement reverses.",
+      ],
+      ["Return", "The knees and hips extend as the torso returns upright."],
+    ],
+  },
+  {
+    title: "Chair rise",
+    label: "chair rise",
+    duration: 5,
+    phases: [
+      ["Seated", "The hips start over the seat with the feet on the ground."],
+      [
+        "Lift-off",
+        "The torso leans forward and the hips lift away from the seat.",
+      ],
+      ["Standing", "The hips move above the feet as the knees straighten."],
+      ["Sit down", "The hips move back toward the seat as both knees bend."],
+    ],
+  },
+];
+const starts = [
+  [0, 0.16, 0.43, 0.6],
+  [0, 0.18, 0.43, 0.58],
+  [0, 0.1, 0.4, 0.61],
+];
+const views = [
+  ["Side", 0],
+  ["3D", 0.58],
+  ["Front", Math.PI / 2],
+  ["Rear", -Math.PI / 2],
+] as const;
+
 export default function Figure() {
-  const [t, time] = useState(0.45),
-    [paused, pause] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const control = useRef({
+    action: 0,
+    t: 0,
+    yaw: 0.58,
+    orbit: false,
+    speed: 1,
+    paused: false,
+    refresh: () => {},
+  });
+  const [action, setAction] = useState(0),
+    [phase, setPhase] = useState(0),
+    [paused, setPaused] = useState(false),
+    [view, setView] = useState("3D"),
+    [orbit, setOrbit] = useState(false),
+    [slow, setSlow] = useState(false),
+    [mode, setMode] = useState("Loading");
+  const drag = useRef<number | null>(null);
+  const current = actions[action];
   useEffect(() => {
-    const el = root.current!,
-      media = matchMedia("(prefers-reduced-motion: reduce)");
-    let id = 0,
+    const node = host.current!,
+      state = control.current;
+    let scene:
+      ReturnType<typeof import("./motion-scene").createScene> | undefined;
+    let stopped = false,
       visible = false,
+      frame = 0,
       last = 0;
-    const loop = (now: number) => {
-      if (now - last >= 40) {
-        last = now;
-        time((n) => (n + 0.095) % (Math.PI * 2));
-      }
-      id = requestAnimationFrame(loop);
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const tick = (now: number) => {
+      frame = 0;
+      if (!scene || !visible || document.hidden || stopped) return;
+      if (!state.paused && last)
+        state.t =
+          (state.t +
+            (Math.min(now - last, 50) * state.speed) /
+              (1000 * actions[state.action].duration)) %
+          1;
+      if (state.orbit && last)
+        state.yaw =
+          (state.yaw + (Math.min(now - last, 50) * Math.PI) / 9000) %
+          (2 * Math.PI);
+      last = now;
+      scene.draw(state.action, state.t, state.yaw);
+      setPhase(starts[state.action].filter((p) => p <= state.t).length - 1);
+      if (!state.paused || state.orbit) frame = requestAnimationFrame(tick);
     };
-    function sync() {
-      cancelAnimationFrame(id);
-      if (
-        visible &&
-        !paused &&
-        !media.matches &&
-        !document.documentElement.classList.contains("reduce")
-      )
-        id = requestAnimationFrame(loop);
+    function refresh() {
+      last = 0;
+      if (!frame) frame = requestAnimationFrame(tick);
     }
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
+    state.refresh = refresh;
+    function reduce() {
+      if (
+        media.matches ||
+        document.documentElement.classList.contains("reduce")
+      ) {
+        state.paused = true;
+        state.orbit = false;
+        setOrbit(false);
+        setPaused(true);
+        refresh();
+      }
+    }
+    reduce();
+    const resize = new ResizeObserver(() => {
+      scene?.resize();
+      refresh();
     });
-    io.observe(el);
-    media.addEventListener("change", sync);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !scene) void load();
+      refresh();
+    });
+    let loading = false;
+    async function load() {
+      if (loading) return;
+      loading = true;
+      const { createScene } = await import("./motion-scene");
+      if (stopped) return;
+      scene = createScene(node);
+      setMode(scene.webgl ? "WebGL" : "2D fallback");
+      refresh();
+    }
+    function restored() {
+      scene?.resize();
+      refresh();
+    }
+    node.addEventListener("webglcontextrestored", restored, true);
+    resize.observe(node);
+    observer.observe(node);
+    document.addEventListener("visibilitychange", refresh);
+    media.addEventListener("change", reduce);
     return () => {
-      io.disconnect();
-      cancelAnimationFrame(id);
-      media.removeEventListener("change", sync);
+      stopped = true;
+      state.refresh = () => {};
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      observer.disconnect();
+      scene?.dispose();
+      node.removeEventListener("webglcontextrestored", restored, true);
+      document.removeEventListener("visibilitychange", refresh);
+      media.removeEventListener("change", reduce);
     };
-  }, [paused]);
-  const near = pose(t, 1);
+  }, []);
+  function pause(value: boolean) {
+    control.current.paused = value;
+    setPaused(value);
+    control.current.refresh();
+  }
+  function rotate(yaw: number, name = "") {
+    const state = control.current;
+    state.orbit = false;
+    setOrbit(false);
+    state.yaw = yaw % (Math.PI * 2);
+    setView(name);
+    state.refresh();
+  }
+  function seek(value: number) {
+    rotate(control.current.yaw, view);
+    control.current.t = value;
+    pause(true);
+  }
   return (
-    <div
-      className="walk"
-      ref={root}
-      onPointerMove={(e) => {
-        if (
-          e.pointerType === "mouse" &&
-          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-          !document.documentElement.classList.contains("reduce")
-        )
-          e.currentTarget.style.setProperty(
-            "--offset",
-            ((e.clientX - e.currentTarget.getBoundingClientRect().left) /
-              e.currentTarget.clientWidth -
-              0.5) *
-              12 +
-              "px",
-          );
-      }}
-    >
-      <div className="legend">
-        <small>Illustration · Walking cycle</small>
-        <button
-          className="ghost"
-          aria-label={paused ? "Play walking cycle" : "Pause walking cycle"}
-          onClick={() => pause(!paused)}
+    <div className="motion-lab">
+      <div className="motion-view">
+        <div className="motion-top">
+          <span>Illustration · {mode}</span>
+          <button
+            className="motion-speed"
+            aria-pressed={slow}
+            title="Half speed"
+            onClick={() => {
+              control.current.speed = slow ? 1 : 0.5;
+              setSlow(!slow);
+            }}
+          >
+            0.5×
+          </button>
+          <button
+            aria-label={(paused ? "Play " : "Pause ") + current.label}
+            onClick={() => pause(!paused)}
+          >
+            {paused ? <Play size={18} /> : <Pause size={18} />}
+          </button>
+        </div>
+        <div
+          className="motion-stage"
+          ref={host}
+          role="group"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              rotate(
+                control.current.yaw +
+                  ((e.key === "ArrowLeft" ? -1 : 1) * Math.PI) / 12,
+              );
+            }
+          }}
+          aria-label={
+            current.label +
+            " with hip centre and knee angle. Drag or use left and right arrow keys to rotate."
+          }
+          onPointerDown={(e) => {
+            rotate(control.current.yaw, view);
+            drag.current = e.clientX;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (drag.current === null) return;
+            const s = control.current;
+            rotate(
+              s.yaw +
+                ((e.clientX - drag.current) * 2 * Math.PI) /
+                  e.currentTarget.clientWidth,
+            );
+            drag.current = e.clientX;
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
         >
-          {paused ? <Play size={18} /> : <Pause size={18} />}
-        </button>
-      </div>
-      <svg
-        viewBox="0 0 560 455"
-        role="img"
-        aria-label="Illustrative walking cycle with knee angle and ankle trajectories"
-      >
-        <path
-          d="M32 416H530M270 40V416"
-          stroke="var(--border)"
-          strokeDasharray="5 5"
-        />
-        <circle
-          cx="300"
-          cy={near.shoulder[1] - 53}
-          r="28"
-          fill="var(--raised)"
-          stroke="var(--a)"
-          strokeWidth="2"
-        />
-        <path
-          d={`M294 ${near.shoulder[1] - 25}L284 ${near.shoulder[1]}L269 ${near.hip[1]}`}
-          stroke="var(--a)"
-          strokeWidth="4"
-        />
-        {[-1, 1].map((side) => {
-          const p = pose(t, side);
-          return (
-            <g
-              key={side}
-              stroke={side === 1 ? "var(--a)" : "var(--blue)"}
-              opacity={side === 1 ? 1 : 0.64}
+          <span data-joint="">Hip centre</span>
+          <span data-joint="">Knee</span>
+        </div>
+        <output aria-live="off" className="model-readout" />
+        <div className="motion-bottom">
+          {views.map(([name, yaw]) => (
+            <button
+              key={name}
+              aria-pressed={view === name && !orbit}
+              onClick={() => rotate(yaw, name)}
             >
-              <polyline
-                points={Array.from({ length: 36 }, (_, i) =>
-                  pose(t - i * 0.06, side).ankle.join(","),
-                ).join(" ")}
-                strokeWidth="2"
-                strokeDasharray="3 5"
-                fill="none"
-              />
-              <polyline
-                points={p.links.map((a) => a.join(",")).join(" ")}
-                strokeWidth="20"
-                opacity=".13"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-              <polyline
-                points={p.links.map((a) => a.join(",")).join(" ")}
-                strokeWidth="3"
-                fill="none"
-              />
-              {p.links.map(([x, y], i) => (
-                <circle
-                  key={i}
-                  cx={x}
-                  cy={y}
-                  r={6}
-                  fill="var(--bg)"
-                  strokeWidth="3"
-                />
-              ))}
-            </g>
-          );
-        })}
-        <g fill="var(--text)" fontSize="17">
-          <path
-            d={`M${near.knee} L420 270H510 M${near.hip}L156 201H49`}
-            stroke="var(--muted)"
-            fill="none"
-            strokeDasharray="4 4"
-          />
-          <text x="420" y="260">
-            Knee {Math.round(180 - near.flex)}°
-          </text>
-          <text x="50" y="191">
-            Hip centre
-          </text>
-          <text x="42" y="439" fill="var(--muted)">
-            Sagittal view
-          </text>
-        </g>
-      </svg>
+              {name}
+            </button>
+          ))}
+          <button
+            aria-label="Auto rotate 360 degrees"
+            aria-pressed={orbit}
+            onClick={() => {
+              control.current.orbit = !orbit;
+              setOrbit(!orbit);
+              setView("");
+              control.current.refresh();
+            }}
+          >
+            <Rotate3D size={17} />
+            360°
+          </button>
+        </div>
+      </div>
+      <div className="motion-info">
+        <div className="motion-options">
+          {actions.map((a, i) => (
+            <button
+              key={a.title}
+              aria-pressed={action === i}
+              onClick={() => {
+                control.current.action = i;
+                control.current.t = 0;
+                setAction(i);
+                setPhase(0);
+                control.current.refresh();
+              }}
+            >
+              {a.title}
+            </button>
+          ))}
+        </div>
+        <p>
+          Follow the mint leg. Drag to rotate, choose 360° for a continuous
+          view, or select a phase to freeze the movement.
+        </p>
+        <div className="motion-phases">
+          {current.phases.map(([name, detail], i) => (
+            <button
+              key={name}
+              aria-pressed={phase === i}
+              onClick={() =>
+                seek((starts[action][i] + (starts[action][i + 1] ?? 1)) / 2)
+              }
+            >
+              <b>0{i + 1}</b>
+              <span>
+                <strong>{name}</strong>
+                {detail}
+              </span>
+            </button>
+          ))}
+        </div>
+        <p>
+          The model measures the angle between thigh and shin. Knee flexion is
+          180° minus that angle. Trunk lean is measured from vertical. Camera
+          estimates vary with viewpoint and visibility.
+        </p>
+        <Link href="/pose-estimation">How landmarks work</Link>
+      </div>
     </div>
   );
 }

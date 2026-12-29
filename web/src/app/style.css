@@ -21,7 +21,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Work Sans Variable", Arial, sans-serif;
+  font-family: "DM Sans Variable", Arial, sans-serif;
   line-height: 1.55;
 }
 .wrap {
@@ -56,11 +56,6 @@ button {
   margin-right: auto;
   gap: 8px;
 }
-.brand svg {
-  color: var(--a);
-  width: 32px;
-  height: 32px;
-}
 nav,
 footer {
   color: var(--muted);
@@ -71,10 +66,7 @@ nav {
   margin-right: 25px;
 }
 footer {
-  padding: 42px 0;
-}
-footer b {
-  margin-right: auto;
+  background: var(--surface);
 }
 a:hover,
 .accent,
@@ -131,7 +123,7 @@ button:disabled {
 }
 small {
   font:
-    600 12px/1.6 "Work Sans Variable",
+    600 12px/1.6 "DM Sans Variable",
     monospace;
   text-transform: uppercase;
   letter-spacing: 1.6px;
@@ -382,7 +374,7 @@ video {
 .stamp,
 .measure b,
 .facts {
-  font-family: "Work Sans Variable", monospace;
+  font-family: "DM Sans Variable", monospace;
 }
 .task[aria-pressed="true"] {
   background: color-mix(in srgb, var(--a) 9%, transparent);
@@ -602,7 +594,7 @@ progress {
   font-size: 14px;
 }
 .indexband b {
-  font: 500 30px "Work Sans Variable";
+  font: 500 30px "DM Sans Variable";
   color: var(--text);
   letter-spacing: -2px;
 }
@@ -780,9 +772,6 @@ progress {
     font-size: 16px;
     gap: 3px;
   }
-  header .brand svg {
-    width: 22px;
-  }
   header .btn {
     font-size: 11px;
   }
@@ -811,7 +800,7 @@ progress {
   border-radius: 8px;
   background: #080C11ea;
   color: #57E5C0;
-  font: 600 19px "Work Sans Variable";
+  font: 600 19px "DM Sans Variable";
 }
 .signal {
   margin: 16px 0;
@@ -864,3 +853,26 @@ button,.btn{transition:background-color var(--quick),transform var(--quick)}
 html.large{font-size:118%;zoom:1.12}
 .reduce *,.reduce *:before,.reduce *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 [role=alert]:not(:empty){color:var(--danger)}
+
+.stride-mark {
+  flex: none;
+  width: 36px;
+  height: auto;
+  filter: brightness(0) invert(1);
+}
+.light .stride-mark {
+  filter: none;
+}
+.brand, .dashlogo {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.dashlogo .stride-mark {
+  width: 30px;
+}
+@media (max-width: 850px) {
+  .brand .stride-mark { width: 29px; }
+}
+@media print, (forced-colors: active) {
+  .stride-mark { filter: none; }
+}

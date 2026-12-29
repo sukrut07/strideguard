@@ -1,0 +1,191 @@
+.scroll-stack {
+  --pin: 104px;
+  --step: 34px;
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 72px;
+  margin-top: 30px;
+}
+.scroll-stack__slot {
+  position: sticky;
+  pointer-events: none;
+}
+.scroll-stack__slot + .scroll-stack__slot {
+  margin-top: 24px;
+}
+.scroll-stack-card {
+  position: relative;
+  pointer-events: auto;
+  border-radius: 28px;
+  color: #102e34;
+  transform-origin: 50% 0;
+  box-shadow:
+    0 0 0 1px #17303912,
+    0 -10px 32px -16px #162d3830,
+    0 24px 48px -30px #12293559;
+}
+.scroll-stack-card__shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #081d26;
+  opacity: var(--scroll-stack-dim, 0);
+  pointer-events: none;
+}
+.scroll-stack-card.mint {
+  background: #b6eedb;
+}
+.scroll-stack-card.sky {
+  background: #bfdefe;
+}
+.scroll-stack-card.lilac {
+  background: #e2d7ff;
+}
+#how .workflow-link {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 4%;
+  min-height: clamp(288px, 24vw, 342px);
+  padding: 24px 5%;
+  color: inherit;
+  border-radius: inherit;
+  text-decoration: none;
+}
+.step-label,
+.step-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.step-label {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#how .step-copy h3 {
+  font-size: clamp(28px, 2.85vw, 41px);
+  line-height: 1.06;
+  letter-spacing: -0.055em;
+  margin: 16px 0 10px;
+  color: inherit;
+}
+#how .step-copy p {
+  color: #24444d;
+  font-size: clamp(16px, 1.28vw, 19px);
+  max-width: 43ch;
+  line-height: 1.5;
+  margin: 0;
+}
+.step-guide {
+  border-radius: 40px;
+  background: #102e34;
+  color: white;
+  padding: 12px 18px;
+  font-size: 15px;
+  margin-top: 20px;
+}
+.workflow-link:is(:hover, :focus-visible) .step-guide {
+  background: #005f56;
+}
+.step-image {
+  width: 100%;
+  max-width: 350px;
+  justify-self: center;
+}
+.step-image text {
+  fill: #664958;
+  stroke: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .float-note {
+    animation: step-float 3s ease-in-out infinite alternate;
+  }
+
+  .draw-line {
+    stroke-dasharray: 1;
+    animation: step-chart 4s ease-in-out infinite;
+  }
+}
+@keyframes step-float {
+  to {
+    transform: translateY(-9px);
+  }
+}
+@keyframes step-chart {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 760px) {
+  .scroll-stack {
+    --pin: 84px;
+    --step: 22px;
+    padding-bottom: 38px;
+  }
+  #how .workflow-link {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 20px;
+  }
+  .step-image {
+    width: min(100%, 280px);
+    height: clamp(130px, 20svh, 175px);
+  }
+  #how .step-copy h3 {
+    margin: 12px 0;
+  }
+  .step-guide {
+    margin-top: 18px;
+  }
+}
+.scroll-stack__slot:has(:focus-visible) {
+  z-index: 1;
+}
+.workflow-link:focus-visible {
+  outline: 4px solid #066959;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce),
+  (max-height: 600px),
+  (max-width: 760px) and (max-height: 720px),
+  print {
+  .scroll-stack__slot {
+    position: relative;
+    top: auto !important;
+    padding-bottom: 0 !important;
+  }
+  .scroll-stack {
+    padding-bottom: 0;
+  }
+}
+:is(.reduce, .large) .scroll-stack__slot {
+  position: relative;
+  top: auto !important;
+  padding-bottom: 0 !important;
+}
+
+.walk-photo {
+  position: relative;
+  width: min(100%, 430px);
+  justify-self: center;
+}
+.walk-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 265px;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  .walk-photo {
+    width: clamp(130px, 20svh, 175px);
+  }
+}

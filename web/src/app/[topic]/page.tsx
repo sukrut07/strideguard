@@ -1,3 +1,5 @@
+import Image from "next/image";
+import "./guide.css";
 import Link from "next/link";
 import { library, site } from "../library";
 import { notFound } from "next/navigation";
@@ -30,8 +32,13 @@ export async function generateMetadata(p: Props) {
 }
 export default async function Page(p: Props) {
   const [slug, title, heading, ...body] = await article(p);
+  const timed = slug === "timed-up-and-go";
+  const compact = timed || slug === "pose-estimation";
+  const labels = timed
+    ? ["Set up", "Time the walk", "Safety"]
+    : ["Track", "Inspect", "Verify"];
   return (
-    <article className="narrow">
+    <article className={compact ? "quick-guide" : "narrow"}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -67,43 +74,94 @@ export default async function Page(p: Props) {
           }),
         }}
       />
-      <small>
-        <Link href="/">StrideGuard</Link> / {title}
-      </small>
-      <h1>{heading}</h1>
-      {body.map((t) => (
-        <p key={t}>{t}</p>
-      ))}
-      <Link
-        className="accent"
-        href={
-          slug === "parkinsons-follow-up"
-            ? "https://www.parkinson.org/understanding-parkinsons/getting-diagnosed"
-            : slug === "chair-stand"
-              ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf"
-              : "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
-        }
-      >
-        {slug === "parkinsons-follow-up"
-          ? "Read the Parkinson’s Foundation guide"
-          : "Read the CDC STEADI protocol"}{" "}
-        ↗
-      </Link>
-      <hr />
-      {slug === "documentation" && (
-        <ul>
-          {library
-            .filter((a) => a[0] !== slug)
-            .map((a) => (
-              <li key={a[0]}>
-                <Link href={"/" + a[0]}>{a[1]} →</Link>
+      {compact ? (
+        <>
+          <div className="guide-intro" data-timed={timed}>
+            <div>
+              <small>StrideGuard · Mobility guide</small>
+              <h1>{title}</h1>
+              <p>{heading}</p>
+            </div>
+            <Image
+              src={
+                timed
+                  ? "/guide/tests-illustration.png"
+                  : "/guide/tracking-illustration.png"
+              }
+              width={280}
+              height={280}
+              alt=""
+              priority
+            />
+          </div>
+          <ol>
+            {body.map((text, i) => (
+              <li key={labels[i]}>
+                <h2>
+                  <span>0{i + 1}</span>
+                  {labels[i]}
+                </h2>
+                <p>{text}</p>
               </li>
             ))}
-        </ul>
+          </ol>
+          <div className="guide-actions">
+            <Link className="btn" href="/workspace">
+              Open workspace
+            </Link>
+            <a
+              className="ghost btn"
+              href={
+                timed
+                  ? "https://www.cdc.gov/steadi/media/pdfs/STEADI-Assessment-TUG-508.pdf"
+                  : "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker"
+              }
+            >
+              {timed ? "CDC protocol" : "MediaPipe guide"}
+            </a>
+          </div>
+        </>
+      ) : (
+        <>
+          {" "}
+          <small>
+            <Link href="/">StrideGuard</Link> / {title}
+          </small>
+          <h1>{heading}</h1>
+          {body.map((t) => (
+            <p key={t}>{t}</p>
+          ))}
+          <Link
+            className="accent"
+            href={
+              slug === "parkinsons-follow-up"
+                ? "https://www.parkinson.org/understanding-parkinsons/getting-diagnosed"
+                : slug === "chair-stand"
+                  ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf"
+                  : "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
+            }
+          >
+            {slug === "parkinsons-follow-up"
+              ? "Read the Parkinson’s Foundation guide"
+              : "Read the CDC STEADI protocol"}
+          </Link>
+          <hr />
+          {slug === "documentation" && (
+            <ul>
+              {library
+                .filter((a) => a[0] !== slug)
+                .map((a) => (
+                  <li key={a[0]}>
+                    <Link href={"/" + a[0]}>{a[1]}</Link>
+                  </li>
+                ))}
+            </ul>
+          )}
+          <Link className="btn" href="/workspace">
+            Open workspace
+          </Link>
+        </>
       )}
-      <Link className="btn" href="/workspace">
-        Open workspace →
-      </Link>
     </article>
   );
 }

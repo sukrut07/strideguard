@@ -1,4 +1,6 @@
 "use client";
+import "@fontsource-variable/inter/index.css";
+import Image from "next/image";
 import { useRef, useState, useEffect, useMemo } from "react";
 import {
   Settings,
@@ -13,13 +15,16 @@ import {
   ScanLine,
   BookOpen,
   Search,
-  Activity,
   PanelLeft,
   UserRound,
+  ChevronRight,
 } from "lucide-react";
+import BranchedMenu from "@/components/BranchedMenu";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Records, Appearance } from "./records";
 import Theme from "../theme";
+import Brand from "../brand";
 import Overview from "./overview";
 import dynamic from "next/dynamic";
 import { cloud, client, demo, type Patient, type Visit } from "./api";
@@ -114,16 +119,50 @@ export default function Clinic() {
     </section>
   );
 }
-const routes = [
-  "Overview",
-  "New Assessment",
-  "Patients",
-  "Movement Analysis",
-  "Assessment History",
-  "Clinical Reports",
-  "Review queue",
-  "Settings",
+const Live = dynamic(() => import("../live/live"), {
+  loading: () => <p role="status">Loading live tools…</p>,
+});
+function destination(label: string, Icon: typeof ScanLine) {
+  return { value: label, label, icon: <Icon size={16} strokeWidth={1.8} /> };
+}
+const branches = [
+  {
+    label: "Workspace",
+    children: [
+      destination("Overview", LayoutDashboard),
+      destination("Live Detection", ScanLine),
+      destination("New Assessment", Plus),
+      destination("Patients", Users),
+    ],
+  },
+  {
+    label: "Analysis & reports",
+    children: [
+      destination("Movement Analysis", ChartSpline),
+      destination("Assessment History", History),
+      destination("Clinical Reports", FileText),
+      destination("Review queue", ClipboardCheck),
+    ],
+  },
+  {
+    label: "Tools",
+    children: [
+      destination("AI Assistant", MessagesSquare),
+      destination("Settings", Settings),
+      destination("Methodology", BookOpen),
+    ],
+  },
 ];
+const destinations = branches.flatMap((group) => group.children);
+const routes = destinations
+  .map((item) => item.value)
+  .filter((value) => value !== "Methodology");
+const parentRoute: Record<string, string> = {
+  Patient: "Patients",
+  "Register patient": "Patients",
+  Report: "Clinical Reports",
+  Capture: "New Assessment",
+};
 function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
@@ -160,7 +199,10 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     };
   }, [api, rev, pending]);
   const [query, search] = useState("");
+  const live = mode === "Live Detection" || mode === "AI Assistant";
   const person = people.find((p) => p.id === selected);
+  const router = useRouter();
+  const activeRoute = parentRoute[mode] ?? mode;
   const [collapsed, toggle] = useState(false);
   const palette = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -183,10 +225,17 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
         palette.current?.showModal();
       }
     }
-    queueMicrotask(sync);
+    const narrow = window.matchMedia("(max-width: 1000px)");
+    const adapt = () => toggle(narrow.matches);
+    narrow.addEventListener("change", adapt);
+    queueMicrotask(() => {
+      adapt();
+      sync();
+    });
     window.addEventListener("hashchange", sync);
     window.addEventListener("keydown", shortcut);
     return () => {
+      narrow.removeEventListener("change", adapt);
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("keydown", shortcut);
     };
@@ -204,6 +253,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             )
           : visits;
   function go(mode: string, id = "", report = "") {
+    if (window.matchMedia("(max-width: 1000px)").matches) toggle(true);
     palette.current?.close();
     window.history.pushState(
       null,
@@ -223,44 +273,49 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     <section className={"clinic spark" + (collapsed ? " collapsed" : "")}>
       <aside className="rail no-print">
         <Link className="dashlogo" href="/">
-          <Activity />
-          StrideGuard
+          <Brand />
         </Link>
-        <Link href="/live" title="Live Detection">
-          <ScanLine size={18} />
-          Live Detection
-        </Link>
-        {routes.map((m, i) => {
-          const Icon = [
-            LayoutDashboard,
-            Plus,
-            Users,
-            ChartSpline,
-            History,
-            FileText,
-            ClipboardCheck,
-            Settings,
-          ][i];
-          return (
-            <button
-              key={m}
-              title={m}
-              aria-pressed={mode === m}
-              onClick={() => go(m)}
-            >
-              <Icon size={18} />
-              {m}
-            </button>
-          );
-        })}
-        <Link href="/live#assistant" title="AI Assistant">
-          <MessagesSquare size={18} />
-          AI Assistant
-        </Link>
-        <Link href="/methodology" title="Methodology">
-          <BookOpen size={18} />
-          Methodology
-        </Link>
+        {collapsed ? (
+          destinations.map((item) =>
+            item.value === "Methodology" ? (
+              <Link
+                href="/methodology"
+                key={item.value}
+                title={item.label}
+                aria-label={item.label}
+              >
+                {item.icon}
+              </Link>
+            ) : (
+              <button
+                key={item.value}
+                title={item.label}
+                aria-label={item.label}
+                aria-pressed={activeRoute === item.value}
+                onClick={() => go(item.value)}
+              >
+                {item.icon}
+              </button>
+            ),
+          )
+        ) : (
+          <BranchedMenu
+            items={branches}
+            defaultOpen={[0, 1, 2]}
+            activeValue={activeRoute}
+            onSelect={(value: string) =>
+              value === "Methodology" ? router.push("/methodology") : go(value)
+            }
+            color="var(--text)"
+            accentColor="var(--a)"
+            lineColor="var(--branch-line)"
+            indent={25}
+            trunk={7}
+            radius={9}
+            rowHeight={40}
+            fontSize={13}
+          />
+        )}
       </aside>
       <div className="records">
         <div className="dash-toolbar no-print">
@@ -350,7 +405,9 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           <a href="#Overview">Workspace</a> / {mode}
         </nav>
         {err && <p role="alert">{err}</p>}
-        {loading ? (
+        {live ? (
+          <Live assistant={mode === "AI Assistant"} />
+        ) : loading ? (
           <p>Loading records…</p>
         ) : person ? (
           <>
@@ -402,14 +459,35 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           </>
         ) : (
           <>
-            {mode === "Settings" && <Appearance />}
             {selected && (
               <p>Record unavailable. Choose a patient from the directory.</p>
             )}
             {mode === "New Assessment" && (
-              <p>
-                Select a participant or register a patient to begin consent.
-              </p>
+              <div className="assessment-intro">
+                <div>
+                  <h1>New Assessment</h1>
+                  <p>Choose a patient or register someone new to begin.</p>
+                  <ol aria-label="Assessment workflow">
+                    {["Patient", "Consent", "Recording", "Review"].map(
+                      (step, i) => (
+                        <li
+                          key={step}
+                          aria-current={i === 0 ? "step" : undefined}
+                        >
+                          <span>{i + 1}</span>
+                          {step}
+                        </li>
+                      ),
+                    )}
+                  </ol>
+                </div>
+                <Image
+                  src="/guide/setup-illustration.png"
+                  width={185}
+                  height={185}
+                  alt=""
+                />
+              </div>
             )}
             {mode === "Movement Analysis" && (
               <p>
@@ -419,7 +497,10 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             {mode === "Clinical Reports" && (
               <p>Reviewed assessments ready to print.</p>
             )}
-            {mode !== "Overview" && <h2>{mode}</h2>}
+            {mode !== "Overview" && mode !== "New Assessment" && (
+              <h2>{mode}</h2>
+            )}
+            {mode === "Settings" && <Appearance />}
             {mode === "Register patient" && (
               <form
                 className="panel"
@@ -463,9 +544,13 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               />
             )}
             {["Overview", "Patients", "New Assessment"].includes(mode) && (
-              <>
-                <h3>Patient directory</h3>
+              <div className="patient-directory">
+                <h3>
+                  <Users size={20} aria-hidden />
+                  Patient directory <span>{people.length}</span>
+                </h3>
                 {query &&
+                  people.length > 0 &&
                   !people.some((p) =>
                     p.label.toLowerCase().includes(query.toLowerCase()),
                   ) && <p>No matching patients.</p>}
@@ -485,18 +570,21 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                           )
                         }
                       >
-                        {p.label} →
+                        <UserRound size={18} aria-hidden />
+                        <span>{p.label}</span>
+                        <ChevronRight size={17} aria-hidden />
                       </button>
                     ))}
                   {!people.length && (
                     <p>Register a patient to start a supervised assessment.</p>
                   )}
                 </div>
-              </>
+              </div>
             )}
           </>
         )}
-        {!visit &&
+        {!live &&
+          !visit &&
           ![
             "Settings",
             "New Assessment",

@@ -1,11 +1,12 @@
-import "@fontsource-variable/work-sans";
+import "@fontsource-variable/dm-sans";
 import Link from "next/link";
 import "./style.css";
 import "./dashboard.css";
 import "./lab.css";
-import { Activity } from "lucide-react";
+import RubberSegment, { MobileMenu } from "../components/RubberSegment";
+import Brand from "./brand";
 import Theme from "./theme";
-import { site, library } from "./library";
+import { site } from "./library";
 
 const title = "StrideGuard | Video gait analysis and mobility review";
 const description =
@@ -17,59 +18,108 @@ export const metadata = {
   openGraph: { title, description, type: "website" },
   twitter: { card: "summary_large_image", title, description },
 };
-const nav = [
-  ["Product", "/#product"],
-  ["How it works", "/#how"],
-  ["Assessments", "/#assessments"],
-  ["Research", "/#research"],
-  ["Documentation", "/documentation"],
-].map(([name, href]) => (
-  <Link key={name} href={href}>
-    {name}
-  </Link>
-));
+const footerGroups = [
+  [
+    "StrideGuard",
+    [
+      ["/#how", "How it works"],
+      ["/camera-setup", "Camera setup"],
+      ["/workspace#Live-Detection", "Live detection"],
+      ["/workspace", "Workspace"],
+    ],
+  ],
+  [
+    "Assessments",
+    [
+      ["/timed-up-and-go", "Timed Up and Go"],
+      ["/chair-stand", "Chair stand"],
+      ["/gait-analysis", "Gait analysis"],
+      ["/pose-estimation", "Human pose estimation"],
+    ],
+  ],
+  [
+    "Care pathways",
+    [
+      ["/functional-mobility", "Functional mobility"],
+      ["/rehabilitation", "Rehabilitation"],
+      ["/parkinsons-follow-up", "Parkinson’s follow-up"],
+      ["/#conditions", "Health conditions"],
+    ],
+  ],
+  [
+    "Research",
+    [
+      ["/methodology", "Methodology"],
+      ["/testing", "Testing and references"],
+      ["/limitations", "Clinical limitations"],
+      [
+        "https://www.cdc.gov/steadi/media/pdfs/STEADI-Assessment-TUG-508.pdf",
+        "CDC test protocol (PDF)",
+      ],
+    ],
+  ],
+] as const;
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="light">
-      <body>
+    // Extensions can add attributes to these two nodes before hydration.
+    <html lang="en" className="light" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <Link href="#main" className="sr-only focus:not-sr-only">
           Skip navigation
         </Link>
         <header>
           <div className="wrap row">
             <Link className="brand" href="/">
-              <Activity />
-              StrideGuard
+              <Brand />
             </Link>
-            <nav>{nav}</nav>
+            <RubberSegment />
             <Theme />
             <Link className="ghost btn" href="/workspace">
               Launch workspace
             </Link>
-            <Link className="btn" href="/live">
+            <Link className="btn" href="/workspace#Live-Detection">
               Try live detection
             </Link>
-            <details>
-              <summary>Menu</summary>
-              <div>
-                {nav}
-                <Link href="/workspace">Launch workspace</Link>
-                <Link href="/live">Try live detection</Link>
-              </div>
-            </details>
+            <MobileMenu />
           </div>
         </header>
         <main className="wrap" id="main">
           {children}
         </main>
         <footer>
-          <div className="wrap row">
-            <b>StrideGuard</b>
-            {library.map(([slug, title]) => (
-              <Link key={slug} href={"/" + slug}>
-                {title}
-              </Link>
+          <div className="wrap footer-columns">
+            {footerGroups.map(([heading, links]) => (
+              <div key={heading}>
+                <h2>{heading === "StrideGuard" ? <Brand /> : heading}</h2>
+                <ul>
+                  {links.map(([href, label]) => (
+                    <li key={href}>
+                      <Link href={href}>{label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
+          </div>
+          <div className="footer-end">
+            <div className="wrap">
+              <div>
+                <strong>
+                  © {new Date().getFullYear()} StrideGuard. All rights reserved.
+                </strong>
+                <p>
+                  Research prototype · No documented clinical validation or
+                  regulatory clearance.
+                  <br />
+                  Test data only. This demo can’t diagnose conditions or recommend
+                  treatment.
+                </p>
+              </div>
+              <Link href="/documentation">Documentation</Link>
+              <Link href="/#research">Privacy and consent</Link>
+              <Link href="/#faq">Help and FAQs</Link>
+            </div>
           </div>
         </footer>
       </body>

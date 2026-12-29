@@ -1,8 +1,16 @@
-import Live from "./live";
-export const metadata = {
-  title: "Live pose detector",
-  robots: { index: false, follow: false },
-};
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
 export default function Page() {
-  return <Live />;
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(
+      location.hash === "#assistant"
+        ? "/workspace#AI-Assistant"
+        : "/workspace#Live-Detection",
+    );
+  }, [router]);
+  return <p role="status">Opening live detection in your workspace…</p>;
 }

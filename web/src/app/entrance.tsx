@@ -23,17 +23,28 @@ export default function Entrance() {
           ".public .copy h1, .public .copy > p:not(.intro), .public .copy .row",
           { y: 16, duration: 0.7, stagger: 0.08, ease: "power3.out" },
         );
-        gsap.from(".portrait span", {
-          scale: 0.65,
-          rotation: -18,
+        gsap.from(".clinician", {
+          y: 50,
+          opacity: 0,
           duration: 0.85,
-          ease: "back.out(1.6)",
+          stagger: 0.13,
+          ease: "power3.out",
         });
-        gsap.from(".tiles path", {
-          strokeDasharray: 420,
-          strokeDashoffset: 420,
-          duration: 1.35,
-          ease: "power2.inOut",
+        gsap.utils.toArray<SVGGElement>(".clinician").forEach((person, i) => {
+          const timeline = gsap.timeline({ delay: 1 + i * 0.5 });
+          timeline.to(person.querySelector(".head"), {
+            rotation: i === 1 ? -3 : 2.5,
+            svgOrigin: ["156 349", "465 342", "324 343"][i],
+            duration: 1.1,
+            repeat: 1,
+            yoyo: true,
+            ease: "sine.inOut",
+          });
+          timeline.to(
+            person.querySelector(".eyes"),
+            { scaleY: 0.06, duration: 0.1, repeat: 1, yoyo: true },
+            0.6,
+          );
         });
         gsap.from(".tiles>a", {
           y: 20,
@@ -41,15 +52,15 @@ export default function Entrance() {
           stagger: 0.085,
           ease: "power3.out",
         });
-        const photo = document.querySelector<HTMLElement>(".portrait");
-        if (photo) {
-          const shift = gsap.quickTo(photo, "x", {
+        const team = document.querySelector<HTMLElement>(".portrait");
+        if (team) {
+          const shift = gsap.quickTo(team, "x", {
             duration: 0.6,
             ease: "power2.out",
           });
           const move = (e: PointerEvent) => {
             if (e.pointerType === "mouse")
-              shift((e.clientX / innerWidth - 0.5) * 18);
+              shift((e.clientX / innerWidth - 0.5) * 10);
           };
           window.addEventListener("pointermove", move);
           return () => window.removeEventListener("pointermove", move);

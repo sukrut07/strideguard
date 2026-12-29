@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Counter, threshold, interpret } from "../src/app/live/engine.ts";
+import { Counter, threshold, interpret, achieved, progress } from "../src/app/live/engine.ts";
 for (const task of ["chair", "arms", "left", "right", "bend"]) {
   const c = new Counter(task);
   for (let i = 0; i < 100; i++) {
@@ -71,3 +71,33 @@ for (const [start, men, women] of bands) {
 console.log(
   "All CDC age bands, clinician confirmation and suppression checks passed",
 );
+
+for (const task of ["chair", "arms", "left", "right", "bend"]) {
+  const counter = new Counter(task, true);
+  for (let i = 0; i < 50; i++) {
+    const raised = i >= 10 && i < 30;
+    const extended = task === "bend" ? !raised : raised;
+    counter.feed(i/10, {
+      status: "Full body visible",
+      left: extended ? 170 : 90, right: extended ? 170 : 90,
+      hip: extended ? .42 : .6,
+      leftArm: raised ? .2 : -1, rightArm: raised ? .2 : -1,
+      leftLift: raised ? .3 : 0, rightLift: raised ? .3 : 0,
+    });
+    if(i===29) assert.equal(counter.hits.length,0);
+  }
+  const trial = counter.finish("Mobility review",5,1);
+  assert.deepEqual(trial.hits,[3]);
+  assert.ok(achieved(trial));
+  for (const patch of [{hits:[]},{target:2},{issue:"Stopped early"},{issue:"Insufficient continuous tracking"},{mode:"CDC chair stand"}]) {
+    assert.equal(achieved({...trial,...patch}),false);
+  }
+  if(task==="chair"){
+    const rows=[trial];
+    assert.equal(progress(trial.mode,"arms",rows).next,"bend");
+    assert.equal(progress("Multiple sclerosis","left",rows).completed.size,0);
+    rows.push({...trial, task:"arms"},{...trial,task:"bend"});
+    assert.equal(progress(trial.mode,"bend",rows).next,undefined);
+  }
+}
+console.log("Full cycles, incomplete attempts, review gates and plan progress passed");

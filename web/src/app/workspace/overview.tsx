@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { Activity, ArrowUpRight } from "lucide-react";
+import AnimatedSelect from "@/components/AnimatedSelect";
+
+import { Activity } from "lucide-react";
 import { useState } from "react";
 import { demo, type Visit, type Patient } from "./api";
 
@@ -80,7 +81,7 @@ export default function Overview({
           <h2>Dashboard</h2>
           <p>Patient activity and assessment review</p>
         </div>
-        <select
+        <AnimatedSelect
           aria-label="Activity period"
           value={days}
           onChange={(e) => set(+e.target.value)}
@@ -90,7 +91,7 @@ export default function Overview({
               Last {n} days
             </option>
           ))}
-        </select>
+        </AnimatedSelect>
       </div>
       <div className="totals">
         {Object.entries({
@@ -116,9 +117,9 @@ export default function Overview({
               : "Register a patient for assessment"}
           </h3>
           {demo ? (
-            <Link href="/live">
-              Start session <ArrowUpRight size={17} />
-            </Link>
+            <a href="#Live-Detection">
+              Start session
+            </a>
           ) : (
             <button onClick={register}>Register patient</button>
           )}

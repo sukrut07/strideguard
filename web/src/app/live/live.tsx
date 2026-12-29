@@ -1,10 +1,16 @@
 "use client";
-import Link from "next/link";
+import AnimatedSelect from "@/components/AnimatedSelect";
+
 import { useEffectEvent, useEffect, useState, useRef } from "react";
+import { preference } from "../preferences";
 import { monitor, type Reading } from "../workspace/detector";
-import { client, demo, cloud } from "../workspace/api";
+import { client, demo } from "../workspace/api";
 import {
   Maximize,
+  CircleCheck,
+  Circle,
+  CircleDot,
+  ListChecks,
   Minimize,
   PanelRight,
   Settings2,
@@ -21,6 +27,8 @@ import { reliable } from "../../components/pose/geometry";
 import "./studio.css";
 import {
   Counter,
+  achieved,
+  progress,
   tasks,
   modes,
   source,
@@ -97,27 +105,7 @@ function explain(
     );
   return r.advice;
 }
-export default function Live() {
-  const [owner, setOwner] = useState(demo ? "demo" : "");
-  useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, session) =>
-      setOwner(session?.user.id || ""),
-    );
-    return () => listener?.data.subscription.unsubscribe();
-  }, []);
-  if (!owner)
-    return (
-      <section className="narrow">
-        <h1>Live detection</h1>
-        <p>Open your clinician workspace to sign in before using the camera.</p>
-        <Link className="btn" href="/workspace">
-          Open workspace
-        </Link>
-      </section>
-    );
-  return <Studio key={owner} />;
-}
-function Studio() {
+export default function Studio({ assistant }: { assistant: boolean }) {
   const video = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const [active, start] = useState(false),
@@ -168,6 +156,13 @@ function Studio() {
       interrupted,
     );
     change((old) => [row, ...old]);
+    if (achieved(row)) {
+      const { next } = progress(row.mode, row.task, rows);
+      if (next) pick(next);
+      confirm(false);
+      visit("Actions");
+      expand(false);
+    }
     tick(undefined);
     tally(0);
     if (interrupted) {
@@ -183,7 +178,7 @@ function Studio() {
     [labels, setLabels] = useState(false),
     [guide, setGuide] = useState(false),
     [selected, select] = useState(25),
-    [tab, visit] = useState("Overview"),
+    [tab, visit] = useState("Actions"),
     [focus, expand] = useState(false),
     [full, setFull] = useState(false),
     [options, configure] = useState(false),
@@ -211,17 +206,24 @@ function Studio() {
     };
     document.addEventListener("fullscreenchange", fullChange);
     document.addEventListener("keydown", key);
-    const hash = () => {
-      if (location.hash === "#assistant") visit("Assistant");
-    };
-    window.addEventListener("hashchange", hash);
-    queueMicrotask(hash);
+    queueMicrotask(() => {
+      flip(localStorage["sg.mirror"] !== "off");
+      setLabels(localStorage["sg.labels"] === "on");
+      setGuide(localStorage["sg.guide"] === "on");
+
+      display(preference("overlay"));
+    });
     return () => {
       document.removeEventListener("fullscreenchange", fullChange);
       document.removeEventListener("keydown", key);
-      window.removeEventListener("hashchange", hash);
     };
   }, []);
+  useEffect(() => {
+    queueMicrotask(() => {
+      expand(false);
+      visit(assistant ? "Assistant" : preference("panel"));
+    });
+  }, [assistant]);
   function clear() {
     show(undefined);
     series([]);
@@ -311,7 +313,7 @@ function Studio() {
       void ctx.resume();
       tone(ctx.currentTime + 3);
       run.current = {
-        counter: new Counter(task),
+        counter: new Counter(task, !cdc),
         begin: performance.now() + 3000,
         mode,
         seconds,
@@ -326,6 +328,9 @@ function Studio() {
     }
   }
   const ready = reading && signal(task, reading) !== undefined;
+
+  const { plan, completed, next } = progress(mode, task, rows);
+  const latest = rows.find((row) => row.mode === mode && row.task === task);
 
   const r = reading;
   const feet = [27, 28, 29, 30, 31, 32].every((i) => reliable(r?.points[i]));
@@ -344,11 +349,10 @@ function Studio() {
       <div className={"desk no-print" + (focus ? " focused" : "")} ref={root}>
         <div className="studio-head">
           <div>
-            <small>StrideGuard / Pose Full</small>
+            <small>MediaPipe / Pose Full</small>
             <h1>Live detection</h1>
           </div>
           <div className="row">
-            <Link href="/workspace">Dashboard</Link>
             <button
               className="ghost"
               onClick={() => {
@@ -383,7 +387,105 @@ function Studio() {
             </button>
           </div>
         </div>
-        <div className="workbench">
+        {!focus && (
+          <dl className="session-stats">
+            {Object.entries({
+              "Session progress": completed.size + " / " + plan.length,
+              "Visible landmarks": stats.Landmarks,
+              "Tracking rate": stats.Inference,
+              "Full-body coverage": stats["Body coverage"],
+              "Preview time": stats["Preview time"],
+            }).map(([title, value]) => (
+              <div key={title}>
+                <dt>{title}</dt>
+                <dd>{value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <div className={focus ? "workbench" : "workbench guided"}>
+          {!focus && (
+            <aside className="plan-rail" aria-label="Action checklist">
+              <small>
+                <ListChecks size={17} /> Session plan
+              </small>
+              <label>
+                Assessment mode
+                <AnimatedSelect
+                  disabled={timed}
+                  value={mode}
+                  onChange={(e) => {
+                    const m = e.target.value as Mode;
+                    visit("Actions");
+                    setMode(m);
+                    pick(modes[m][0]);
+                    duration(m === "CDC chair stand" ? 30 : 20);
+                    confirm(false);
+                  }}
+                >
+                  {Object.keys(modes).map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </AnimatedSelect>
+              </label>
+
+              <div className="plan-total">
+                <strong>Actions</strong>
+                <span>
+                  {completed.size} / {plan.length} done
+                </span>
+              </div>
+              <progress value={completed.size} max={plan.length} />
+              {plan.map((id, i) => {
+                const done = completed.has(id);
+                const Icon = done
+                  ? CircleCheck
+                  : id === task
+                    ? CircleDot
+                    : Circle;
+                const result = rows.find(
+                  (row) =>
+                    row.mode === mode && row.task === id && achieved(row),
+                );
+                return (
+                  <button
+                    className="plan-item"
+                    key={id}
+                    disabled={timed}
+                    aria-pressed={id === task}
+                    onClick={() => {
+                      visit("Actions");
+                      pick(id);
+                      confirm(false);
+                    }}
+                  >
+                    <Icon size={19} aria-hidden />
+                    <span>
+                      {tasks[id][0]}
+                      <em>
+                        {done
+                          ? "Completed · " + result?.hits.length + " reps"
+                          : id === task
+                            ? timed
+                              ? "Tracking"
+                              : "Selected"
+                            : "Step " + (i + 1)}
+                      </em>
+                    </span>
+                  </button>
+                );
+              })}
+              <p>
+                Example plan only. Use movements approved by the supervising
+                clinician. Checks show detected activity, not a diagnosis.
+              </p>
+              {rows.length > 0 && (
+                <a className="accent" href="#results">
+                  Session report ({rows.length})
+                </a>
+              )}
+            </aside>
+          )}
           <div className="feed">
             <div className="feedline">
               <b role="status">{state.replaceAll("_", " ")}</b>
@@ -447,7 +549,7 @@ function Studio() {
               <button className={active ? "stop" : ""} onClick={toggleCamera}>
                 {active ? "Stop camera" : "Start camera"}
               </button>
-              <select
+              <AnimatedSelect
                 value={view}
                 aria-label="Display mode"
                 onChange={(e) => display(e.target.value)}
@@ -461,7 +563,7 @@ function Studio() {
                 ].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
-              </select>
+              </AnimatedSelect>
               <button
                 className="ghost"
                 aria-pressed={mirror}
@@ -521,7 +623,7 @@ function Studio() {
               <div className="setup">
                 <label>
                   Camera
-                  <select
+                  <AnimatedSelect
                     disabled={timed}
                     value={device}
                     onChange={(e) => {
@@ -538,11 +640,11 @@ function Studio() {
                           {d.label || "Camera " + (i + 1)}
                         </option>
                       ))}
-                  </select>
+                  </AnimatedSelect>
                 </label>
                 <label>
                   Frame limit
-                  <select
+                  <AnimatedSelect
                     value={speed}
                     disabled={timed}
                     onChange={(e) => {
@@ -553,7 +655,7 @@ function Studio() {
                     {[10, 15, 24, 30].map((n) => (
                       <option key={n}>{n}</option>
                     ))}
-                  </select>
+                  </AnimatedSelect>
                 </label>
                 <label>
                   <input
@@ -591,7 +693,7 @@ function Studio() {
             {error && <p role="alert">{error}</p>}
           </div>
           {!focus && (
-            <aside className="monitor">
+            <aside className="monitor" aria-label="Live tools">
               <div className="tabstrip">
                 {[
                   "Overview",
@@ -610,310 +712,348 @@ function Studio() {
                   </button>
                 ))}
               </div>
-              {tab === "Overview" && (
-                <>
-                  <h2>Live measurements</h2>
-                  <Metrics items={stats} />
-                  <p>
-                    Unavailable values need a visible joint or more samples.
-                  </p>
-                  <Checks
+              <div key={tab} className="tool-content">
+                {tab === "Overview" && (
+                  <>
+                    <h2>Live measurements</h2>
+                    <Metrics items={stats} />
+                    <p>
+                      Unavailable values need a visible joint or more samples.
+                    </p>
+                    <Checks
+                      key={generation}
+                      r={r}
+                      connected={
+                        !!r ||
+                        state === "LOADING_MODEL" ||
+                        state === "CALIBRATING"
+                      }
+                      ready={!!r || state === "CALIBRATING"}
+                    />
+                    <button
+                      className="ghost"
+                      onClick={() =>
+                        speak(
+                          Object.entries(stats)
+                            .map(([k, v]) => k + " " + (v ?? "unavailable"))
+                            .join(", "),
+                        )
+                      }
+                    >
+                      Read measurements
+                    </button>
+                    <span className="sr-only" role="status">
+                      {spoken}
+                    </span>
+                  </>
+                )}
+                {tab === "Joints" && (
+                  <Inspector
                     key={generation}
-                    r={r}
-                    connected={
-                      !!r ||
-                      state === "LOADING_MODEL" ||
-                      state === "CALIBRATING"
-                    }
-                    ready={!!r || state === "CALIBRATING"}
+                    samples={samples}
+                    selected={selected}
+                    select={select}
                   />
-                  <button
-                    className="ghost"
-                    onClick={() =>
-                      speak(
-                        Object.entries(stats)
-                          .map(([k, v]) => k + " " + (v ?? "unavailable"))
-                          .join(", "),
-                      )
-                    }
-                  >
-                    Read measurements
-                  </button>
-                  <span className="sr-only" role="status">
-                    {spoken}
-                  </span>
-                </>
-              )}
-              {tab === "Joints" && (
-                <Inspector
-                  key={generation}
-                  samples={samples}
-                  selected={selected}
-                  select={select}
-                />
-              )}
-              {(tab === "Movement" || tab === "Quality") && (
-                <>
-                  <h2>{tab === "Quality" ? "Tracking quality" : "Movement"}</h2>
-                  <Signals samples={samples} quality={tab === "Quality"} />
-                  {tab === "Movement" && !timed && <Research samples={samples} />}
-                </>
-              )}
-              {tab === "Actions" && (
-                <div className="controls">
-                  <h2>Timed actions</h2>{" "}
-                  <fieldset disabled={timed}>
-                    <label>
-                      Assessment mode
-                      <select
-                        value={mode}
-                        onChange={(e) => {
-                          const m = e.target.value as Mode;
-                          setMode(m);
-                          pick(modes[m][0]);
-                          duration(m === "CDC chair stand" ? 30 : 20);
-                          confirm(false);
-                        }}
-                      >
-                        {Object.keys(modes).map((m) => (
-                          <option key={m}>{m}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {modes[mode].map((id, i) => (
-                      <button
-                        key={id}
-                        aria-pressed={id === task}
-                        className="task"
-                        onClick={() => pick(id)}
-                      >
-                        <span>0{i + 1}</span>
-                        {tasks[id][0]}
-                        <b>
-                          {rows.some(
-                            (t) => t.mode === mode && t.task === id && !t.issue,
-                          )
-                            ? "✓"
-                            : "→"}
-                        </b>
-                      </button>
-                    ))}
-                    <p>{tasks[task][1]}</p>
-                    {mode === "Parkinson’s follow-up" && (
-                      <p>
-                        For established care plans only. Use a stable chair.
-                        Compare sides at the same duration. This is an
-                        observational exercise, not a validated Parkinson’s
-                        scale.
-                      </p>
+                )}
+                {(tab === "Movement" || tab === "Quality") && (
+                  <>
+                    <h2>
+                      {tab === "Quality" ? "Tracking quality" : "Movement"}
+                    </h2>
+                    <Signals samples={samples} quality={tab === "Quality"} />
+                    {tab === "Movement" && !timed && (
+                      <Research samples={samples} />
                     )}
-                    {cdc && (
-                      <p>
-                        Use a straight-backed 17-inch chair without arms, flat
-                        feet, crossed arms against the chest and hands on
-                        opposite shoulders. Stand beside the participant. Say Go
-                        at the tone and time independently. Stop if arm support
-                        is needed and record zero manually.{" "}
-                        <a className="accent" href={source}>
-                          CDC instructions ↗
-                        </a>
-                      </p>
-                    )}
-                    <div className="fields">
-                      <label>
-                        Seconds
-                        <input
-                          type="number"
-                          min={5}
-                          max={120}
-                          disabled={cdc}
-                          value={seconds || ""}
-                          onChange={(e) => duration(+e.target.value)}
-                        />
-                      </label>
-                      {!cdc && (
+                  </>
+                )}
+                {tab === "Actions" && (
+                  <div className="controls">
+                    <div className="action-title" aria-live="polite">
+                      <small>
+                        {completed.size === plan.length
+                          ? "Plan complete"
+                          : timed
+                            ? "In progress"
+                            : "Current test"}
+                      </small>
+                      <h2>{tasks[task][0]}</h2>
+                      <p>{tasks[task][1]}</p>
+                      {!timed && latest && !achieved(latest) && (
+                        <p role="status" className="trial-feedback">
+                          {latest.issue ||
+                            (cdc
+                              ? "Manual review needed"
+                              : latest.hits.length +
+                                " of " +
+                                latest.target +
+                                " reps recorded")}
+                        </p>
+                      )}
+                      <div className="action-count">
+                        <strong>
+                          {timed
+                            ? count
+                            : latest && !latest.issue
+                              ? latest.hits.length
+                              : 0}{" "}
+                          <span>reps</span>
+                        </strong>
+                        <span>
+                          {timed
+                            ? remaining > seconds
+                              ? "Get ready"
+                              : remaining + " s left"
+                            : ready
+                              ? "In frame"
+                              : active
+                                ? "Check framing"
+                                : "Camera off"}
+                        </span>
+                      </div>
+                    </div>
+                    <fieldset disabled={timed}>
+                      {mode === "Parkinson’s follow-up" && (
+                        <p>
+                          For established care plans only. Use a stable chair.
+                          Compare sides at the same duration. This is an
+                          observational exercise, not a validated Parkinson’s
+                          scale.
+                        </p>
+                      )}
+                      {cdc && (
+                        <p>
+                          Use a straight-backed 17-inch chair without arms, flat
+                          feet, crossed arms against the chest and hands on
+                          opposite shoulders. Stand beside the participant. Say
+                          Go at the tone and time independently. Stop if arm
+                          support is needed and record zero manually.{" "}
+                          <a className="accent" href={source}>
+                            CDC instructions
+                          </a>
+                        </p>
+                      )}
+                      <div className="fields">
                         <label>
-                          Target reps
+                          Seconds
                           <input
                             type="number"
-                            min={1}
-                            max={100}
-                            value={target || ""}
-                            onChange={(e) => goal(+e.target.value)}
+                            min={5}
+                            max={120}
+                            disabled={cdc}
+                            value={seconds || ""}
+                            onChange={(e) => duration(+e.target.value)}
                           />
                         </label>
+                        {!cdc && (
+                          <label>
+                            Target reps
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={target || ""}
+                              onChange={(e) => goal(+e.target.value)}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(e) => confirm(e.target.checked)}
+                        />
+                        Consent and supervision confirmed
+                      </label>
+                    </fieldset>
+                    {timed ? (
+                      <button className="stop" onClick={() => finish(true)}>
+                        Stop trial
+                      </button>
+                    ) : (
+                      <button
+                        disabled={
+                          !ready ||
+                          !consent ||
+                          !Number.isInteger(seconds) ||
+                          seconds < 5 ||
+                          seconds > 120 ||
+                          (!cdc &&
+                            (!Number.isInteger(target) ||
+                              target < 1 ||
+                              target > 100))
+                        }
+                        onClick={begin}
+                      >
+                        Start timed action
+                      </button>
+                    )}
+                    <div className="upcoming" aria-live="polite">
+                      {next ? (
+                        <>
+                          <small>Up next</small>
+                          <strong>{tasks[next][0]}</strong>
+                        </>
+                      ) : completed.size === plan.length ? (
+                        "All actions complete"
+                      ) : cdc ? (
+                        "Verify the manual count in the report."
+                      ) : (
+                        "Final action"
                       )}
                     </div>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={consent}
-                        onChange={(e) => confirm(e.target.checked)}
-                      />
-                      Consent and supervision confirmed
-                    </label>
-                  </fieldset>
-                  {timed ? (
-                    <button className="stop" onClick={() => finish(true)}>
-                      Stop trial
-                    </button>
-                  ) : (
-                    <button
-                      disabled={
-                        !ready ||
-                        !consent ||
-                        !Number.isInteger(seconds) ||
-                        seconds < 5 ||
-                        seconds > 120 ||
-                        (!cdc &&
-                          (!Number.isInteger(target) ||
-                            target < 1 ||
-                            target > 100))
-                      }
-                      onClick={begin}
-                    >
-                      Start timed action
-                    </button>
-                  )}
-                  {reading && !ready && (
-                    <p role="status">
-                      {reading.status === "Full body visible"
-                        ? "Include both wrists in the frame."
-                        : reading.advice}
+                    <p>
+                      Start at the tone after 3 seconds. Stop if help is needed.
                     </p>
-                  )}
-                  <p>
-                    Three-second countdown. Begin at the tone. Stop if
-                    assistance is needed.
-                  </p>
-                  {rows.length > 0 && (
-                    <a className="accent" href="#results">
-                      Review session ({rows.length}) ↓
-                    </a>
-                  )}
-                  {rows[0] && !timed && <p>{interpret(rows[0])}</p>}
-                </div>
-              )}
-              {tab === "Assistant" && (
-                <div id="assistant">
-                  <h2>Local assistant</h2>
-                  {[
-                    "Are both feet visible?",
-                    "How well am I being tracked?",
-                    "What are the current knee angles?",
-                    "Why is tracking unreliable?",
-                    "How do I position the camera?",
-                    "Explain this movement phase.",
-                    "What does this measurement mean?",
-                  ].map((q, i) => (
-                    <button
-                      className="ghost prompt"
-                      key={q}
-                      onClick={() => {
-                        choose(
-                          i === 1 ? "tracking" : i === 2 ? "angles" : "framing",
-                        );
-                        label(
-                          i === 0
-                            ? !r
-                              ? "Waiting for video"
-                              : feet
-                                ? "Both heels, ankles and toes are visible."
-                                : "Move the camera back to include both feet."
-                            : i === 5
-                              ? r
-                                ? tasks[task][0] +
-                                  " · " +
-                                  posture(task, r) +
-                                  ". " +
-                                  tasks[task][1]
-                                : "Waiting for video"
-                              : i === 6
-                                ? "Coverage measures usable frames, not clinical accuracy."
-                                : "Local check",
-                        );
-                      }}
-                    >
-                      {q}
-                    </button>
-                  ))}{" "}
-                  <div className="row">
-                    {tools.slice(0, 7).map((t) => (
+                    {!cdc && (
+                      <p>
+                        Complete each movement and return to the starting
+                        position. The checklist updates when the timer ends.
+                      </p>
+                    )}
+                    {rows[0]?.mode === mode && !timed && (
+                      <p role="status">
+                        {tasks[rows[0].task][0]} · {interpret(rows[0])}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {tab === "Assistant" && (
+                  <div id="assistant">
+                    <h2>Local assistant</h2>
+                    {[
+                      "Are both feet visible?",
+                      "How well am I being tracked?",
+                      "What are the current knee angles?",
+                      "Why is tracking unreliable?",
+                      "How do I position the camera?",
+                      "Explain this movement phase.",
+                      "What does this measurement mean?",
+                    ].map((q, i) => (
                       <button
-                        key={t}
-                        className={
-                          tool === t ? "capitalize" : "ghost capitalize"
-                        }
+                        className="ghost prompt"
+                        key={q}
                         onClick={() => {
-                          choose(t);
-                          label("");
+                          choose(
+                            i === 1
+                              ? "tracking"
+                              : i === 2
+                                ? "angles"
+                                : "framing",
+                          );
+                          label(
+                            i === 0
+                              ? !r
+                                ? "Waiting for video"
+                                : feet
+                                  ? "Both heels, ankles and toes are visible."
+                                  : "Move the camera back to include both feet."
+                              : i === 5
+                                ? r
+                                  ? tasks[task][0] +
+                                    " · " +
+                                    posture(task, r) +
+                                    ". " +
+                                    tasks[task][1]
+                                  : "Waiting for video"
+                                : i === 6
+                                  ? "Coverage measures usable frames, not clinical accuracy."
+                                  : "Local check",
+                          );
                         }}
                       >
-                        {t}
+                        {q}
                       </button>
-                    ))}
-                  </div>
-                  {demo ? (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const question = String(
-                          new FormData(e.currentTarget).get("question"),
-                        ).trim();
-                        if (!question) return;
-                        wait(true);
-                        try {
-                          const result = await client("")<{
-                            tool: Tool;
-                            model: string;
-                          }>("/coach", "POST", { question });
-                          choose(result.tool);
-                          label(result.model + " · " + result.tool);
-                        } catch (err) {
-                          choose("framing");
-                          label("Offline · " + String(err));
-                        } finally {
-                          wait(false);
-                        }
-                      }}
-                    >
-                      <label>
-                        Ask about this session
-                        <input
-                          required
-                          maxLength={240}
-                          name="question"
-                          placeholder="How well am I being tracked?"
-                        />
-                      </label>
-                      <button disabled={busy}>
-                        {busy ? "Checking…" : "Ask local AI"}
-                      </button>
-                    </form>
-                  ) : (
-                    <p>
-                      Local AI offline in hosted mode. Choose a question above
-                      for on-device guidance.
+                    ))}{" "}
+                    <div className="row">
+                      {tools.slice(0, 7).map((t) => (
+                        <button
+                          key={t}
+                          className={
+                            tool === t ? "capitalize" : "ghost capitalize"
+                          }
+                          onClick={() => {
+                            choose(t);
+                            label("");
+                          }}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    {demo ? (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const question = String(
+                            new FormData(e.currentTarget).get("question"),
+                          ).trim();
+                          if (!question) return;
+                          wait(true);
+                          try {
+                            const result = await client("")<{
+                              tool: Tool;
+                              model: string;
+                            }>("/coach", "POST", { question });
+                            choose(result.tool);
+                            label(result.model + " · " + result.tool);
+                          } catch (err) {
+                            choose("framing");
+                            label("Offline · " + String(err));
+                          } finally {
+                            wait(false);
+                          }
+                        }}
+                      >
+                        <label>
+                          Ask about this session
+                          <input
+                            required
+                            maxLength={240}
+                            name="question"
+                            placeholder="How well am I being tracked?"
+                          />
+                        </label>
+                        <button disabled={busy}>
+                          {busy ? "Checking…" : "Ask local AI"}
+                        </button>
+                      </form>
+                    ) : (
+                      <p>
+                        Local AI offline in hosted mode. Choose a question above
+                        for on-device guidance.
+                      </p>
+                    )}{" "}
+                    <p role="status" className="accent">
+                      {agent}
                     </p>
-                  )}{" "}
-                  <p role="status" className="accent">
-                    {agent}
-                  </p>
-                  {tool !== "framing" || agent ? (
-                    <p>{explain(tool, reading, rows, task)}</p>
-                  ) : null}
-                  <p>
-                    Ask about your last trial, tracking or side comparison.
-                    Leave out personal information.
-                  </p>
-                </div>
-              )}
+                    {tool !== "framing" || agent ? (
+                      <p>{explain(tool, reading, rows, task)}</p>
+                    ) : null}
+                    <p>
+                      Ask about your last trial, tracking or side comparison.
+                      Leave out personal information.
+                    </p>
+                  </div>
+                )}
+              </div>
             </aside>
           )}
         </div>
       </div>
       {rows.length > 0 && (
-        <Report rows={rows} change={change} clear={() => change([])} />
+        <Report
+          timed={timed}
+          rows={rows}
+          change={change}
+          clear={() => {
+            if (!run.current) {
+              change([]);
+              pick(modes[mode][0]);
+              confirm(false);
+            }
+          }}
+        />
       )}
     </section>
   );

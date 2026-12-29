@@ -1,29 +1,92 @@
+import AnimatedSelect from "@/components/AnimatedSelect";
 import { useState } from "react";
 import type { Visit, Patient } from "./api";
 
+import { Monitor, Camera, Accessibility, ChartSpline } from "lucide-react";
+import { choices, preference } from "../preferences";
+
 export function Appearance() {
-  return (
-    <div className="panel">
-      <h3>Display preferences</h3>
-      <p>Saved in this browser across all pages.</p>
-      {Object.entries({
-        reduce: "Reduce motion",
-        contrast: "High contrast",
-        large: "Larger interface",
-      }).map(([key, name]) => (
-        <label key={key}>
-          <input
-            type="checkbox"
-            defaultChecked={localStorage[key] === "on"}
-            onChange={({ target }) => {
+  function toggle(key: string, label: string, initial = false) {
+    return (
+      <label className="pref-switch">
+        {label}
+        <input
+          type="checkbox"
+          defaultChecked={
+            localStorage[key] ? localStorage[key] === "on" : initial
+          }
+          onChange={({ target }) => {
+            if (!key.startsWith("sg."))
               document.documentElement.classList.toggle(key, target.checked);
-              localStorage[key] = target.checked ? "on" : "off";
-            }}
-          />{" "}
-          {name}
-        </label>
-      ))}
-    </div>
+            localStorage[key] = target.checked ? "on" : "off";
+          }}
+        />
+      </label>
+    );
+  }
+  function dropdown(key: keyof typeof choices, label: string) {
+    return (
+      <label>
+        {label}
+        <AnimatedSelect
+          aria-label={label}
+          defaultValue={preference(key)}
+          onChange={(e) => localStorage.setItem("sg." + key, e.target.value)}
+        >
+          {choices[key].map((value) => (
+            <option key={value} value={value}>
+              {value}
+              {key === "playback" ? "×" : ""}
+            </option>
+          ))}
+        </AnimatedSelect>
+      </label>
+    );
+  }
+  return (
+    <>
+      <p>
+        Saved in this browser. Camera and replay defaults apply next time you
+        open them.
+      </p>
+      <div className="pref-grid">
+        <div className="panel">
+          <h3>
+            <Monitor />
+            Workspace
+          </h3>
+          {toggle("plain", "Hide background pattern")}
+          {toggle("sg.mirror", "Mirror live preview", true)}
+          {dropdown("panel", "Opening live panel")}
+        </div>
+        <div className="panel">
+          <h3>
+            <Accessibility />
+            Accessibility
+          </h3>
+          {toggle("reduce", "Reduce motion")}
+          {toggle("contrast", "High contrast")}
+          {toggle("large", "Larger interface")}
+        </div>
+        <div className="panel">
+          <h3>
+            <Camera />
+            Live camera
+          </h3>
+          {toggle("sg.labels", "Joint labels")}
+          {toggle("sg.guide", "Framing guide")}
+          {dropdown("overlay", "Camera overlay")}
+        </div>
+        <div className="panel">
+          <h3>
+            <ChartSpline />
+            Report replay
+          </h3>
+          {dropdown("playback", "Playback speed")}
+          {dropdown("signal", "Default chart")}
+        </div>
+      </div>
+    </>
   );
 }
 export function Records({
@@ -85,7 +148,7 @@ export function Records({
       )}
       <div className="row">
         <h3 className="mr-auto">Assessment history</h3>
-        <select
+        <AnimatedSelect
           aria-label="Assessment status"
           value={status}
           onChange={(e) => {
@@ -99,8 +162,8 @@ export function Records({
           ).map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
-        <select
+        </AnimatedSelect>
+        <AnimatedSelect
           aria-label="Order assessments"
           value={order}
           onChange={(e) => {
@@ -111,7 +174,7 @@ export function Records({
           {["Newest", "Oldest", "Patient"].map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
+        </AnimatedSelect>
       </div>
       {!rows.length && (
         <p>
@@ -127,8 +190,7 @@ export function Records({
           <strong>
             {v.metrics?.["TUG (s)"] != null
               ? v.metrics["TUG (s)"] + " s"
-              : "View"}{" "}
-            ↗
+              : "View"}
           </strong>
         </button>
       ))}

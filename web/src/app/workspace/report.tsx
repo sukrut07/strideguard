@@ -1,7 +1,12 @@
 "use client";
+import { preference } from "../preferences";
+import { KneeGrid } from "../../components/camera/knee-grid";
+import AnimatedSelect from "@/components/AnimatedSelect";
+import { CoverageRing } from "../movement-charts";
 import { projected, reliable } from "../../components/pose/geometry";
 import { useMemo, useEffect, useRef, useState } from "react";
 import {
+  CartesianGrid,
   ReferenceLine,
   LineChart,
   Line,
@@ -276,12 +281,12 @@ function Replay({
   }
   const [table, showTable] = useState(false);
   const [size, resize] = useState([0, 0]);
-  const [view, select] = useState("Angles");
+  const [view, select] = useState(() => preference("signal"));
   const series = useMemo(
     () =>
       frames.map((f) => {
         const p = f.points;
-        if (!p) return f;
+        if (!p?.length) return f;
         return {
           ...f,
           left: projected(p, 25, size[0], size[1]),
@@ -296,6 +301,10 @@ function Replay({
         };
       }),
     [frames, size],
+  );
+  const tracked = useMemo(
+    () => frames.filter((f) => f.points?.length).length,
+    [frames],
   );
   const frame = series[index];
   const signals: Record<string, string[]> = {
@@ -329,14 +338,15 @@ function Replay({
           </button>
         ))}
       </div>
-      <div className="cards">
+      <div className="cards replay-grid">
         <div className="no-print">
           <div className="relative evidence">
             <video
               ref={v}
-              onLoadedMetadata={({ currentTarget: t }) =>
-                resize([t.videoWidth, t.videoHeight])
-              }
+              onLoadedMetadata={({ currentTarget: t }) => {
+                t.playbackRate = Number(preference("playback"));
+                resize([t.videoWidth, t.videoHeight]);
+              }}
               controlsList="nofullscreen"
               playsInline
               controls
@@ -376,9 +386,9 @@ function Replay({
             </button>
           </div>
           <div className="row">
-            <select
+            <AnimatedSelect
               aria-label="Playback speed"
-              defaultValue="1"
+              defaultValue={preference("playback")}
               onChange={(e) =>
                 (v.current!.playbackRate = Number(e.target.value))
               }
@@ -388,7 +398,7 @@ function Replay({
                   {n}×
                 </option>
               ))}
-            </select>
+            </AnimatedSelect>
             <button
               className="ghost"
               onClick={async () => {
@@ -405,13 +415,15 @@ function Replay({
           <p role="status">{message || error}</p>
         </div>
         <div className="panel">
+          <KneeGrid data={series} current={frame} />
+          <CoverageRing tracked={tracked} total={frames.length} />
           <label className="no-print">
             Signal
-            <select value={view} onChange={(e) => select(e.target.value)}>
+            <AnimatedSelect value={view} onChange={(e) => select(e.target.value)}>
               {Object.keys(signals).map((k) => (
                 <option key={k}>{k}</option>
               ))}
-            </select>
+            </AnimatedSelect>
           </label>
           <small>
             {view} ·{" "}
@@ -422,13 +434,19 @@ function Replay({
                 : "projected degrees"}{" "}
             over seconds
           </small>
-          <ResponsiveContainer width="100%" height={235}>
+          <ResponsiveContainer width="100%" height={188}>
             <LineChart
+              margin={{right:22, top:8}}
               data={series}
               onClick={({ activeLabel }) => {
                 if (activeLabel != null) seek(+activeLabel);
               }}
             >
+              <CartesianGrid
+                vertical={false}
+                stroke="var(--border)"
+                strokeDasharray="4 4"
+              />
               <XAxis
                 dataKey="t"
                 type="number"
@@ -439,8 +457,10 @@ function Replay({
               {keys.map((key, i) => (
                 <Line
                   key={key}
+                  name={key}
+                  strokeWidth={2}
                   dataKey={key}
-                  stroke={i ? "#dd9841" : "#19b999"}
+                  stroke={i ? "var(--trace-right)" : "var(--trace-left)"}
                   dot={false}
                   isAnimationActive={false}
                 />

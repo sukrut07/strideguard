@@ -5,7 +5,7 @@ const b = await chromium.launch({
   args: [
     "--use-fake-ui-for-media-stream",
     "--use-fake-device-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/pose.y4m"),
+    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
   ],
 });
 try {
@@ -71,7 +71,7 @@ try {
   await click("Show panel");
   await click("Movement");
   await p.getByText(/Research preview/).click();
-  await p.getByText(/Both sides resemble|Neither side matched|Sides disagree/).waitFor();
+  await p.locator(".research strong").filter({ hasText: /Squat pattern|No consistent match/ }).waitFor();
   await click("Joints");
   await p.getByLabel("Inspect joint").selectOption("26");
   await click("Freeze for replay");

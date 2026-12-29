@@ -1,4 +1,5 @@
 "use client";
+import AnimatedSelect from "@/components/AnimatedSelect";
 import { useState, useEffect, useRef } from "react";
 import { draw } from "../../app/workspace/skeleton";
 import { joints, projected, reliable } from "./geometry";
@@ -100,13 +101,13 @@ export function Inspector({
     <>
       <label>
         Inspect joint
-        <select value={selected} onChange={(e) => select(+e.target.value)}>
+        <AnimatedSelect value={selected} onChange={(e) => select(+e.target.value)}>
           {joints.map((name, i) => (
             <option key={name} value={i}>
               {name}
             </option>
           ))}
-        </select>
+        </AnimatedSelect>
       </label>
       <div className="bodyview">
         <canvas

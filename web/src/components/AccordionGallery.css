@@ -1,0 +1,232 @@
+.accordion-gallery {
+  display: flex;
+  gap: 10px;
+
+  margin: 24px 0;
+  min-height: 350px;
+}
+.ag-panel {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+#faq .ag-panel button {
+  position: relative;
+  isolation: isolate;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  background: #14252f;
+  cursor: pointer;
+}
+#faq .ag-panel button:focus-visible {
+  outline: 3px solid var(--a);
+  outline-offset: -5px;
+}
+.ag-panel__media {
+  position: absolute;
+  inset: -3%;
+  display: block;
+  z-index: -1;
+}
+.ag-panel__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ag-panel__label {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 64px 6px 20px;
+  background: linear-gradient(transparent, #101824ed);
+  font-size: clamp(15px, 1.3vw, 20px);
+  font-weight: 600;
+}
+.ag-panel[data-open="true"] .ag-panel__label {
+  font-size: 24px;
+}
+.ag-answers {
+  width: 59%;
+  padding: 18px clamp(16px, 2vw, 32px);
+  align-self: center;
+}
+#faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  padding: 17px 0;
+  line-height: 1.35;
+  font-size: 17px;
+}
+#faq details:first-child summary {
+  border: 0;
+}
+#faq summary::-webkit-details-marker {
+  display: none;
+}
+#faq summary:after {
+  content: "+";
+  color: var(--a);
+  font-size: 23px;
+  line-height: 1;
+}
+#faq details[open] summary:after {
+  content: "−";
+}
+#faq details p {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+@media (max-width: 960px) {
+  .accordion-gallery,
+  .ag-panel {
+    flex-direction: column;
+  }
+  .ag-panel {
+    flex: none;
+  }
+  #faq .ag-panel button {
+    flex: none;
+    height: 70px;
+  }
+  #faq .ag-panel[data-open="true"] button {
+    height: 164px;
+  }
+  .ag-panel__media {
+    background: #14252f;
+    inset: 0;
+  }
+  .ag-panel__media img {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    translate: 0 -50%;
+    width: 55%;
+    height: auto;
+  }
+  .ag-panel__label {
+    inset: 0;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 20px;
+    background: linear-gradient(90deg, #14252f 38%, transparent 63%);
+    font-size: 18px;
+  }
+  .ag-answers {
+    width: 100%;
+    padding: 4px 20px 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ag-answers:not([hidden]) {
+    animation: reveal-answers 240ms ease-out 70ms both;
+  }
+}
+@keyframes reveal-answers {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ag-panel[data-open="false"] .ag-panel__media {
+  opacity: 0.57;
+}
+#faq .ag-panel button:hover {
+  transform: none;
+  filter: none;
+}
+@media (min-width: 961px) {
+  .accordion-gallery {
+    container-type: inline-size;
+    height: 460px;
+  }
+  .ag-answers {
+    position: absolute;
+    left: calc(25.42cqw - 12px);
+    top: 0;
+    bottom: 0;
+    margin: auto;
+    height: fit-content;
+    width: calc(36.58cqw - 39px);
+    overflow: auto;
+    max-height: 100%;
+    overscroll-behavior: contain;
+  }
+  .ag-panel {
+    position: relative;
+    transition: flex-grow 380ms cubic-bezier(0.25, 0.65, 0.25, 1);
+  }
+  .ag-panel__media {
+    transition: opacity 0.2s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-panel,
+  .ag-panel__media {
+    transition: none;
+  }
+}
+@media (min-width: 961px) {
+  #faq .ag-panel button {
+    flex: none;
+    width: 100%;
+    max-width: calc(25.42cqw - 12px);
+  }
+}
+.reduce .ag-panel,
+.reduce .ag-panel__media {
+  transition: none;
+}
+
+@media (min-width: 961px) {
+  .ag-panel[data-open="false"] .ag-panel__label span {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 18px;
+    letter-spacing: 0.03em;
+  }
+  .ag-panel[data-open="false"] .ag-panel__label {
+    background: linear-gradient(transparent, #101824 88%);
+  }
+}
+
+@media (min-width: 961px) and (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .ag-panel__label span {
+    animation: reveal-answers 180ms ease-out both;
+  }
+  html:not(.reduce) .ag-panel[data-open="true"] .ag-panel__label span {
+    animation-name: reveal-topic;
+  }
+}
+@keyframes reveal-topic {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.reduce .ag-answers:not([hidden]) {
+  animation: none;
+}

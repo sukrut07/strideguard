@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke="#664958" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+ <g id="sole" transform="rotate(-9 36 76)">
+ <path d="M21 85C22 74 10 69 16 51C21 35 37 32 44 45Q51 56 45 84Z" fill="white"/>
+ <path d="M22 92H45C49 116 19 117 22 92Z" fill="#c9a9b7"/>
+ <path d="M23 55Q30 48 37 53M23 65L38 62M28 74H37" fill="none" stroke="#91add3"/>
+ </g>
+ <use href="#sole" transform="translate(120 -28) scale(-1 1)"/>
+</svg>

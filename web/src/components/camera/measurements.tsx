@@ -1,3 +1,4 @@
+import { KneeGrid } from "./knee-grid";
 import type { Reading } from "../../app/workspace/detector";
 import { projected, reliable } from "../pose/geometry";
 import { Spark, Metrics, deg } from "../pose/inspector";
@@ -89,6 +90,11 @@ export function Signals({
     </>
   ) : (
     <>
+      <KneeGrid
+        live
+        data={samples.map((s) => ({ t: s.ms / 1000, ...knees(s) }))}
+        current={{ t: r.ms / 1000, ...knees(r) }}
+      />
       <Metrics
         items={{
           "Left / right knee": [deg(r.left), deg(r.right)]
@@ -105,8 +111,6 @@ export function Signals({
           "Right ankle travel": displacement(28),
         }}
       />
-      <Spark label="Left knee °" values={samples.map((f) => f.left)} />
-      <Spark label="Right knee °" values={samples.map((f) => f.right)} />
       <Spark
         label="Left shoulder height (% frame)"
         values={samples.map((f) =>
@@ -132,4 +136,12 @@ export function Signals({
       </p>
     </>
   );
+}
+
+function knees(s: Reading) {
+  if (s.status === "Multiple people visible" || s.light < 35) return {};
+  return {
+    left: projected(s.points, 25, s.width, s.height),
+    right: projected(s.points, 26, s.width, s.height),
+  };
 }

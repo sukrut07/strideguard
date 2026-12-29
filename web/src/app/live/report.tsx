@@ -1,4 +1,5 @@
 "use client";
+import AnimatedSelect from "@/components/AnimatedSelect";
 import { useState } from "react";
 import { interpret, source, tasks, threshold, type Trial } from "./engine";
 
@@ -55,11 +56,11 @@ function Review({ trial, save }: { trial: Trial; save: (t: Trial) => void }) {
           </label>
           <label>
             CDC table
-            <select required value={group} onChange={(e) => G(e.target.value)}>
+            <AnimatedSelect required value={group} onChange={(e) => G(e.target.value)}>
               <option value="">Choose</option>
               <option>Men</option>
               <option>Women</option>
-            </select>
+            </AnimatedSelect>
           </label>
           <label>
             Observed stands
@@ -159,7 +160,9 @@ export default function Report({
   rows,
   change,
   clear,
+  timed,
 }: {
+  timed: boolean;
   rows: Trial[];
   change: (rows: Trial[]) => void;
   clear: () => void;
@@ -175,6 +178,7 @@ export default function Report({
         <button onClick={() => window.print()}>Print / Save PDF</button>
         <button
           className="ghost"
+          disabled={timed}
           onClick={() => {
             if (confirm("Clear all trials and notes in this session?")) clear();
           }}
@@ -273,7 +277,7 @@ export default function Report({
       </p>
       {cdc && (
         <a href={source} className="accent">
-          CDC STEADI · 30-Second Chair Stand (2017) ↗
+          CDC STEADI · 30-Second Chair Stand (2017)
         </a>
       )}
       <p className="no-print">
