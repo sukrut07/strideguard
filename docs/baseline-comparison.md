@@ -16,3 +16,5 @@
 | Squat | 384 | 616 | 321 | 679 |
 
 Source-order replay reduced false positives by 72.1% and misses by 16.4%. This is exploratory. The original test set had been seen during development. Different missing-ankle handling also affects the external comparison. The v1 three-input timing and v2 per-call distribution are not directly comparable.
+
+See the [optical study](research-report.md) for the separate same-participant-split comparison of frame and temporal classifiers. Those windows are not the rows in this table.

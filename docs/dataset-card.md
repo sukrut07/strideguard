@@ -12,3 +12,7 @@ Each activity occupies one source run. Reserve the final 20% per activity for co
 These gaps prevent direct window overlap. They cannot establish subject or recording independence. Do not compute participant confidence intervals from these rows. Obtain consented, timestamped sequences with subject and recording IDs, including seated transitions, bends, kneeling, walking, partial squats, deadlifts, stairs, twists, different views and occlusion. Split by person and site before extracting windows.
 
 [UI-PRMD](https://www.idahofallshighered.org/vakanski/ui-prmd.html) offers ten participants under PDDL using Kinect and Vicon. Validate a sensor-to-angle mapping first. [FineGym](https://sdolivia.github.io/FineGym/) focuses on gymnastics. Fitness-AQA, KIMORE and NTU RGB+D have no verified compatible import in this release. No additional sources were pooled.
+
+## Subsequent optical study
+
+The [optical audit](dataset-audit.md) covers a separate study using UI-PRMD Vicon data and independent Zenodo markers. The original sources above were not pooled with it.

@@ -121,3 +121,7 @@ Use one participant per page session. The report contains measured traces, actio
 See the [training guide and error analysis](docs/exercise-model.md) for dataset provenance, training commands, limitations and browser integration. The optional Movement preview has no role in clinical scoring.
 
 The [v2 benchmark](docs/baseline-comparison.md) uses a 96-observation research model. Run `node web/tests/network.mjs` for saved parity probes and, after training, `node web/tests/benchmark.mjs` for live timing. The [release checks](docs/optimization-report.md) currently fail. No clinical use.
+
+## Optical motion capture research
+
+Run `./scripts/research.sh --profile research --live` after the [research setup](docs/research-report.md). The [audit](docs/dataset-audit.md) covers 297 recordings with separate internal and external participants. This offline ONNX model uses 3D markers and stays separate from the webcam and clinical workflows.

@@ -21,7 +21,7 @@ def checked(name, digest):
     return path
 
 
-def train():
+def train(destination=ROOT / "docs"):
     source = checked(
         "kaggle.zip", "099c8ce1d587e61e3be77a5e0e2c26c2b923ca6d88cb4acb7197454dba2a16fe"
     )
@@ -60,7 +60,7 @@ def train():
         learning_rate_init=0.003,
     )
     rng = np.random.default_rng(17)
-    for _ in range(35):
+    for epoch in range(35):
         batch = x[train_mask].copy()
         batch[rng.random(len(batch)) < 0.15, 4] = -180
         model.partial_fit(
@@ -69,6 +69,7 @@ def train():
             classes=[0, 1],
             sample_weight=np.where(y[train_mask], 5.0, 1.0),
         )
+        print(f"v1 epoch {epoch + 1:02d}/35  loss {model.loss_:.5f}", flush=True)
     threshold = 0.50
 
     def match(a):
@@ -105,14 +106,14 @@ def train():
     )
     results["probes"] = probes.tolist()
     results["expected"] = model.predict_proba(probes / 180)[:, 1].tolist()
-    out = ROOT / "docs/baseline-model.json"
+    out = destination / "baseline-model.json"
     artifact = dict(
         weights=[w.tolist() for w in model.coefs_],
         bias=[b.tolist() for b in model.intercepts_],
         threshold=threshold,
     )
     out.write_text(json.dumps(artifact) + "\n")
-    (ROOT / "docs/baseline.json").write_text(json.dumps(results, indent=2) + "\n")
+    (destination / "baseline.json").write_text(json.dumps(results, indent=2) + "\n")
 
 
 if __name__ == "__main__":
