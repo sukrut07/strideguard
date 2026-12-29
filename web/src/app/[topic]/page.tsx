@@ -1,5 +1,6 @@
 import Image from "next/image";
 import "./guide.css";
+import Handbook from "./handbook";
 import Link from "next/link";
 import { library, site } from "../library";
 import { notFound } from "next/navigation";
@@ -38,7 +39,15 @@ export default async function Page(p: Props) {
     ? ["Set up", "Time the walk", "Safety"]
     : ["Track", "Inspect", "Verify"];
   return (
-    <article className={compact ? "quick-guide" : "narrow"}>
+    <article
+      className={
+        slug === "documentation"
+          ? "handbook"
+          : compact
+            ? "quick-guide"
+            : "narrow"
+      }
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -74,7 +83,9 @@ export default async function Page(p: Props) {
           }),
         }}
       />
-      {compact ? (
+      {slug === "documentation" ? (
+        <Handbook />
+      ) : compact ? (
         <>
           <div className="guide-intro" data-timed={timed}>
             <div>
@@ -146,17 +157,6 @@ export default async function Page(p: Props) {
               : "Read the CDC STEADI protocol"}
           </Link>
           <hr />
-          {slug === "documentation" && (
-            <ul>
-              {library
-                .filter((a) => a[0] !== slug)
-                .map((a) => (
-                  <li key={a[0]}>
-                    <Link href={"/" + a[0]}>{a[1]}</Link>
-                  </li>
-                ))}
-            </ul>
-          )}
           <Link className="btn" href="/workspace">
             Open workspace
           </Link>
