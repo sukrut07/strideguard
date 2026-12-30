@@ -162,7 +162,8 @@ class Store:
                 )
             except APIError as exc:
                 if (
-                    exc.code == "PGRST204"
+                    exc.code in {"PGRST204", "42703"}
+                    and "id" not in filters
                     and table == "assessments"
                     and columns != legacy_columns
                     and ("diagnosis" in str(exc.message) or "follow_up" in str(exc.message))

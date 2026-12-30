@@ -278,3 +278,44 @@ section.clinician-access {
   flex: 1;
   background: var(--border);
 }
+
+@media screen and (forced-colors: none) {
+  html:not(.contrast) body:has(.clinician-access fieldset) {
+    background:
+      url("/medical-lines.svg") center top / clamp(420px, 48vw, 680px) auto,
+      radial-gradient(ellipse at top left, color-mix(in srgb, var(--a) 14%, transparent), transparent 65%),
+      var(--bg);
+  }
+}
+.clinician-access:has(fieldset) .access-body {
+  padding: clamp(22px, 3vw, 42px);
+}
+.access-body fieldset label:last-child {
+  grid-column: 1 / -1;
+}
+.access-body fieldset legend {
+  padding: 0;
+}
+section.workspace-access {
+  max-width: 580px;
+  padding-block: clamp(40px, 9vh, 110px);
+}
+.workspace-access h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.15;
+  margin: 12px 0 24px;
+}
+.workspace-access .panel {
+  display: grid;
+  gap: 18px;
+  padding: clamp(18px, 4vw, 32px);
+}
+.workspace-access .panel p {
+  margin: 0;
+  font-size: 16px;
+}
+.workspace-access .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

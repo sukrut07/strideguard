@@ -71,7 +71,7 @@ export default function Clinic() {
     );
   if (!authReady) {
     return (
-      <section className="narrow">
+      <section className="narrow workspace-access">
         <small>StrideGuard / Clinicians</small>
         <h1>Clinical workspace</h1>
         <p role="status">Checking session…</p>
@@ -329,7 +329,7 @@ function Workspace({
 
   if (access !== "approved") {
     return (
-      <section className="narrow">
+      <section className="narrow workspace-access">
         <small>StrideGuard / Clinicians</small>
         <h1>
           {access === "pending" ? "Approval pending" : "Clinical workspace"}

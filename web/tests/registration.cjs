@@ -15,7 +15,8 @@ const assert = require("node:assert/strict");
     });
     await p.goto(site);
     await p.locator('header a[href="/signup"]:visible').first().click();
-    await p.getByLabel("Include professional details").check();
+    await p.getByRole("group", { name: "Professional details" }).waitFor();
+    assert.equal(await p.getByRole("checkbox").count(), 0);
     await p.locator("[name=profession]").selectOption("Doctor");
     for (const k of [
       "full_name",

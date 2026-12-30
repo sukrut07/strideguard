@@ -26,7 +26,8 @@ def test_legacy_patient_intake():
     assert insert.call_count == 3
 
 
-def test_pre_005_assessment_and_identity_compatibility(monkeypatch):
+@pytest.mark.parametrize("code", ["PGRST204", "42703"])
+def test_pre_005_assessment_and_identity_compatibility(monkeypatch, code):
     from fastapi.testclient import TestClient
 
     from backend import main
@@ -36,7 +37,7 @@ def test_pre_005_assessment_and_identity_compatibility(monkeypatch):
     store.db = Mock()
 
     missing_diag = APIError(
-        dict(code="PGRST204", message="Could not find the 'diagnosis' column of 'assessments'")
+        dict(code=code, message="Could not find the 'diagnosis' column of 'assessments'")
     )
     missing_tbl = APIError(
         dict(code="PGRST205", message="Could not find the table 'public.workspace_roles'")

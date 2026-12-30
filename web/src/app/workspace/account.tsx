@@ -106,7 +106,6 @@ export function AccountForm({
     }
     setGoogleBusy(false);
   }
-  const [professional, profession] = useState(false);
   const create = signup && registration;
   const title = sent
     ? "Check your email"
@@ -158,7 +157,7 @@ export function AccountForm({
               if (create && password !== data.get("confirmation"))
                 return setError("The passwords do not match.");
               const profile: Record<string, string> = {};
-              if (create && professional) {
+              if (create) {
                 for (const [key, label] of fields) {
                   if (!value(key))
                     return setError("Enter your " + label.toLowerCase() + ".");
@@ -228,18 +227,6 @@ export function AccountForm({
               <div className="email-divider">or use your email</div>
             </>
             {create && (
-              <label>
-                <span>
-                  <input
-                    type="checkbox"
-                    checked={professional}
-                    onChange={(e) => profession(e.target.checked)}
-                  />{" "}
-                  Include professional details for verification
-                </span>
-              </label>
-            )}
-            {create && professional && (
               <fieldset>
                 <legend>Professional details</legend>
                 <label>
