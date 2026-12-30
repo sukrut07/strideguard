@@ -1,6 +1,7 @@
 import hashlib
 import os
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -110,12 +111,8 @@ def features(points, w, h):
 
 def run(path, setup):
     vision = mp.tasks.vision
-    opts = vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(ensure_model())),
-        running_mode=vision.RunningMode.VIDEO,
-        num_poses=2,
-    )
     frames = []
+    detector = None
     with (
         av.open(
             path,
@@ -126,7 +123,7 @@ def run(path, setup):
             }.get(setup.get("mime")),
             options={"protocol_whitelist": "file"},
         ) as container,
-        vision.PoseLandmarker.create_from_options(opts) as detector,
+        ExitStack() as stack,
     ):
         if not container.streams.video:
             return {"reason": "No video stream found"}
@@ -172,6 +169,13 @@ def run(path, setup):
             if gray.mean() <= 35:
                 frame["dark"] = True
                 continue
+            if detector is None:
+                opts = vision.PoseLandmarkerOptions(
+                    base_options=mp.tasks.BaseOptions(model_asset_path=str(ensure_model())),
+                    running_mode=vision.RunningMode.VIDEO,
+                    num_poses=2,
+                )
+                detector = stack.enter_context(vision.PoseLandmarker.create_from_options(opts))
             poses = detector.detect_for_video(
                 mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), round(t * 1000)
             ).pose_landmarks
