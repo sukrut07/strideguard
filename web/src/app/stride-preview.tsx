@@ -9,22 +9,30 @@ export default function StridePreview() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(8);
   const [fallback, setFallback] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const manualPause = useRef(false);
   const ended = time >= duration;
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const player = video.current!;
+    let visible = false;
     const sync = () => {
       const reduced =
         media.matches || document.documentElement.classList.contains("reduce");
-      setReduceMotion(reduced);
-      if (reduced) {
-        video.current?.pause();
-      } else {
-        void video.current?.play().catch(() => {});
-      }
+      if (!visible || reduced || document.hidden || manualPause.current)
+        player.pause();
+      else void player.play().catch(() => {});
     };
-    sync();
+    const view = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !player.hasAttribute("src")) {
+        player.poster = "/guide/stride-slow.png";
+        player.src = "/guide/stride-slow.mp4";
+      }
+      sync();
+    });
+    view.observe(player);
+    document.addEventListener("visibilitychange", sync);
     const obs = new MutationObserver(sync);
     obs.observe(document.documentElement, {
       attributes: true,
@@ -32,6 +40,8 @@ export default function StridePreview() {
     });
     media.addEventListener("change", sync);
     return () => {
+      view.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       obs.disconnect();
       media.removeEventListener("change", sync);
     };
@@ -39,6 +49,7 @@ export default function StridePreview() {
 
   function toggle() {
     const player = video.current!;
+    manualPause.current = !player.paused;
     if (player.paused) {
       if (player.currentTime >= duration) player.currentTime = 0;
       void player.play().catch((error) => {
@@ -51,13 +62,10 @@ export default function StridePreview() {
       <video
         ref={video}
         muted
-        autoPlay={!reduceMotion}
         loop
         playsInline
         preload="metadata"
         controls={fallback}
-        poster="/guide/stride-slow.png"
-        src="/guide/stride-slow.mp4"
         aria-label="Simulated stride with a synchronized knee flexion graph"
         onClick={fallback ? undefined : toggle}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
@@ -92,6 +100,7 @@ export default function StridePreview() {
             aria-valuetext={Math.round((time / duration) * 100) + "% of stride"}
             onChange={(e) => {
               const player = video.current!;
+              manualPause.current = true;
               player.pause();
               player.currentTime = e.target.valueAsNumber;
               setTime(player.currentTime);

@@ -1,9 +1,8 @@
 "use client";
 import { Inbox, Portal, Guided } from "./guided";
 import { Intake, Profile, Examples } from "./mobility";
-import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
-import { AccountProfile, complete } from "./account-profile";
+import { AccountProfile, complete, readProfile } from "./account-profile";
 import { AccountForm } from "./account";
 import Image from "next/image";
 import { useRef, useState, useEffect, useMemo } from "react";
@@ -116,6 +115,7 @@ export default function Clinic({
         {(change) => (
           <Workspace
             token={session.access_token}
+            profile={readProfile(session.user.user_metadata)}
             email={session.user.email}
             logout={logout}
             change={change}
@@ -128,7 +128,7 @@ export default function Clinic({
 }
 
 const focusRoutes = ["Live Detection", "AI Assistant", "Guided", "Capture"];
-const Live = dynamic(() => import("../live/live"), {
+const Live = dynamic(() => import("../live/intake"), {
   loading: () => <p role="status">Loading live tools…</p>,
 });
 
@@ -179,11 +179,13 @@ const parentRoute: Record<string, string> = {
 };
 
 function Workspace({
+  profile = {},
   change,
   token,
   email,
   logout,
 }: {
+  profile?: Record<string, string>;
   change?: () => void;
   token: string;
   email?: string;
@@ -641,7 +643,20 @@ function Workspace({
         {mode === "Methodology" ? (
           <Methodology />
         ) : live ? (
-          <Live assistant={mode === "AI Assistant"} navigate={go} />
+          <Live
+            assistant={mode === "AI Assistant"}
+            navigate={go}
+            people={people}
+            profile={profile}
+            api={api}
+            switchRole={change}
+            registered={(p) => P((old) => [p, ...old])}
+            refresh={(v) => {
+              V((old) => [v, ...old.filter((item) => item.id !== v.id)]);
+              open(v);
+              B((n) => n + 1);
+            }}
+          />
         ) : loading ? (
           <p role="status">Loading records…</p>
         ) : person ? (

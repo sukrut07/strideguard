@@ -97,7 +97,11 @@ export function Appearance() {
 }
 const typeOf = (v: Visit) =>
   v.interpretation?.assessment_type ||
-  (v.setup?.guided ? "Guided session" : "Recording");
+  (v.setup?.liveVersion
+    ? "Live movement review"
+    : v.setup?.guided
+      ? "Guided session"
+      : "Recording");
 export function Records({
   list,
   people,

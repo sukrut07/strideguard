@@ -130,3 +130,15 @@ The last test uses data/motion.y4m as a prerecorded camera source. Pairing uses 
 | Guardian mode | Local observations only. No child storage, developmental screening or milestone classifier |
 | Research | Local subgroup summaries. No model retraining, new datasets or clinical validation |
 | Remaining extensions | Independent guardian and trainer authorization, durable nonclinical participant directories, resumable drafts, all retry attempts, multi-repetition custom plans, calendar notifications and full report version history for all roles |
+
+## Live movement report (live-1)
+
+In the approved clinical workspace choose **Live Detection**. Select a fictional patient or register a code. Reconfirm age, operator, goal, restrictions, support, consent and supervision before opening the camera. Professional titles are descriptive only. Ages under 18 use guardian observation outside the clinician camera. The 65-year prompt is a workflow reminder to review support needs, not an exercise prescription or risk threshold. Defer testing if suitability is unclear.
+
+After a trial, open **Report**. Optionally add an independently measured straight walk and notes. Leave unmeasured fields blank. Time and distance must refer to the same walk. Speed divides metres by seconds. Cadence multiplies steps by 60 and divides by seconds. Average step length divides distance by steps. These descriptive values do not replace the separately administered Timed Up and Go, balance or manually verified chair protocols.
+
+**Preview report / PDF** opens the personal copy in a separate tab. The 31 guidance and summary sections plus one page per attempt support up to nine attempts. For PDF output select A4, turn off browser headers and footers, and enable background graphics. Keep the downloaded copy private. Close the report tab when finished. Only use fictional examples in this prototype.
+
+Stop the camera and choose **Save to assessment history** to confirm the session. Unsaved results are lost when leaving. The clinician-only POST /live-reports endpoint stores versioned participant and operator details, notes and per-task time series with the existing assessment. It stores no recordings, raw joint locations or experimental predictions. Inputs are client observations. The server checks ownership, plan, consent and bounded fields but cannot verify what happened in front of the camera. A session UUID allows retries. The original snapshot reopens in **Assessment History**. Signing and later amendments remain separate from the self-test.
+
+For a local test use a fresh loopback demo with the recorded fixture described above. In web run node tests/live-report.mjs. The optional SAMPLE_PDF environment variable sets the destination for a fictional example. The test checks the underage and support gates, runs a knee-bend attempt, adds a fictional walk and compares the original and reopened report. See the [sample PDF](../mobility/live-self-test.pdf).

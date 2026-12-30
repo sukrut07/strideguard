@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
@@ -37,6 +38,7 @@ try {
   await page.goto((process.env.BASE_URL || "http://localhost:3000") + "/live", {
     waitUntil: "networkidle",
   });
+  await fillIntake(page);
   await page.getByRole("button", { name: "Enable Camera" }).click();
   await page.waitForFunction(() =>
     /TRACKING|DEGRADED/.test(

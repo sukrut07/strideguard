@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,6 +45,7 @@ try {
     });
 
     await page.goto(BASE + "/workspace#Live-Detection", { waitUntil: "networkidle" });
+    await fillIntake(page);
     await page.getByRole("button", { name: "Actions", exact: true }).click();
     await page.getByRole("button", { name: "Enable Camera" }).click();
     await page.getByLabel("Consent and supervision confirmed").check();

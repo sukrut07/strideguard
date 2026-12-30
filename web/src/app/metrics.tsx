@@ -69,12 +69,15 @@ export default function Metrics() {
       attributeFilter: ["class"],
     });
     media.addEventListener("change", sync);
-    const view = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        show(true);
-        view.disconnect();
-      }
-    });
+    const view = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          show(true);
+          view.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
     view.observe(section.current!);
     return () => {
       changes.disconnect();
@@ -145,14 +148,18 @@ export default function Metrics() {
             </span>
           ))}
         </div>
-        <MetricsChart
-          chartKey={m.id + visible}
-          data={data}
-          unit={m.unit}
-          hasLabels={!!m.labels}
-          isKnee={index === 1}
-          animate={animate}
-        />
+        {visible ? (
+          <MetricsChart
+            chartKey={m.id + visible}
+            data={data}
+            unit={m.unit}
+            hasLabels={!!m.labels}
+            isKnee={index === 1}
+            animate={animate}
+          />
+        ) : (
+          <div style={{ height: 195 }} aria-hidden="true" />
+        )}
         <p>
           Compare similar conditions.{" "}
           {index === 0

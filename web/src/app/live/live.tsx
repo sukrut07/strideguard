@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import type { Stage } from "../workspace/detector";
 import { draw } from "../workspace/skeleton";
-import Research from "../../components/pose/research";
+import dynamic from "next/dynamic";
 import CameraStage from "../../components/camera/stage";
 import { Checks, Signals } from "../../components/camera/measurements";
 import { Inspector, Metrics, deg } from "../../components/pose/inspector";
@@ -39,8 +39,11 @@ import {
   type Mode,
   type Trial,
 } from "./engine";
+import type { Person } from "./book";
+import type { Requester } from "../workspace/api";
 import Report, { compare } from "./report";
 
+const Research = dynamic(() => import("../../components/pose/research"));
 const tools = [
   "framing",
   "tracking",
@@ -106,9 +109,17 @@ function explain(
   return r.advice;
 }
 export default function Studio({
+  person,
+  api,
+  resetPerson,
+  refresh,
   assistant,
   navigate,
 }: {
+  person: Person;
+  api: Requester;
+  resetPerson: () => void;
+  refresh: (visit: import("../workspace/api").Visit) => void;
   assistant: boolean;
   navigate: (route: string) => void;
 }) {
@@ -122,8 +133,8 @@ export default function Studio({
       { question: string; answer: string; source: string }[]
     >([]),
     [busy, wait] = useState(false);
-  const [mode, setMode] = useState<Mode>("Mobility review"),
-    [task, pick] = useState<Task>("chair"),
+  const [mode, setMode] = useState<Mode>(person.plan),
+    [task, pick] = useState<Task>(modes[person.plan][0]),
     [seconds, duration] = useState(20),
     [target, goal] = useState(5),
     [consent, confirm] = useState(false),
@@ -333,6 +344,13 @@ export default function Studio({
       ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
   }
   function begin() {
+    if (
+      rows.length >= 9 ||
+      (person.plan !== "Mobility review" && mode !== person.plan)
+    ) {
+      fail("Save this session before starting a new one.");
+      return;
+    }
     try {
       const ctx = sound.current ?? new AudioContext();
       sound.current = ctx;
@@ -386,6 +404,9 @@ export default function Studio({
           "POST",
           { question },
         );
+        if (!tools.includes(result.tool) || typeof result.model !== "string") {
+          throw new Error("Unrecognized assistant response");
+        }
         tool = result.tool;
         source = result.model;
       } catch {
@@ -453,6 +474,9 @@ export default function Studio({
         <div className="studio-head">
           <div>
             <h1>Live detection</h1>
+            <small>
+              {person.label} · {person.age} years
+            </small>
           </div>
           <div className="row">
             <MobileTools timed={timed} />
@@ -733,7 +757,7 @@ export default function Studio({
                   <label>
                     Assessment mode
                     <AnimatedSelect
-                      disabled={timed}
+                      disabled={timed || person.plan !== "Mobility review"}
                       value={mode}
                       onChange={(e) => {
                         const m = e.target.value as Mode;
@@ -1150,6 +1174,10 @@ export default function Studio({
       </div>
       {rows.length > 0 && (
         <Report
+          person={person}
+          api={api}
+          refresh={refresh}
+          active={active}
           timed={timed}
           rows={rows}
           change={change}
@@ -1157,6 +1185,7 @@ export default function Studio({
             if (!run.current) {
               rowsRef.current = [];
               change([]);
+              resetPerson();
               pick(modes[mode][0]);
               confirm(false);
             }

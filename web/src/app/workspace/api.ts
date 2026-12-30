@@ -44,6 +44,7 @@ export type Frame = {
 export type Visit = {
   interpretation?: Interpretation;
   setup?: {
+    liveVersion?:string;
     guided?: import("./guided").GuidedData;
     snapshot?: Patient;
     context?: Fields;
@@ -65,6 +66,7 @@ export type Visit = {
   screen?: boolean;
   metrics?: Record<string, number>;
   result?: {
+    live?:import("../live/book").LiveData;
     summary?: {
       samples: number;
       detected: number;

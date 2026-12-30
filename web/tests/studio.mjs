@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -15,6 +16,7 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   const url = "http://localhost:3000/live";
   await p.goto(url, { waitUntil: "networkidle" });
+  await fillIntake(p);
   // Stub just one permission refusal. All subsequent media and inference are real.
   await p.evaluate(() => {
     const media = navigator.mediaDevices;

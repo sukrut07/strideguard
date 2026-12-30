@@ -8,6 +8,9 @@ import "./account.css";
 const clinicians = [
   "Doctor",
   "Physiotherapist",
+  "Private physiotherapist",
+  "Consultant physician",
+  "Diagnostician",
   "Occupational therapist",
   "Nurse",
   "Other clinician",
@@ -15,6 +18,8 @@ const clinicians = [
 const choices = [
   ...clinicians,
   "Fitness trainer",
+  "Gym trainer",
+  "Posture coach",
   "Researcher",
   "Personal use",
   "Parent or guardian",
@@ -31,7 +36,11 @@ type Details = Record<string, string>;
 function requiredFields(role: string) {
   if (role === "Personal use" || role === "Parent or guardian")
     return fields.slice(0, 2);
-  if (role === "Fitness trainer" || role === "Researcher")
+  if (
+    ["Fitness trainer", "Gym trainer", "Posture coach", "Researcher"].includes(
+      role,
+    )
+  )
     return fields.slice(0, 4);
   return fields;
 }

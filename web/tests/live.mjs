@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ try {
   page.setDefaultTimeout(25000);
   await page.goto("http://localhost:3000/workspace");
   await page.getByText("Live Detection", { exact: true }).click();
+  await fillIntake(page);
   await page.getByText("Enable Camera").click();
   await page.getByText("Full body visible", { exact: true }).waitFor();
   await page.waitForFunction(() => document.body.innerText.includes("°"));

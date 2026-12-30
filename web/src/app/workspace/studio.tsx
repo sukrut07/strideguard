@@ -1,30 +1,11 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { Counter, tasks, SingleArmCounter, type Task } from "../live/engine";
+import { Counter, SingleArmCounter, type Task } from "../live/engine";
 import { monitor, type Reading } from "./detector";
 import type { Requester } from "./api";
+import { library, type Action } from "./movements";
 import dynamic from "next/dynamic";
 const Pair = dynamic(() => import("./pair").then((m) => m.Pair));
-export const library = {
-  ...tasks,
-  rightArm: [
-    "Right arm raise",
-    "Face the camera. Start with arms down. Raise only your right wrist above your shoulder, then lower it.",
-  ],
-  leftArm: [
-    "Left arm raise",
-    "Face the camera. Start with arms down. Raise only your left wrist above your shoulder, then lower it.",
-  ],
-  posture: [
-    "Standing posture",
-    "Stand naturally in side view. Capture a single trunk angle once the full body is visible.",
-  ],
-  observe: [
-    "Natural movement",
-    "Describe spontaneous movement and any support used. Do not prompt the child to perform a test.",
-  ],
-};
-export type Action = keyof typeof library;
 export type Step = {
   task: Action;
   outcome: "completed" | "manual" | "skipped" | "unreliable";

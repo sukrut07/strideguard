@@ -24,6 +24,8 @@ export const tasks = {
 };
 export type Task = keyof typeof tasks;
 export const modes = {
+  "Seated review": ["left", "right"],
+  "Upper body": ["arms"],
   "Mobility review": ["chair", "arms", "bend"],
   "Parkinson’s follow-up": ["left", "right", "arms"],
   "Stroke recovery": ["arms", "left", "right"],

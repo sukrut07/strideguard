@@ -406,7 +406,11 @@ def test_guided(client, monkeypatch):
 
     def legacy_rows(table, owner, **filters):
         if table == "assessments" and "guided_key" in filters:
-            raise APIError(dict(code="42703", message="column assessments.guided_key does not exist"))
+            raise APIError(
+                dict(
+                    code="42703", message="column assessments.guided_key does not exist"
+                )
+            )
         return original(table, owner, **filters)
 
     body["steps"][0]["attempt"] = str(uuid4())
@@ -432,3 +436,86 @@ def test_pairing(client):
     assert client.post(guest, json=data | dict(action="status")).json()["sdp"] == "test"
     assert client.post(guest, json=data | dict(action="close")).is_success
     assert client.post(guest, json=data | dict(action="status")).status_code == 410
+
+
+def test_live_snapshot_and_limits(client):
+    patient = client.post("/patients", json={"label": "DEMO"}).json()
+    person = dict(
+        patient=patient["id"],
+        label="DEMO",
+        age=72,
+        support="cleared",
+        operator="Test",
+        profession="Physiotherapist",
+        organization="",
+        consultant="",
+        license="",
+        goal="Standing",
+        limits="None",
+        plan="Mobility review",
+        consent=True,
+    )
+    trial = dict(
+        mode="Mobility review",
+        task="bend",
+        date="2026-11-10T10:00:00Z",
+        seconds=10,
+        target=3,
+        issue="",
+        hits=[3, 7],
+        range=[98, 175],
+        trace=[[0, 175], [2, 98], [3, 175]],
+    )
+    notes = dict(
+        distance=8,
+        duration=10,
+        steps=14,
+        walking="",
+        posture="",
+        symptoms="",
+        next="",
+        notes="Example",
+    )
+    payload = dict(
+        version="live-1",
+        session="10900000-0000-4000-8000-000000000001",
+        person=person,
+        trials=[trial],
+        notes=notes,
+    )
+
+    def send(**changes):
+        return client.post("/live-reports", json=payload | changes)
+
+    for invalid in (
+        {"age": 17},
+        {"support": "seated"},
+        {"support": "adult"},
+        {"consent": False},
+        {"plan": "Seated review"},
+        {"label": "Wrong"},
+        {"operator": ""},
+    ):
+        assert send(person=person | invalid).status_code in (409, 422)
+    assert send(person=person | {"patient": payload["session"]}).status_code == 404
+    assert send(notes=notes | {"duration": None}).status_code == 422
+    assert send(trials=[trial | {"issue": "Stopped early"}]).status_code == 422
+    assert (
+        send(
+            trials=[trial | {"review": dict(count=4, age=72, group="Men", cutoff=12)}]
+        ).status_code
+        == 422
+    )
+    saved = send().json()
+    assert not saved["reviewed"]
+    assert send().json()["id"] == saved["id"]
+    assert send(notes=notes | {"notes": "Changed"}).status_code == 409
+    listing = client.get("/visits").json()
+    assert len(listing) == 1 and "result" not in listing[0]
+    assert listing[0]["interpretation"] is None
+    path = "/visits/" + saved["id"]
+    store().save("patients", "demo", {"label": "Renamed"}, patient["id"])
+    detail = client.get(path).json()
+    assert detail["result"]["live"]["person"] == person
+    assert detail["result"]["live"]["notes"] == notes | {"exampleWalk": False}
+    assert "screen" not in detail

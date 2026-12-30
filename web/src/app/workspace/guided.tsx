@@ -13,9 +13,13 @@ import {
   UserRound,
 } from "lucide-react";
 import { client, type Requester, type Visit, type Patient } from "./api";
-import { Studio, library, type Step, type Camera, type Action } from "./studio";
+import type { Step, Camera } from "./studio";
+import { library, type Action } from "./movements";
 import "./guided.css";
 
+const Studio = dynamic(() => import("./studio").then((m) => m.Studio), {
+  loading: () => <p role="status">Opening session…</p>,
+});
 const ExerciseMenu = dynamic(() => import("./catalog").then((m) => m.Catalog));
 const Research = dynamic(() => import("./research").then((m) => m.Research));
 const roles = {

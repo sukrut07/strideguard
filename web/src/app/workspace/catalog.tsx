@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { tasks } from "../live/engine";
-import { library } from "./studio";
+import { library } from "./movements";
 
 // Illustrative geometry only. None of these examples drive detector thresholds.
 const figures = [

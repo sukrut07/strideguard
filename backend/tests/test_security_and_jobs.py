@@ -212,6 +212,19 @@ def test_hosted_clinician_and_ownership_isolation(monkeypatch, tmp_path):
             ).status_code
             == 403
         )
+        for token, expected in [
+            ("bad", 401),
+            ("tok-nonclinician", 403),
+            ("tok-unconfirmed", 403),
+        ]:
+            assert (
+                c.post(
+                    "/live-reports",
+                    json={},
+                    headers={"Authorization": "Bearer " + token},
+                ).status_code
+                == expected
+            )
         # Clinician 1 sees own patient & visit
         r1 = c.get("/patients", headers={"Authorization": "Bearer tok-clinician-1"})
         assert r1.status_code == 200 and len(r1.json()) == 1

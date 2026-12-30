@@ -1,4 +1,6 @@
 "use client";
+import { Book, result } from "../live/book";
+import { tasks } from "../live/engine";
 import { Summary } from "./guided";
 import { Findings } from "./mobility";
 import { preference } from "../preferences";
@@ -172,7 +174,7 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
     );
   }
 
-  const { metrics, reason, events, frames, summary } = visit.result;
+  const { live, metrics, reason, events, frames, summary } = visit.result;
   const terminalUnreviewable = ["failed", "cancelled"].includes(visit.status);
   const standingDelay = metrics?.["Cue to standing (s)"];
   const turnZone = metrics?.["Turn zone (s)"];
@@ -181,15 +183,42 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
     <>
       <small>
         StrideGuard ·{" "}
-        {summary
-          ? "MediaPipe Pose Full"
-          : visit.interpretation?.assessment_type ||
-            (visit.setup?.guided
-              ? "Guided assessment"
-              : "Timed Up and Go")}{" "}
+        {live
+          ? "Live movement review"
+          : summary
+            ? "MediaPipe Pose Full"
+            : visit.interpretation?.assessment_type ||
+              (visit.setup?.guided
+                ? "Guided assessment"
+                : "Timed Up and Go")}{" "}
         · {new Date(visit.created_at).toLocaleString()}
       </small>
       <h2>Functional mobility report</h2>
+      {live && (
+        <div className="panel">
+          <h3>
+            {live.person.label} · {live.person.age} years
+          </h3>
+          <p>
+            {live.person.operator} · {live.person.profession} ·{" "}
+            {live.person.organization}
+          </p>
+          <p>
+            {live.person.goal} · {live.person.limits}
+          </p>
+          {live.trials.map((t) => (
+            <p key={t.date}>
+              {tasks[t.task][0]} · {result(t)}
+            </p>
+          ))}
+          <p>{live.notes.notes}</p>
+          <p>
+            Original self-test copy. Clinical review and amendments are recorded
+            separately below.
+          </p>
+          <Book data={live} />
+        </div>
+      )}
       {visit.setup?.guided && (
         <>
           <label className="no-print">
@@ -253,7 +282,7 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
           <p>No screening result. Check the evidence before repeating.</p>
         </div>
       )}
-      {(metrics && !visit.interpretation) ||
+      {(metrics && !live && !visit.interpretation) ||
       (metrics &&
         visit.setup?.context?.quality === "Visible" &&
         Object.keys(metrics).length > 0) ? (
@@ -365,7 +394,7 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
               className="ghost"
               onClick={() => window.print()}
             >
-              Print / Save PDF
+              {live ? "Print review notes" : "Print / Save PDF"}
             </button>
             {saved && <span role="status">Review saved</span>}
           </div>

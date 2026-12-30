@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { workspaceSession } from "./workspace-session.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
@@ -24,6 +25,7 @@ try {
   await p.locator(".method-flow").waitFor();
   assert.match(p.url(), /workspace#Methodology$/);
   await nav("Live Detection");
+  await fillIntake(p, true);
   await p.locator(".rail").waitFor({ state: "hidden" });
   await p.getByRole("button", { name: "Phone & messages" }).click();
   assert.equal(
@@ -121,7 +123,7 @@ try {
   await p.locator(".pref-grid").waitFor();
   await p.waitForFunction((t) => t.readyState === "ended", track);
   await p.goBack();
-  await p.locator(".desk").waitFor();
+  await p.locator(".live-intake").waitFor();
   assert.deepEqual(errors, []);
   console.log("Camera continuity, cleanup and history passed");
 } finally {

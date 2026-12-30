@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { workspaceSession } from "./workspace-session.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -27,10 +28,12 @@ try {
     );
   }
   await p.goto(base + "/live");
+  await fillIntake(p, true);
   await p
     .locator(".tabstrip button[aria-pressed=true]")
     .filter({ hasText: "Movement" })
     .waitFor();
+  await p.getByRole("button", { name: "Camera settings" }).click();
   assert.equal(await p.getByLabel("Display mode").inputValue(), "Angles");
   assert.equal(
     await p

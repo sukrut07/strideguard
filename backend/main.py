@@ -41,6 +41,7 @@ if importlib.util.find_spec("backend") is None:
 
 from backend.coach import Question, choose_tool  # noqa: E402
 from backend.jobs import JobManager  # noqa: E402
+from backend.live_reports import LiveReport, save_live  # noqa: E402
 from backend.mobility import Context, Profile, compare, interpret, snapshot  # noqa: E402
 from backend.store import TRUTHY, Store  # noqa: E402
 from backend.vision.pose import ensure_model  # noqa: E402
@@ -574,6 +575,11 @@ def comparison(id: UUID, prior: UUID, owner=Depends(auth)):
     ):
         return None
     return compare(a, b)
+
+
+@app.post("/live-reports")
+def save_live_report(body: LiveReport, owner=Depends(auth)):
+    return save_live(_get_store(), owner, body)
 
 
 @app.get("/visits")

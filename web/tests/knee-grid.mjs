@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -30,6 +31,7 @@ try {
     console.log(initial, await grid.locator("strong").allTextContents());
   }
   await page.goto("http://localhost:3000/live");
+  await fillIntake(page);
   await page.getByRole("button", { name: "Movement", exact: true }).click();
   await page.getByText("Enable Camera", { exact: true }).click();
   await check();

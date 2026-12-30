@@ -1,5 +1,7 @@
 "use client";
 import AnimatedSelect from "@/components/AnimatedSelect";
+import { Book, type Person, type Notes, type LiveData } from "./book";
+import type { Requester, Visit } from "../workspace/api";
 import { useState } from "react";
 import { interpret, source, tasks, threshold, type Trial } from "./engine";
 
@@ -24,11 +26,26 @@ export function compare(rows: Trial[]) {
   );
 }
 
-function Review({ trial, save }: { trial: Trial; save: (t: Trial) => void }) {
+function Review({
+  trial,
+  save,
+  patientAge,
+}: {
+  patientAge: number;
+  trial: Trial;
+  save: (t: Trial) => void;
+}) {
   const [group, G] = useState(trial.review?.group ?? ""),
-    [age, A] = useState(trial.review?.age.toString() ?? ""),
     [count, C] = useState(trial.review?.count.toString() ?? "");
-  const cutoff = threshold(Number(age), group);
+  const age = patientAge;
+  if (age < 60 || age > 94)
+    return (
+      <p>
+        No CDC table comparison for this age. Discuss the observed movement with
+        the supervising professional.
+      </p>
+    );
+  const cutoff = threshold(age, group);
   return (
     <details className="no-print">
       <summary>Verify manual count and CDC reference</summary>
@@ -51,12 +68,16 @@ function Review({ trial, save }: { trial: Trial; save: (t: Trial) => void }) {
               min={60}
               max={94}
               value={age}
-              onChange={(e) => A(e.target.value)}
+              readOnly
             />
           </label>
           <label>
             CDC table
-            <AnimatedSelect required value={group} onChange={(e) => G(e.target.value)}>
+            <AnimatedSelect
+              required
+              value={group}
+              onChange={(e) => G(e.target.value)}
+            >
               <option value="">Choose</option>
               <option>Men</option>
               <option>Women</option>
@@ -157,28 +178,90 @@ function Trace({ t }: { t: Trial }) {
   );
 }
 export default function Report({
+  person,
+  api,
+  refresh,
+  active,
   rows,
   change,
   clear,
   timed,
 }: {
+  person: Person;
+  api: Requester;
+  refresh: (visit: Visit) => void;
+  active: boolean;
   timed: boolean;
   rows: Trial[];
   change: (rows: Trial[]) => void;
   clear: () => void;
 }) {
-  const [notes, N] = useState(""),
-    [code, P] = useState(""),
-    [doctor, D] = useState("");
+  const [notes, N] = useState<Notes>({
+    distance: null,
+    duration: null,
+    steps: null,
+    walking: "",
+    posture: "",
+    symptoms: "",
+    notes: "",
+    next: "",
+  });
+  const [session] = useState(() => crypto.randomUUID());
+  const [saving, wait] = useState(false),
+    [error, fail] = useState("");
+  const data: LiveData = {
+    version: "live-1",
+    session,
+    person,
+    notes,
+    trials: rows.map((t) => ({
+      task: t.task,
+      mode: t.mode,
+      date: t.date,
+      target: t.target,
+      seconds: t.seconds,
+      issue: t.issue,
+      trace: t.issue ? [] : t.trace,
+      hits: t.issue ? [] : t.hits,
+      range: t.issue ? [] : t.range,
+      review: t.review,
+    })),
+  };
+  const invalid =
+    [notes.distance, notes.duration, notes.steps].some(
+      (x) => x !== null && (!Number.isFinite(x) || x < 0.01 || x > 10000),
+    ) ||
+    !!notes.distance !== !!notes.duration ||
+    (!!notes.steps && (!notes.distance || !Number.isInteger(notes.steps)));
+  async function save() {
+    if (
+      !window.confirm(
+        "Save the current self-test and observations under " +
+          person.label +
+          " and end this session?",
+      )
+    )
+      return;
+    wait(true);
+    fail("");
+    try {
+      refresh(await api<Visit>("/live-reports", "POST", data));
+    } catch (e) {
+      fail(
+        e instanceof Error ? e.message : "Save failed. Keep this page open.",
+      );
+      wait(false);
+    }
+  }
   const cdc = rows.some((t) => t.mode === "CDC chair stand");
   return (
     <article id="results" className="paper">
       <div className="row">
         <small className="mr-auto">StrideGuard / Movement assessment</small>
-        <button onClick={() => window.print()}>Print / Save PDF</button>
+
         <button
           className="ghost"
-          disabled={timed}
+          disabled={timed || saving}
           onClick={() => {
             if (confirm("Clear all trials and notes in this session?")) clear();
           }}
@@ -187,28 +270,12 @@ export default function Report({
         </button>
       </div>
       <h2>Session report</h2>
-      <div className="fields no-print">
-        <label>
-          Participant code
-          <input
-            value={code}
-            placeholder="Test ID"
-            maxLength={48}
-            onChange={(e) => P(e.target.value)}
-          />
-        </label>
-        <label>
-          Reviewed by
-          <input
-            value={doctor}
-            maxLength={64}
-            onChange={(e) => D(e.target.value)}
-          />
-        </label>
-      </div>
-      <p className="hidden print:block">
-        Participant {code || "Unassigned"} · Reviewer {doctor || "Unsigned"} ·{" "}
-        {new Date(rows[0].date).toLocaleDateString()}
+      <p>
+        {person.label} · Age {person.age} · {person.operator},{" "}
+        {person.profession}
+      </p>
+      <p>
+        {person.goal} · {person.limits}
       </p>
       {compare(rows) && <p>{compare(rows)}</p>}
       {rows.map((t) => (
@@ -222,7 +289,6 @@ export default function Report({
           </h3>
           <div className="facts">
             <b>{t.seconds}s window</b>
-            <b>{t.coverage}% usable samples</b>
             {t.mode !== "CDC chair stand" && <b>Target {t.target}</b>}
             {!t.issue &&
               t.range.length > 0 &&
@@ -239,6 +305,7 @@ export default function Report({
           )}
           {t.mode === "CDC chair stand" && !t.issue && (
             <Review
+              patientAge={person.age}
               trial={t}
               save={(v) => change(rows.map((x) => (x === t ? v : x)))}
             />
@@ -257,32 +324,96 @@ export default function Report({
           )}
         </div>
       ))}
-      <label className="no-print">
-        Clinician observations
-        <textarea
-          rows={3}
-          value={notes}
-          maxLength={1500}
-          onChange={(e) => N(e.target.value)}
-          placeholder="Assistance, interruptions, medication timing or other context"
-        />
-      </label>
-      <p className="hidden print:block whitespace-pre-wrap">
-        Observations · {notes || "None entered"}
-      </p>
+      <h3>Walking and posture</h3>
       <p>
-        Research prototype · MediaPipe Pose Full. Counts use projected joint
-        positions. Limited visibility and camera perspective can change results.
-        This report cannot diagnose disease or predict future illness.
+        Optional separate supervised walk. Use a measured straight path and an
+        independent stopwatch. Leave missing values blank. Do not enter a Timed
+        Up and Go result here.
       </p>
+      <fieldset disabled={saving} className="live-fields">
+        {(["distance", "duration", "steps"] as const).map((key, i) => (
+          <label key={key}>
+            {["Distance (m)", "Walk time (s)", "Steps counted"][i]}
+            <input
+              type="number"
+              name={key}
+              min={key === "steps" ? 1 : 0.01}
+              step={key === "steps" ? 1 : "any"}
+              max={10000}
+              value={notes[key] ?? ""}
+              onChange={(e) =>
+                N({
+                  ...notes,
+                  [key]: e.target.value === "" ? null : e.target.valueAsNumber,
+                })
+              }
+            />
+          </label>
+        ))}
+        {(["walking", "posture", "symptoms", "next", "notes"] as const).map(
+          (key, i) => (
+            <label key={key}>
+              {
+                [
+                  "Gait observations",
+                  "Posture observations",
+                  "Symptoms and fatigue",
+                  "Agreed follow-up",
+                  "Clinician observations",
+                ][i]
+              }
+              <textarea
+                name={key}
+                maxLength={key === "notes" ? 600 : 160}
+                value={notes[key]}
+                onChange={(e) => N({ ...notes, [key]: e.target.value })}
+              />
+            </label>
+          ),
+        )}
+      </fieldset>
+      {notes.distance && notes.duration ? (
+        <label>
+          <input
+            type="checkbox"
+            checked={!!notes.exampleWalk}
+            onChange={(e) => N({ ...notes, exampleWalk: e.target.checked })}
+          />{" "}
+          Walking data are fictional examples
+        </label>
+      ) : null}
+      {invalid ? (
+        <p role="alert">
+          Enter a positive distance and time together, and a whole step count if
+          available. Maximum 10,000 per field.
+        </p>
+      ) : notes.distance && notes.duration ? (
+        <p>
+          Average walking speed · {(notes.distance / notes.duration).toFixed(2)}{" "}
+          m/s
+        </p>
+      ) : null}
+      <p>
+        Self-test only. Consult your physician before acting on these results.
+        The PDF includes participant and assessor details. Save only with
+        permission.
+      </p>
+      <div className="row">
+        <Book data={data} disabled={invalid || timed || saving} />
+        <button disabled={active || invalid || timed || saving} onClick={save}>
+          {saving ? "Saving…" : "Save to assessment history"}
+        </button>
+      </div>
+      {active && <p>Stop the camera to save and close the session.</p>}
+      {error && <p role="alert">{error}</p>}
       {cdc && (
         <a href={source} className="accent">
           CDC STEADI · 30-Second Chair Stand (2017)
         </a>
       )}
       <p className="no-print">
-        Keep one participant per session. Reports remain in this tab until
-        cleared or the page is left. Save a PDF before navigating away.
+        Unsaved trials remain in this tab only. Save before leaving. Up to nine
+        attempts per report.
       </p>
     </article>
   );

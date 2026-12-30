@@ -1,3 +1,4 @@
+import { fillIntake } from "./live-intake.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ p.setDefaultTimeout(20000);
 p.on("pageerror", (e) => console.log(e.message));
 try {
   await p.goto("http://localhost:3000/live");
+  await fillIntake(p);
   const button = (name) => p.getByRole("button", { name });
   await p.locator(".live-plan summary").click();
   await button("Knee bends").click();
