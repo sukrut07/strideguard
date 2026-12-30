@@ -361,6 +361,8 @@ function Workspace({
       .sort((a, b) => (b.latest ?? 0) - (a.latest ?? 0));
   }, [mode, people, visits, query]);
 
+  const reportDirectory =
+    mode === "Clinical Reports" || mode === "Assessment History";
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
@@ -755,30 +757,42 @@ function Workspace({
                 />
               </div>
             )}
-            {mode === "Assessment History" && (
-              <button onClick={() => go("New Assessment")}>
-                <Plus size={18} />
-                New assessment
-              </button>
-            )}
-            {mode === "Movement Analysis" && (
+            {(reportDirectory || mode === "Movement Analysis") && (
               <div className="motion-heading">
-                <h2>Movement Analysis</h2>
-                <button onClick={() => go("New Assessment")}>
-                  <Plus size={17} />
-                  New assessment
-                </button>
+                <h2>{mode}</h2>
+                <div className="row">
+                  {reportDirectory &&
+                    (mode === "Clinical Reports" ? (
+                      <button
+                        className="ghost"
+                        onClick={() => go("Review queue")}
+                      >
+                        <ClipboardCheck size={17} />
+                        Review queue ({queue.length})
+                      </button>
+                    ) : (
+                      <button
+                        className="ghost"
+                        onClick={() => go("Clinical Reports")}
+                      >
+                        <FileText size={17} />
+                        Clinical reports
+                      </button>
+                    ))}
+                  <button onClick={() => go("New Assessment")}>
+                    <Plus size={17} />
+                    New assessment
+                  </button>
+                </div>
               </div>
             )}
-            {mode === "Clinical Reports" && (
-              <p>Reviewed assessments ready to print.</p>
-            )}
-            {![
-              "Overview",
-              "Patients",
-              "New Assessment",
-              "Movement Analysis",
-            ].includes(mode) && <h2>{mode}</h2>}
+            {!reportDirectory &&
+              ![
+                "Overview",
+                "Patients",
+                "New Assessment",
+                "Movement Analysis",
+              ].includes(mode) && <h2>{mode}</h2>}
             {mode === "Settings" && <Appearance />}
             {["Register patient", "Register and assess"].includes(mode) && (
               <Intake
@@ -955,9 +969,17 @@ function Workspace({
             "Register and assess",
           ].includes(mode) && (
             <>
-              {mode !== "Movement Analysis" && <hr />}
+              {!reportDirectory && mode !== "Movement Analysis" && <hr />}
               <Records
-                analysis={mode === "Movement Analysis"}
+                analysis={mode === "Movement Analysis" || reportDirectory}
+                directory={
+                  reportDirectory
+                    ? mode === "Clinical Reports"
+                      ? "reports"
+                      : "history"
+                    : undefined
+                }
+                searching={!!query}
                 key={mode + selected + query}
                 progress={!!person}
                 people={people}
