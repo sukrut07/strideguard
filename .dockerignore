@@ -2,7 +2,7 @@
 !backend/
 !backend/**/*.py
 !backend/*.py
-!backend/requirements.txt
+!backend/requirements-dev.txt
 !web/
 !web/src/**
 !web/public/**

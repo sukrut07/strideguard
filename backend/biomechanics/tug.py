@@ -1,8 +1,31 @@
 import itertools
 
 import numpy as np
-from scipy.ndimage import median_filter
-from scipy.signal import find_peaks
+
+
+def _median3(values):
+    """Three-sample median with reflected endpoints."""
+    windows = np.lib.stride_tricks.sliding_window_view(np.pad(values, 1, mode="edge"), 3)
+    return np.median(windows, axis=1)
+
+
+def _peaks(values, prominence):
+    """Local maxima with sufficient drop on both sides before a higher peak."""
+    for start in np.flatnonzero(np.diff(values) > 0) + 1:
+        height = values[start]
+        end = start
+        while end + 1 < len(values) and values[end + 1] == height:
+            end += 1
+        if end + 1 == len(values) or values[end + 1] > height:
+            continue
+        for side in (values[:start][::-1], values[end + 1:]):
+            for sample in side:
+                if sample > height or height - sample >= prominence:
+                    break
+            if height - sample < prominence:
+                break
+        else:
+            yield (start + end) // 2
 
 
 def analyse(frames, setup):
@@ -32,11 +55,10 @@ def analyse(frames, setup):
         return reject("Insufficient continuous full-body visibility")
 
     def series(key):
-        return median_filter(
+        return _median3(
             np.interp(
                 t, t[valid], [f[key] for f, ok in zip(frames, valid, strict=True) if ok]
-            ),
-            3,
+            )
         )
 
     x = (series("x") - setup["chair"]) / (setup["line"] - setup["chair"])
@@ -105,7 +127,7 @@ def analyse(frames, setup):
             continue
         signal = series("feet")[idx]
         peaks = sorted(
-            (j, s) for s in [-1, 1] for j in find_peaks(signal * s, prominence=0.035)[0]
+            (j, s) for s in [-1, 1] for j in _peaks(signal * s, prominence=0.035)
         )
         for (a, left), (b, r) in itertools.pairwise(peaks):
             dt = t[idx[b]] - t[idx[a]]

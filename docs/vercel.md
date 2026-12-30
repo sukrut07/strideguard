@@ -20,3 +20,13 @@ The web build and the first backend pose analysis need access to Google
 Cloud Storage for the pinned model. Local Ollama and offline ML scripts are
 outside this deployment. Check function bundle size, upload limits and
 background job completion on a preview before processing recordings.
+
+## Python bundle
+
+Vercel uses the Python 3.12 project and uv.lock in backend. Run
+`cd backend && uv sync --frozen` to reproduce the API environment.
+The locked metadata substitutes headless OpenCV for MediaPipe's desktop
+contrib package. Keep Matplotlib because MediaPipe imports its drawing
+utilities at startup. The separate requirements-dev.txt is for local tests
+and Docker. It includes SciPy as the reference for signal parity tests.
+Check the Linux bundle size again whenever upgrading native dependencies.

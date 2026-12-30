@@ -1,0 +1,24 @@
+[project]
+name = "strideguard-api"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "av==18.1.1",
+    # Matplotlib only needs the portable fontTools wheel.
+    "fonttools @ https://files.pythonhosted.org/packages/43/ef/3575cacafe63d7d78b639e815bb3637cd0a66c6365efc5aed636a92cdb12/fonttools-4.69.1-py3-none-any.whl",
+    "fastapi==0.170.1",
+    "httpx==0.28.1",
+    "mediapipe==1.5.0",
+    "numpy==2.4.6",
+    "opencv-python-headless==4.10.0.84",
+    "python-multipart==0.0.37",
+    "supabase==2.34.3",
+    "uvicorn==0.58.0",
+]
+
+# Pose Landmarker uses the core cv2 API. Keep desktop OpenCV and
+# contrib modules out of the Linux function.
+[[tool.uv.dependency-metadata]]
+name = "mediapipe"
+version = "1.5.0"
+requires-dist = ["absl-py~=2.3", "certifi", "numpy", "flatbuffers~=25.9", "matplotlib", "sounddevice~=0.5"]

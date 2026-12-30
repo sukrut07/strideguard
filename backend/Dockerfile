@@ -5,8 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     STRIDEGUARD_ENV=production \
     STRIDEGUARD_DEMO_MODE=false
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 libportaudio2 && rm -rf /var/lib/apt/lists/*
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd -m stride
+COPY backend/requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt && useradd -m stride
 COPY backend backend
 COPY data/pose.task data/pose.task
 USER stride

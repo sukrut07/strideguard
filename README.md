@@ -16,7 +16,7 @@
 2. **Backend (Python 3.11+ venv):**
    ```sh
    python3.11 -m venv .venv
-   .venv/bin/pip install -r backend/requirements.txt
+   .venv/bin/pip install -r backend/requirements-dev.txt
    STRIDEGUARD_ENV=development STRIDEGUARD_DEMO_MODE=true .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000
    ```
 3. **Frontend (Node 24+):**

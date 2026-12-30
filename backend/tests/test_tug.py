@@ -78,3 +78,18 @@ def test_invalid_calibration_and_timestamps():
     assert "reason" in analyse(shuffled, setup)
     later = [dict(f, t=f["t"] + 5.0) for f in frames]
     assert "reason" in analyse(later, {"cue": 1, "line": 0.8, "chair": 0.2})
+
+
+def test_signal_filters_match_scipy():
+    from scipy.ndimage import median_filter
+    from scipy.signal import find_peaks
+
+    from backend.biomechanics.tug import _median3, _peaks
+
+    rng = np.random.default_rng(719)
+    for size in (1, 2, 3, 20, 300):
+        for _ in range(50):
+            samples = rng.integers(-5, 6, size=size) * 0.0175
+            np.testing.assert_array_equal(_median3(samples), median_filter(samples, 3))
+            expected, _ = find_peaks(samples, prominence=0.035)
+            np.testing.assert_array_equal(list(_peaks(samples, 0.035)), expected)
