@@ -142,7 +142,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <Link href="/documentation">Documentation</Link>
-              <Link href="/#research">Privacy and consent</Link>
+              <Link href="/privacy">Privacy and consent</Link>
               <Link href="/#faq">Help and FAQs</Link>
             </div>
           </div>

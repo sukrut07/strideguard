@@ -1,0 +1,244 @@
+.sg-home,
+.sg-flow {
+  margin: 24px auto;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sg-home {
+  max-width: 1040px;
+  background: var(--bg);
+  padding: clamp(14px, 3vw, 44px);
+  border-radius: 26px;
+}
+.sg-home h1 {
+  font-size: clamp(30px, 4vw, 52px);
+  max-width: 760px;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  margin: 32px 0 16px;
+}
+.sg-home h2,
+.sg-flow h2 {
+  font-size: clamp(22px, 2vw, 30px);
+  margin: 18px 0 10px;
+}
+.sg-grid,
+.sg-studio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.sg-grid .sg-card,
+.sg-box {
+  padding: clamp(18px, 2vw, 30px);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  min-width: 0;
+}
+.sg-grid .sg-card {
+  display: grid;
+  position: relative;
+  gap: 12px;
+  text-align: left;
+  align-content: start;
+  justify-content: stretch;
+  transition: border-color 0.18s;
+}
+.sg-card strong {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.sg-card span {
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.sg-grid .sg-card.primary {
+  background: var(--cta);
+  color: #072321;
+}
+.sg-grid .sg-card.primary span {
+  color: inherit;
+}
+.sg-grid .sg-card:hover {
+  border-color: var(--a);
+  box-shadow: 0 0 0 2px var(--a);
+}
+.sg-card svg:last-child {
+  position: absolute;
+  right: 22px;
+  top: 22px;
+}
+.sg-card svg:first-child {
+  margin-bottom: 12px;
+}
+.sg-box summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.sg-studio {
+  grid-template-columns: minmax(0, 1.55fr) minmax(255px, 1fr);
+}
+.sg-feed {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  background: #060c12;
+  border-radius: 18px;
+  overflow: hidden;
+  color: white;
+}
+.sg-feed video {
+  display: block;
+  width: 100%;
+  max-height: 64svh;
+  object-fit: contain;
+}
+.sg-feed canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  inset: 0;
+}
+.sg-feed span {
+  position: absolute;
+}
+.sg-studio progress {
+  width: 100%;
+  accent-color: var(--a);
+}
+.sg-studio svg,
+.sg-studio li[aria-current] {
+  color: var(--a);
+}
+.sg-flow li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sg-flow .sg-box,
+.sg-log,
+.sg-home .row,
+.sg-flow .row {
+  margin: 14px 0;
+}
+.sg-home .sg-log {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+}
+:is(.sg-home, .sg-flow) label {
+  display: block;
+  font-size: 14px;
+  margin: 12px 0;
+}
+:is(.sg-home, .sg-flow) :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  min-height: 46px;
+  padding: 10px;
+  border-radius: 10px;
+  margin-top: 6px;
+  font-size: 16px;
+}
+.sg-flow form[hidden] {
+  display: none;
+}
+@media (max-width: 900px) {
+  .sg-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sg-feed video {
+    max-height: 44svh;
+  }
+}
+@media print {
+  .sg-home,
+  .sg-flow,
+  .sg-box {
+    padding: 0;
+    background: white;
+    color: black;
+  }
+  .sg-box {
+    break-inside: avoid;
+  }
+}
+.light .sg-grid .sg-card.primary {
+  background: #105847;
+  color: white;
+}
+.sg-home:has(.sg-studio) {
+  max-width: 1180px;
+}
+.sg-home .sg-box {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .sg-studio .row {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+    z-index: 2;
+  }
+  .sg-studio button {
+    min-height: 44px;
+  }
+}
+.sg-studio[data-source="manual"] {
+  grid-template-columns: 1fr;
+}
+.sg-studio[data-source="manual"] > div:first-child:empty {
+  display: none;
+}
+.sg-feed:fullscreen video {
+  max-height: 100%;
+  height: 100%;
+}
+
+html:not(.contrast) body:has(.sg-home),
+html:not(.contrast) body:has(.clinic .sg-grid) {
+  background-image: none;
+}
+.sg-home .sg-card:not(.primary) > svg:first-child {
+  color: var(--a);
+}
+.sg-home .sg-card:focus-visible,
+.sg-grid .sg-card:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+}
+.sg-grid .sg-card > small {
+  color: var(--a);
+}
+.sg-studio .sg-box > svg {
+  display: block;
+  margin: auto;
+}
+.sg-studio li[aria-current] {
+  font-weight: 650;
+}
+.sg-studio progress {
+  accent-color: var(--cta);
+}
+@media (max-width: 550px) {
+  .sg-home {
+    padding-inline: 6px;
+  }
+  .sg-home .sg-grid {
+    gap: 10px;
+  }
+  .sg-home .sg-card {
+    padding: 20px;
+  }
+}

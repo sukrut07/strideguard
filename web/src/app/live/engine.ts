@@ -129,11 +129,21 @@ export class Counter {
     this.fullCycle = fullCycle;
     this.task = task;
   }
+  measurement(r: Reading) {
+    return signal(this.task, r);
+  }
+  position(r: Reading) {
+    return posture(this.task, r);
+  }
   feed(t: number, r: Reading) {
     this.samples++;
     if (r.status === "Multiple people visible") this.conflict = true;
-    const v = signal(this.task, r);
+    const v = this.measurement(r);
     if (v === undefined) {
+      if (this.fullCycle) {
+        this.pending = false;
+        this.armed = false;
+      }
       this.candidate = "";
       return;
     }
@@ -150,7 +160,7 @@ export class Counter {
     this.last = t;
     this.min = Math.min(this.min, v);
     this.max = Math.max(this.max, v);
-    const phase = posture(this.task, r);
+    const phase = this.position(r);
     if (phase !== this.candidate) {
       this.candidate = phase;
       this.since = t;
@@ -251,4 +261,30 @@ export function interpret(t: Trial) {
       : t.target - n + " short of the clinician target.") +
     " This target is specific to this session."
   );
+}
+
+// Guided unilateral trials reuse temporal gates only. Keep the bilateral
+// detector unchanged and never infer the missing wrist from its opposite.
+export class SingleArmCounter extends Counter {
+  side: "rightArm" | "leftArm";
+  constructor(side: "rightArm" | "leftArm") {
+    super("arms", true);
+    this.side = side;
+  }
+  measurement(r: Reading) {
+    if (r.status !== "Full body visible") return;
+    const other = this.side === "rightArm" ? r.leftArm : r.rightArm;
+    if (other === undefined || other >= -0.4) return;
+    return r[this.side];
+  }
+  position(r: Reading) {
+    const value = this.measurement(r);
+    return value === undefined
+      ? "Unclear"
+      : value > 0.08
+        ? "Raised"
+        : value < -0.4
+          ? "Lowered"
+          : "Transition";
+  }
 }

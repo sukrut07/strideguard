@@ -185,7 +185,9 @@ export function Records({
       {rows.slice(start, start + 8).map((v) => (
         <button className="ghost visitrow" onClick={() => open(v)} key={v.id}>
           <b>
-            {label(v)} · {v.interpretation?.assessment_type || "Recording"}
+            {label(v)} ·{" "}
+            {v.interpretation?.assessment_type ||
+              (v.setup?.guided ? "Guided session" : "Recording")}
           </b>
           <time>{new Date(v.created_at).toLocaleString()}</time>
           <span>{v.reviewed ? "Reviewed" : v.status}</span>

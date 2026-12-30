@@ -5,7 +5,15 @@ export default function robots() {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/workspace", "/live"],
+      disallow: [
+        "/workspace",
+        "/live",
+        "/companion",
+        "/api/",
+        "/login",
+        "/signup",
+        "/reset",
+      ],
     },
     sitemap: site + "/sitemap.xml",
   };

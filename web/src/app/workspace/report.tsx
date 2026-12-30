@@ -1,4 +1,5 @@
 "use client";
+import { Summary } from "./guided";
 import { Findings } from "./mobility";
 import { preference } from "../preferences";
 import { KneeGrid } from "../../components/camera/knee-grid";
@@ -27,7 +28,7 @@ type Props = {
   deleted?: () => void;
 };
 
-export default function Report({ api, id, changed, deleted }: Props) {
+export default function Report({ api, id, changed, deleted, previous }: Props) {
   const [visit, V] = useState<Visit>(),
     [error, E] = useState(""),
     [saved, S] = useState(false),
@@ -171,10 +172,35 @@ export default function Report({ api, id, changed, deleted }: Props) {
         StrideGuard ·{" "}
         {summary
           ? "MediaPipe Pose Full"
-          : visit.interpretation?.assessment_type || "Timed Up and Go"}{" "}
+          : visit.interpretation?.assessment_type ||
+            (visit.setup?.guided
+              ? "Guided assessment"
+              : "Timed Up and Go")}{" "}
         · {new Date(visit.created_at).toLocaleString()}
       </small>
       <h2>Functional mobility report</h2>
+      {visit.setup?.guided && (
+        <>
+          <label className="no-print">
+            <input type="checkbox" className="include-private" />
+            Include participant details in print
+          </label>
+          <Summary
+            data={visit.setup.guided}
+            previous={previous.flatMap((v) =>
+              v.reviewed &&
+              v.patient === visit.patient &&
+              v.created_at < visit.created_at &&
+              v.setup?.guided
+                ? [{ id: v.id, created_at: v.created_at, data: v.setup.guided }]
+                : [],
+            )}
+          />
+          <p>
+            {visit.reviewed ? "Signed " + visit.reviewed_at : "Pending review"}
+          </p>
+        </>
+      )}
       <Findings visit={visit} />
       {summary && (
         <>
@@ -267,6 +293,8 @@ export default function Report({ api, id, changed, deleted }: Props) {
             try {
               V(
                 await api<Visit>(path, "PATCH", {
+                  diagnosis: String(d.get("diagnosis") || ""),
+                  follow_up: d.get("follow_up") || null,
                   notes: String(d.get("notes") ?? ""),
                   reviewed: d.has("reviewed") && visit.status === "complete",
                 }),
@@ -288,6 +316,22 @@ export default function Report({ api, id, changed, deleted }: Props) {
               maxLength={5000}
               rows={4}
               defaultValue={visit.notes}
+            />
+          </label>
+          <label>
+            Clinician-entered diagnosis, if established
+            <textarea
+              name="diagnosis"
+              maxLength={1500}
+              defaultValue={visit.diagnosis}
+            />
+          </label>
+          <label>
+            Follow-up date
+            <input
+              type="date"
+              name="follow_up"
+              defaultValue={visit.follow_up || ""}
             />
           </label>
           {metrics && visit.status === "complete" && (
@@ -318,6 +362,25 @@ export default function Report({ api, id, changed, deleted }: Props) {
         </form>
       )}
       {renderDeleteActions()}
+      <div className="private-fields">
+        {visit.diagnosis && (
+          <p>
+            {visit.reviewed ? "Signed diagnosis" : "Draft diagnosis"} ·{" "}
+            {visit.diagnosis}
+          </p>
+        )}
+        {visit.follow_up && <p>Follow-up · {visit.follow_up}</p>}
+        {!!visit.revisions?.length && (
+          <details>
+            <summary>Previous signed versions</summary>
+            {visit.revisions.map((v) => (
+              <p key={v.reviewed_at}>
+                {v.reviewed_at} · {v.diagnosis} · {v.notes}
+              </p>
+            ))}
+          </details>
+        )}
+      </div>
       <h3>Clinician interpretation</h3>
       <p className="whitespace-pre-wrap private-fields">
         {visit.notes || "No notes saved."}

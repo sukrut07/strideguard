@@ -24,3 +24,7 @@
 
 ### Documentation, Diagrams & CI
 - Created `docs/AUDIT.md`, 15 Mermaid diagrams in `docs/architecture/`, synchronized existing research/operations docs, added `CONTRIBUTING.md`, `SECURITY.md`, comprehensive architecture/security/privacy/SEO/testing docs, doc/Mermaid validator `scripts/validate-docs.mjs`, and `.github/workflows/ci.yml`.
+
+## Guided workspaces · unreleased
+
+Added role-specific access, restricted plans, camera pairing, session summaries, shared reports, signed review history, local guardian observations and subgroup file checks. See [migration and deployment notes](guided/README.md).

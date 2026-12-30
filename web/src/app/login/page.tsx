@@ -1,6 +1,6 @@
 import { AccountPage } from "../workspace/account";
 export const metadata = {
-  title: "Clinician sign in",
+  title: "Sign in",
   robots: { index: false },
 };
 export default function Login() {

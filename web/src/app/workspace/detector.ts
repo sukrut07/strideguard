@@ -53,6 +53,7 @@ export function monitor(
   options: {
     quality?: { maxGapMs: number; maxJump: number; maxShoulderSpan: number };
     device?: string;
+    stream?: MediaStream;
     state?: (s: Stage) => void;
     render?: (r: Reading) => void;
     speed?: number;
@@ -86,7 +87,7 @@ export function monitor(
     );
     if (native) video.cancelVideoFrameCallback(raf);
     else cancelAnimationFrame(raf);
-    stream?.getTracks().forEach((t) => t.stop());
+    if (!options.stream) stream?.getTracks().forEach((t) => t.stop());
     model?.close();
     model = undefined;
     if (stream && video.srcObject === stream) {
@@ -116,15 +117,17 @@ export function monitor(
       throw Error("Use localhost or HTTPS in a camera-enabled browser.");
     stage("REQUESTING_PERMISSION");
     const device = options.device;
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: 1280 },
-        ...(device && device !== "user" && device !== "environment"
-          ? { deviceId: { exact: device } }
-          : { facingMode: { ideal: device || "user" } }),
-      },
-      audio,
-    });
+    stream =
+      options.stream ??
+      (await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 },
+          ...(device && device !== "user" && device !== "environment"
+            ? { deviceId: { exact: device } }
+            : { facingMode: { ideal: device || "user" } }),
+        },
+        audio,
+      }));
     if (!active) {
       stop();
       return;

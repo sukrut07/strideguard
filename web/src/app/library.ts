@@ -1,5 +1,48 @@
-export const site = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+export const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
+  (process.env.NODE_ENV === "production" ? "https://strideguard-gewx.vercel.app" : "http://localhost:3000");
 export const library = [
+  [
+    "guided-assessments",
+    "Guided movement assessments",
+    "How a guided movement check works",
+    "Choose a role and participant. Review the session goal, available support and movement restrictions before enabling a camera. You can stop, skip a step or enter an observation manually.",
+    "The checklist looks for a starting position, a target and a return. Tracking can pause if a joint leaves the frame. A missing detection tells you about camera evidence, not the person’s ability.",
+  ],
+  [
+    "phone-camera",
+    "Using a phone camera",
+    "Pair a phone with a laptop for movement tracking",
+    "Select Scan QR with phone in the guided studio. Scan the private invitation within two minutes, check the matching codes and approve the connection on both devices.",
+    "Keep the phone steady. The rear camera is preferred. Video streams to the paired computer. No microphone is needed. Disconnect on either device when finished.",
+  ],
+  [
+    "privacy",
+    "Privacy and consent",
+    "What happens to a movement session",
+    "Use fictional information only. A local live preview stays in your browser. A paired phone streams video to the computer and may use a network relay. Guided sessions save observations after confirmation. Recorded clinical tests require additional permission.",
+    "Personal sharing includes all notes and conditions. Revoke access from the report. Copies already printed or exported cannot be recalled. Guardian observations are kept in memory and clear when you leave that workspace.",
+  ],
+  [
+    "posture-analysis",
+    "Posture snapshots",
+    "Understanding projected trunk angles",
+    "The posture snapshot measures the angle between the shoulder-to-hip line and the vertical image axis. Camera tilt, viewpoint and landmark visibility affect the result.",
+    "Use the same setup when comparing snapshots. This image measurement does not describe vertebral alignment or diagnose a spine condition.",
+  ],
+  [
+    "fitness",
+    "Fitness professionals",
+    "Review client movement with permission",
+    "Create a fictional client code and confirm consent for each session. Enter relevant restrictions without importing a patient chart.",
+    "Use a consistent view and track completed cycles separately from manual observations. Isolated exercise classifiers do not inform clinical conclusions.",
+  ],
+  [
+    "exercises",
+    "Movement library",
+    "Which movements can the camera follow?",
+    "The guided studio tracks seated marches, arm raises, knee bends and a chair rise. A single standing posture snapshot uses a separate angle capture.",
+    "Other activities may be listed for demonstration only. Unsupported exercises do not receive invented scores.",
+  ],
   [
     "documentation",
     "Documentation",

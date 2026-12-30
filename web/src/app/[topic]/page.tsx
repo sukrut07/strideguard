@@ -145,20 +145,31 @@ export default async function Page(p: Props) {
           {body.map((t) => (
             <p key={t}>{t}</p>
           ))}
-          <Link
-            className="accent"
-            href={
-              slug === "parkinsons-follow-up"
-                ? "https://www.parkinson.org/understanding-parkinsons/getting-diagnosed"
-                : slug === "chair-stand"
-                  ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf"
-                  : "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
-            }
-          >
-            {slug === "parkinsons-follow-up"
-              ? "Read the Parkinson’s Foundation guide"
-              : "Read the CDC STEADI protocol"}
-          </Link>
+          {[
+            "fitness",
+            "guided-assessments",
+            "privacy",
+            "phone-camera",
+            "posture-analysis",
+            "exercises",
+          ].includes(slug) ? (
+            <Link href="/documentation">Read the workspace guide</Link>
+          ) : (
+            <Link
+              className="accent"
+              href={
+                slug === "parkinsons-follow-up"
+                  ? "https://www.parkinson.org/understanding-parkinsons/getting-diagnosed"
+                  : slug === "chair-stand"
+                    ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf"
+                    : "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
+              }
+            >
+              {slug === "parkinsons-follow-up"
+                ? "Read the Parkinson’s Foundation guide"
+                : "Read the CDC STEADI protocol"}
+            </Link>
+          )}
           <hr />
           <Link className="btn" href="/workspace">
             Open workspace

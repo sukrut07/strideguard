@@ -36,3 +36,5 @@ Thank you for contributing to StrideGuard. StrideGuard is a clinician-facing mob
 - Include reproducible unit/integration tests for bug fixes or security hardening.
 - Use synthetic or explicitly licensed public fixtures (`data/pose_squats.mp4`, `data/motion.y4m`) for automated tests — **never commit or test with identifiable patient video**.
 - Keep pull requests focused and reference affected files clearly.
+
+For guided sessions, follow [the contributor map](AGENTS.md) and run the [workspace verification suite](docs/guided/README.md#verification). State which checks used mocked identities, prerecorded footage or physical devices.

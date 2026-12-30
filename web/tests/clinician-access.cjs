@@ -38,6 +38,9 @@ const { chromium } = require("playwright");
             },
       ),
     );
+    await p.route("**/api/identity", (r) =>
+      r.fulfill({ json: { clinical: true, roles: ["clinical"] } }),
+    );
     await p.goto((process.env.BASE || "http://localhost:3000") + "/workspace");
     const btn = (name) => p.getByRole("button", { name, exact: true });
     for (user of ["first", "second"]) {

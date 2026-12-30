@@ -1,11 +1,19 @@
 # StrideGuard
 
-**Clinician-supervised mobility assessment research platform** combining on-device browser pose tracking (`MediaPipe Pose Landmarker`), asynchronous Timed Up and Go (TUG) video review (`FastAPI` + `PyAV`), owner-scoped `Supabase` persistence, and isolated experimental movement recognition research.
+**Multi-role movement assessment research platform** combining on-device browser pose tracking (`MediaPipe Pose Landmarker`), asynchronous Timed Up and Go (TUG) video review (`FastAPI` + `PyAV`), owner-scoped `Supabase` persistence, and isolated experimental movement recognition research.
 
 > **Research & Clinical Safety Notice**
 > StrideGuard is a software **research prototype**. It does **not** hold regulatory clearance (FDA/CE/CDSCO), does **not** diagnose Parkinson's disease, stroke, frailty, or fall risk, and does **not** replace an independent physical stopwatch or qualified clinical judgment. Experimental ML models remain strictly isolated from clinical reporting ([Clinical Limitations](docs/CLINICAL-LIMITATIONS.md)).
 
 ---
+
+## Guided sessions
+
+[Workspace guide, diagrams, screenshots and setup](docs/guided/README.md) · [Clinical reports](docs/mobility/README.md)
+
+Choose a clinician, personal, trainer, guardian or research workspace. A guided checklist can accept a local camera or a phone video stream. Saved clinical reports require an approved account. Guardian observations remain local. Use only fictional information.
+
+Apply migrations through **005_guided.sql** before upgrading the hosted services. Google OAuth, relay networking and real-device testing require external setup. The existing exercise models have not been retrained.
 
 ## Quick Start (Local Loopback Demo)
 
@@ -249,7 +257,7 @@ erDiagram
   }
 ```
 
-- **Fail-closed defaults:** Hosted servers reject requests without valid Supabase JWTs; optional `REQUIRE_CLINICIAN_ROLE=true` gates workspace endpoints on active `public.clinicians` rows.
+- **Fail-closed defaults:** Hosted servers reject requests without valid Supabase JWTs; clinical endpoints always check trusted professional approval separately from personal access.
 - **Explicit owner & FK scoping:** Composite foreign keys `(owner, patient)` block cross-account linking even across service-role writes.
 - **Streaming & token security:** Chunks (`256 KiB`) enforce container/PyAV bounds prior to persistence; replay uses short-lived signed HMAC `playback_token` URLs with HTTP `206` ranges. Full controls documented in [docs/SECURITY.md](docs/SECURITY.md) & [docs/PRIVACY.md](docs/PRIVACY.md).
 
@@ -281,7 +289,7 @@ strideguard/
 │   ├── src/components/           # Camera stage, joint geometry, optical ONNX adapter, shared UI
 │   └── tests/                    # Unit specs & Playwright E2E/accessibility/regression scripts
 ├── supabase/
-│   ├── migrations/               # 001_core.sql, 002_api_writes.sql, 003_security_jobs_audit.sql
+│   ├── migrations/               # 001_core.sql, 002_api_writes.sql, 003_security_jobs_audit.sql, 004_mobility.sql, 005_guided.sql
 │   └── tests/                    # Embedded PGlite runner (check.mjs) & SQL RLS assertions (verify.sql)
 ├── scripts/                      # assets.sh, research.sh, train-exercise.sh, validate-docs.mjs
 ├── docs/                         # Architecture, API, Database, Security, Privacy, SEO & 15 Mermaid diagrams
@@ -303,10 +311,10 @@ Copy `.env.example` to `.env` (and copy `NEXT_PUBLIC_*` entries to `web/.env.loc
 - `STRIDEGUARD_DEMO_MODE`: `"false"` by default; set `"true"` only in trusted local development.
 - `NEXT_PUBLIC_DEMO_MODE`: `"false"` by default; bake `"true"` only for loopback demo builds.
 - `NEXT_PUBLIC_API` / `NEXT_PUBLIC_SITE_URL` / `WEB_ORIGIN`: Explicit backend API URL, canonical public web origin, and allowed CORS origin.
-- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `REQUIRE_CLINICIAN_ROLE`, `MEDIA_TOKEN_SECRET`.
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `MEDIA_TOKEN_SECRET`.
 
 ### Supabase Configuration
-Apply migrations sequentially (`001_core.sql` -> `002_api_writes.sql` -> `003_security_jobs_audit.sql`), create clinician rows in `public.clinicians` for authorized operators, and verify offline before pushing via:
+Apply migrations sequentially (`001_core.sql` -> `002_api_writes.sql` -> `003_security_jobs_audit.sql` -> `004_mobility.sql` -> `005_guided.sql`), create clinician rows in `public.clinicians` for authorized operators, and verify offline before pushing via:
 ```sh
 npm ci --prefix supabase/tests
 node supabase/tests/check.mjs
@@ -378,3 +386,5 @@ Latest verified test outcomes (`34` Python tests, `7` PGlite database isolation 
 - **Pose Landmarker & Runtimes:** [Google MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker), [ONNX Runtime Web](https://onnxruntime.ai/)
 - **Optical & Comparison Datasets:** [UI-PRMD](https://www.idahofallshighered.org/vakanski/ui-prmd.html) (`PDDL 1.0`), [Synchronized Marker-based & Markerless Motion Capture Dataset](https://zenodo.org/records/18377667) (`CC BY 4.0`), [TensorFlow.js Pose Detection Fixtures](https://github.com/tensorflow/tfjs-models/tree/master/pose-detection/test_data)
 - **UI & Design Attribution:** Palette and component inspirations referenced in [docs/exercise-model.md](docs/exercise-model.md).
+
+See [production checks](docs/RELEASE.md) for authentication, schema compatibility and release gates.

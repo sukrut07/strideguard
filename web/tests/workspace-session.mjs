@@ -12,6 +12,9 @@ export async function workspaceSession(page) {
     }),
   );
   await page.route("**/api/**", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/identity", (r) =>
+    r.fulfill({ json: { clinical: true, roles: [] } }),
+  );
   await page.goto(
     (process.env.TEST_WEB_ORIGIN || "http://localhost:3000") + "/workspace",
   );

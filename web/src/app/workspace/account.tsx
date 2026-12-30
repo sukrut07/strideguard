@@ -4,8 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
-import { cloud, demo } from "./api";
+import {
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ArrowRight,
+  Mail,
+  LockKeyhole,
+  Activity,
+} from "lucide-react";
+import { cloud, demo, startGoogleLogin } from "./api";
 import "./account.css";
 
 const registration = process.env.NEXT_PUBLIC_ALLOW_SIGNUP !== "false";
@@ -74,23 +82,58 @@ export function AccountForm({
   const [visible, show] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+  useEffect(() => {
+    const reset = () => setGoogleBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+  async function googleLogin() {
+    if (busy || googleBusy) return;
+    setError("");
+    setGoogleError("");
+    setGoogleBusy(true);
+    try {
+      if (await startGoogleLogin()) return;
+      setGoogleError(
+        "Google sign-in hasn’t been enabled yet. Use your work email instead.",
+      );
+    } catch {
+      setGoogleError(
+        "Couldn’t start Google sign-in. Try again or use your work email.",
+      );
+    }
+    setGoogleBusy(false);
+  }
+  const [professional, profession] = useState(false);
   const create = signup && registration;
   const title = sent
     ? "Check your email"
     : create
-      ? "Create a clinician account"
-      : "Clinician sign in";
+      ? "Create your account"
+      : "Sign in";
   return (
     <section className="clinician-access">
       <div className="access-art">
-        <strong>StrideGuard / Clinical workspace</strong>
-        <Image src="/guide/team.png" width={520} height={520} alt="" />
+        <div>
+          <strong>
+            <Activity size={19} /> StrideGuard
+          </strong>
+          <h2>Movement workspace</h2>
+          <p>
+            Review movement, follow progress and keep each session in context.
+          </p>
+        </div>
+        <Image src="/guide/team.png" width={1635} height={962} alt="" />
         <p>
-          <ShieldCheck size={22} /> Each clinician has a separate patient list,
-          assessment history and review notes.
+          <ShieldCheck size={22} /> Clinical records require approval.
         </p>
       </div>
       <div className="access-body">
+        <small>
+          <Activity size={17} /> Movement workspace
+        </small>
         <h1>{title}</h1>
         {!cloud ? (
           <p role="alert">
@@ -99,14 +142,14 @@ export function AccountForm({
         ) : sent ? (
           <p role="status">
             If your address is eligible, you’ll receive a confirmation link.
-            Confirm your email, then ask your administrator to verify your
-            professional registration before signing in.
+            Confirm your email, then sign in.
           </p>
         ) : (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!cloud || busy) return;
+              if (!cloud || busy || googleBusy) return;
+              setGoogleError("");
               const data = new FormData(e.currentTarget);
               const value = (key: string) => String(data.get(key) ?? "").trim();
               const email = value("email"),
@@ -115,7 +158,7 @@ export function AccountForm({
               if (create && password !== data.get("confirmation"))
                 return setError("The passwords do not match.");
               const profile: Record<string, string> = {};
-              if (create) {
+              if (create && professional) {
                 for (const [key, label] of fields) {
                   if (!value(key))
                     return setError("Enter your " + label.toLowerCase() + ".");
@@ -149,12 +192,54 @@ export function AccountForm({
               }
             }}
           >
-            <p>
-              {create
-                ? "Enter your professional details for administrator review. All fields are required."
-                : "Use your work email to access your records."}
-            </p>
+            <>
+              <button
+                type="button"
+                className="google-login"
+                disabled={busy || googleBusy}
+                onClick={googleLogin}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 48 48"
+                >
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8A23 23 0 0 0 24 0 24 24 0 0 0 2.6 13.2l7.9 6.1A14.3 14.3 0 0 1 24 9.5Z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M47 24.5c0-1.6-.1-3.2-.4-4.5H24v9h12.9a11 11 0 0 1-4.8 7.2l7.7 6C44.4 38 47 32 47 24.5Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.5 28.7a14.6 14.6 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.7-6a14.6 14.6 0 0 1-21.6-7.5l-7.9 6.1A24 24 0 0 0 24 48Z"
+                  />
+                </svg>
+                {googleBusy ? "Opening Google…" : "Continue with Google"}
+              </button>
+              {googleError && <p role="alert">{googleError}</p>}
+              <div className="email-divider">or use your email</div>
+            </>
             {create && (
+              <label>
+                <span>
+                  <input
+                    type="checkbox"
+                    checked={professional}
+                    onChange={(e) => profession(e.target.checked)}
+                  />{" "}
+                  Include professional details for verification
+                </span>
+              </label>
+            )}
+            {create && professional && (
               <fieldset>
                 <legend>Professional details</legend>
                 <label>
@@ -189,18 +274,26 @@ export function AccountForm({
             )}
             <label>
               Work email
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-              />
+              <span className="access-password">
+                <Mail size={18} />
+                <input
+                  placeholder="name@clinic.org"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                />
+              </span>
             </label>
             <label>
               Password{create && " (at least 10 characters)"}
               <span className="access-password">
+                <LockKeyhole size={18} />
                 <input
+                  placeholder={
+                    create ? "Create a password" : "Enter your password"
+                  }
                   type={visible ? "text" : "password"}
                   name="password"
                   autoComplete={create ? "new-password" : "current-password"}
@@ -232,8 +325,10 @@ export function AccountForm({
             ) : (
               notice && <p role="status">{notice}</p>
             )}
-            <button disabled={busy}>
-              {busy ? "Please wait…" : create ? "Create account" : "Sign in"}
+            {!create && <Link href="/reset">Forgot password?</Link>}
+            <button className="access-submit" disabled={busy || googleBusy}>
+              {busy ? "Please wait…" : create ? "Create account" : "Sign in"}{" "}
+              <ArrowRight size={18} />
             </button>
           </form>
         )}

@@ -1,4 +1,5 @@
 "use client";
+import { Inbox, Portal, Actions, Guided } from "./guided";
 import { Intake, Profile, Examples } from "./mobility";
 import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
@@ -62,7 +63,12 @@ export default function Clinic() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (demo) return <Workspace token="" />;
+  if (demo)
+    return (
+      <Portal token="" logout={() => location.reload()}>
+        {(change) => <Workspace token="" change={change} />}
+      </Portal>
+    );
   if (!authReady) {
     return (
       <section className="narrow">
@@ -72,20 +78,30 @@ export default function Clinic() {
       </section>
     );
   }
-  if (session)
+  if (session) {
+    const logout = () => {
+      setSession(null);
+      window.history.replaceState(null, "", "/workspace");
+      msg("Session ended. Sign in again.");
+      void cloud?.auth.signOut({ scope: "local" });
+    };
     return (
-      <Workspace
+      <Portal
         key={session.user.id}
-        email={session.user.email}
         token={session.access_token}
-        logout={() => {
-          setSession(null);
-          window.history.replaceState(null, "", "/workspace");
-          msg("Session ended. Sign in again.");
-          void cloud?.auth.signOut({ scope: "local" });
-        }}
-      />
+        logout={logout}
+      >
+        {(change) => (
+          <Workspace
+            token={session.access_token}
+            email={session.user.email}
+            logout={logout}
+            change={change}
+          />
+        )}
+      </Portal>
     );
+  }
   return <AccountForm notice={message} />;
 }
 
@@ -133,14 +149,17 @@ const parentRoute: Record<string, string> = {
   Patient: "Patients",
   "Register patient": "Patients",
   Report: "Clinical Reports",
+  Guided: "New Assessment",
   Capture: "New Assessment",
 };
 
 function Workspace({
+  change,
   token,
   email,
   logout,
 }: {
+  change?: () => void;
   token: string;
   email?: string;
   logout?: () => void;
@@ -223,7 +242,9 @@ function Workspace({
     function sync() {
       const [name, id = "", report = ""] = location.hash.slice(1).split("/");
       const modeName = name.replaceAll("-", " ");
-      const detail = ["Capture", "Patient", "Report"].includes(modeName);
+      const detail = ["Guided", "Capture", "Patient", "Report"].includes(
+        modeName,
+      );
       M(
         detail || routes.includes(modeName) || modeName === "Register patient"
           ? modeName
@@ -494,7 +515,12 @@ function Workspace({
           </details>
         </div>
         <nav className="no-print" aria-label="Breadcrumb">
-          <a href="#Overview">Workspace</a> / {mode}
+          <a href="#Overview">Workspace</a> / {mode}{" "}
+          {change && (
+            <button className="ghost" onClick={change}>
+              Switch workspace
+            </button>
+          )}
         </nav>
         {err && (
           <div className="row" role="alert">
@@ -520,9 +546,14 @@ function Workspace({
             <div className="row">
               <h2 className="mr-auto private-fields">{person.label}</h2>
               {mode === "Patient" ? (
-                <button onClick={() => go("Capture", selected)}>
-                  New assessment
-                </button>
+                <>
+                  <button onClick={() => go("Guided", selected)}>
+                    Guided assessment
+                  </button>
+                  <button onClick={() => go("Capture", selected)}>
+                    New assessment
+                  </button>
+                </>
               ) : (
                 <button
                   className="ghost"
@@ -535,6 +566,23 @@ function Workspace({
             {mode === "Patient" && (
               <>
                 <p className="whitespace-pre-wrap">{person.history}</p>
+                <details className="sg-box">
+                  <summary>Previous diagnoses</summary>
+                  {!list.some((v) => v.diagnosis && v.reviewed) && (
+                    <p>No signed diagnoses recorded.</p>
+                  )}
+                  {list
+                    .filter((v) => v.diagnosis && v.reviewed)
+                    .map((v) => (
+                      <button
+                        className="ghost"
+                        key={v.id}
+                        onClick={() => open(v)}
+                      >
+                        {v.reviewed_at} · {v.diagnosis}
+                      </button>
+                    ))}
+                </details>
                 <Profile
                   key={selected}
                   person={person}
@@ -558,6 +606,19 @@ function Workspace({
                 deleted={() => {
                   go("Patient", selected);
                   B((n) => n + 1);
+                }}
+              />
+            ) : mode === "Guided" ? (
+              <Guided
+                key={selected}
+                api={api}
+                person={person}
+                role="clinical"
+                done={(row) => {
+                  const v = row as Visit;
+                  V((old) => [v, ...old]);
+                  B((n) => n + 1);
+                  open(v);
                 }}
               />
             ) : mode === "Capture" ? (
@@ -634,6 +695,36 @@ function Workspace({
                 }}
               />
             )}
+            {mode === "Overview" && !query && (
+              <Actions
+                start={() => go("New Assessment")}
+                history={() => go("Assessment History")}
+              />
+            )}
+            {mode === "Overview" && (
+              <>
+                <Inbox api={api} />
+                <details className="sg-box">
+                  <summary>Follow-up calendar</summary>
+                  {visits
+                    .filter((v) => v.follow_up && v.reviewed)
+                    .sort((a, b) => a.follow_up!.localeCompare(b.follow_up!))
+                    .map((v) => (
+                      <button
+                        key={v.id}
+                        className="ghost"
+                        onClick={() => open(v)}
+                      >
+                        {v.follow_up} ·{" "}
+                        {people.find((p) => p.id === v.patient)?.label}
+                      </button>
+                    ))}
+                  {!visits.some((v) => v.follow_up && v.reviewed) && (
+                    <p>No signed follow-ups scheduled.</p>
+                  )}
+                </details>
+              </>
+            )}
             {(mode === "Overview" || mode === "Patients") && (
               <Examples api={api} />
             )}
@@ -667,7 +758,7 @@ function Workspace({
                         key={p.id}
                         onClick={() =>
                           go(
-                            mode === "New Assessment" ? "Capture" : "Patient",
+                            mode === "New Assessment" ? "Guided" : "Patient",
                             p.id,
                           )
                         }
@@ -690,6 +781,7 @@ function Workspace({
           ![
             "Settings",
             "New Assessment",
+            "Guided",
             "Capture",
             "Register patient",
           ].includes(mode) && (

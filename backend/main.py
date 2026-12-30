@@ -9,7 +9,7 @@ import sys
 import time
 import types
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -30,6 +30,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field, ValidationError
 
 # Allow Vercel / standalone execution inside backend/ (`entrypoint: main:app`)
@@ -169,6 +170,31 @@ def _apply_security_headers(response: Response, request_id: str) -> Response:
     return response
 
 
+_SCHEMA_005_TOKENS = (
+    "workspace_roles",
+    "movement_logs",
+    "camera_links",
+    "report_grants",
+    "guided_key",
+    "diagnosis",
+    "follow_up",
+    "revisions",
+)
+
+
+@app.exception_handler(APIError)
+async def _postgrest_error_handler(_request: Request, exc: APIError):
+    msg = str(getattr(exc, "message", "") or exc)
+    if getattr(exc, "code", None) in {"PGRST204", "PGRST205"} and any(
+        tok in msg for tok in _SCHEMA_005_TOKENS
+    ):
+        return JSONResponse(
+            {"detail": "Database migration 005_guided.sql required on this deployment."},
+            status_code=503,
+        )
+    raise exc
+
+
 @app.middleware("http")
 async def security_and_logging(request: Request, call_next):
     req_id = request.headers.get("x-request-id") or uuid4().hex[:12]
@@ -229,7 +255,7 @@ def _check_local_boundary(request: Request) -> None:
         raise HTTPException(403, "Local demo only")
 
 
-def auth(request: Request, authorization: str = Header("")):
+def identity(request: Request, authorization: str = Header("")):
     db = _get_store()
     if db.local:
         _check_local_boundary(request)
@@ -249,9 +275,16 @@ def auth(request: Request, authorization: str = Header("")):
         raise HTTPException(401, "Sign in again") from exc
     if not user or not getattr(user, "id", None):
         raise HTTPException(401, "Sign in again")
-    if not db.is_verified_clinician(user):
-        raise HTTPException(403, "Verified clinician account required")
+    request.state.account = user
     return str(user.id)
+
+
+def auth(request: Request, authorization: str = Header("")):
+    owner = identity(request, authorization)
+    db = _get_store()
+    if not db.local and not db.is_verified_clinician(request.state.account):
+        raise HTTPException(403, "Verified clinician account required")
+    return owner
 
 
 def video_auth(
@@ -303,6 +336,8 @@ class Setup(BaseModel):
 
 
 class Review(BaseModel):
+    diagnosis: str = Field("", max_length=1500)
+    follow_up: date | None = None
     notes: str = Field(max_length=5000)
     reviewed: bool
 
@@ -714,11 +749,42 @@ def review(id: UUID, body: Review, owner=Depends(auth)):
     if current["status"] == "failed":
         raise HTTPException(409, "Cannot review a failed assessment")
     fields = {
-        **body.model_dump(),
+        **body.model_dump(mode="json"),
         "reviewed_by": owner if body.reviewed and not db.local else None,
         "reviewed_at": datetime.now(UTC).isoformat() if body.reviewed else None,
     }
-    db.save("assessments", owner, fields, str(id))
+    if current.get("reviewed"):
+        fields["revisions"] = [
+            *current.get("revisions", []),
+            {
+                k: current.get(k)
+                for k in (
+                    "notes",
+                    "diagnosis",
+                    "follow_up",
+                    "reviewed_at",
+                    "reviewed_by",
+                )
+            },
+        ]
+    try:
+        db.save("assessments", owner, fields, str(id))
+    except APIError as exc:
+        if exc.code != "PGRST204" or not any(
+            col in str(exc.message) for col in ("diagnosis", "follow_up", "revisions")
+        ):
+            raise
+        if body.diagnosis or body.follow_up is not None:
+            raise HTTPException(
+                503,
+                "Database migration 005_guided.sql required for diagnosis or follow-up.",
+            ) from exc
+        legacy_fields = {
+            k: v
+            for k, v in fields.items()
+            if k not in {"diagnosis", "follow_up", "revisions"}
+        }
+        db.save("assessments", owner, legacy_fields, str(id))
     db.audit(
         owner,
         "assessment.review",
@@ -800,3 +866,10 @@ def coach(body: Question, owner=Depends(auth)):
     if not _get_store().local:
         raise HTTPException(404, "Local assistant only")
     return choose_tool(body.question)
+
+
+from backend.guided import install_guided  # noqa: E402
+from backend.pairing import install_pairing  # noqa: E402
+
+install_guided(app, identity, auth, _get_store)
+install_pairing(app, identity, _get_store)

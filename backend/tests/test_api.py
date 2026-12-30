@@ -315,8 +315,9 @@ def test_examples_and_partial_tracking(client):
 
 
 def test_mobility_quality_and_compatibility():
-    from backend.mobility import Context, compare, interpret, snapshot
     from pydantic import ValidationError
+
+    from backend.mobility import Context, compare, interpret, snapshot
 
     def visit(**kw):
         return dict(
@@ -345,3 +346,70 @@ def test_mobility_quality_and_compatibility():
     assert "At or above" in info["reference_observation"]
     video["setup"]["context"]["quality"] = "Obscured"
     assert not interpret(video)["camera_estimates"]
+
+
+def test_guided(client):
+    item = dict(
+        role="personal",
+        label="Self",
+        age=28,
+        goal="upper",
+        factors="none",
+        restrictions="none",
+        consent=True,
+        authorized=True,
+        clearance="proceed",
+    )
+    assert client.post("/guided/plan", json=item).status_code == 403
+    assert client.post("/identity", json={"role": "personal"}).is_success
+
+    def recommend(**changes):
+        return client.post("/guided/plan", json=item | changes).json()
+
+    assert recommend(avoid=["rightArm"])["state"] == "REQUIRES_CLINICIAN_REVIEW"
+    assert recommend(age=2)["state"] == "UNSUPPORTED"
+    assert recommend(goal="lower")["state"] == "REQUIRES_SUPERVISION"
+    assert recommend(clearance="defer")["steps"] == []
+    assert recommend(weight=45)["steps"] == recommend(weight=150)["steps"]
+    from uuid import uuid4
+
+    steps = [
+        dict(
+            task=t,
+            outcome="completed",
+            attempt=str(uuid4()),
+            frames=60,
+            valid=59,
+            seconds=3,
+        )
+        for t in recommend()["steps"]
+    ]
+    body = dict(intake=item, steps=steps, camera="user", confirmed=True)
+    assert client.post("/guided", json=body | dict(steps=steps[:1])).status_code == 422
+    row = client.post("/guided", json=body).json()
+    assert client.post("/guided", json=body).json()["id"] == row["id"]
+    assert client.get("/guided/personal").json()[0]["id"] == row["id"]
+    assert client.delete("/guided/trainer/" + row["id"]).status_code == 403
+    assert client.delete("/guided/personal/" + row["id"]).is_success
+    assert not client.get("/guided/personal").json()
+    p = client.post("/patients", json={"label": "Demo"}).json()
+    body["intake"].update(role="clinical", patient=p["id"])
+    assert (
+        client.post("/guided", json=body).json()["setup"]["guided"]["intake"]["label"]
+        == "Demo"
+    )
+
+
+def test_pairing(client):
+    link = client.post("/camera/start").json()
+    data = dict(id=link["id"], action="claim", secret=link["secret"])
+    guest = "/camera/guest"
+    assert client.post(guest, json=data | dict(secret="invalid")).status_code == 410
+    token = client.post(guest, json=data).json()["secret"]
+    assert client.post(guest, json=data).status_code == 410
+    data.update(secret=token, action="approve", sdp="test")
+    assert client.post(guest, json=data).status_code == 410
+    assert client.post("/camera/host", json=data).is_success
+    assert client.post(guest, json=data | dict(action="status")).json()["sdp"] == "test"
+    assert client.post(guest, json=data | dict(action="close")).is_success
+    assert client.post(guest, json=data | dict(action="status")).status_code == 410

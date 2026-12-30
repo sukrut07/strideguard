@@ -3,6 +3,21 @@ import { createClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 export const cloud = url && anonKey ? createClient(url, anonKey) : null;
+export async function startGoogleLogin() {
+  if (!cloud || !url || !anonKey) throw new Error("Authentication unavailable");
+  const settings = await fetch(url + "/auth/v1/settings", {
+    headers: { apikey: anonKey },
+    cache: "no-store",
+  });
+  if (!settings.ok) throw new Error("Cannot load providers");
+  if (!(await settings.json()).external?.google) return false;
+  const { error } = await cloud.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin + "/login" },
+  });
+  if (error) throw error;
+  return true;
+}
 const demoOptIn = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 export const demo =
   demoOptIn &&
@@ -28,12 +43,19 @@ export type Frame = {
 };
 export type Visit = {
   interpretation?: Interpretation;
-  setup?: { snapshot?: Patient; context?: Fields };
+  setup?: {
+    guided?: import("./guided").GuidedData;
+    snapshot?: Patient;
+    context?: Fields;
+  };
   id: string;
   created_at: string;
   patient: string;
   status: string;
   notes?: string;
+  diagnosis?: string;
+  follow_up?: string;
+  revisions?: { notes: string; diagnosis: string; reviewed_at: string }[];
   reviewed: boolean;
   reviewed_by?: string | null;
   reviewed_at?: string | null;

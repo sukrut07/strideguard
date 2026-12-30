@@ -9,6 +9,7 @@ const FORWARD_REQUEST_HEADERS = [
   "content-length",
   "content-type",
   "idempotency-key",
+  "x-confirm-delete",
   "range",
   "x-request-id",
 ];

@@ -1,6 +1,6 @@
 import { AccountPage } from "../workspace/account";
 export const metadata = {
-  title: "Clinician registration",
+  title: "Create account",
   robots: { index: false },
 };
 export default function Signup() {

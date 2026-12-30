@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException
+from postgrest.exceptions import APIError
 
 from supabase import create_client
 
@@ -52,6 +53,24 @@ def _default_local_dir() -> Path:
     if os.getenv("VERCEL") == "1":
         return Path("/tmp/strideguard-demo")
     return cwd_demo
+
+
+# Schema 003 stores intake in the same owner-protected text column.
+# Keep older records readable after the dedicated profile column is added.
+_INTAKE = "StrideGuard/intake-v1\n"
+
+
+def _patient_row(row):
+    history = row.get("history") or ""
+    if history.startswith(_INTAKE) and row.get("profile") is None:
+        try:
+            payload = json.loads(history[len(_INTAKE):])
+        except ValueError:
+            return row
+        if (isinstance(payload, dict) and isinstance(payload.get("history"), str)
+                and isinstance(payload.get("profile"), dict)):
+            return {**row, "history": payload["history"], "profile": payload["profile"]}
+    return row
 
 
 class Store:
@@ -120,23 +139,38 @@ class Store:
             )
         columns = (
             "id,patient,created_at,status,reviewed,reviewed_by,reviewed_at,"
-            "cancelled_at,retention_until,notes,setup,metrics:result->metrics"
+            "cancelled_at,retention_until,diagnosis,follow_up,notes,setup,metrics:result->metrics"
             if table == "assessments" and "id" not in filters
             else "*"
         )
+        legacy_columns = (
+            "id,patient,created_at,status,reviewed,reviewed_by,reviewed_at,"
+            "cancelled_at,retention_until,notes,setup,metrics:result->metrics"
+        )
         records: list[dict] = []
         while True:
-            page = (
-                self.db.table(table)
-                .select(columns)
-                .match(filters)
-                .order("created_at", desc=True)
-                .order("id")
-                .range(len(records), len(records) + 249)
-                .execute()
-                .data
-            )
-            records.extend(page)
+            try:
+                page = (
+                    self.db.table(table)
+                    .select(columns)
+                    .match(filters)
+                    .order("created_at", desc=True)
+                    .order("id")
+                    .range(len(records), len(records) + 249)
+                    .execute()
+                    .data
+                )
+            except APIError as exc:
+                if (
+                    exc.code == "PGRST204"
+                    and table == "assessments"
+                    and columns != legacy_columns
+                    and ("diagnosis" in str(exc.message) or "follow_up" in str(exc.message))
+                ):
+                    columns = legacy_columns
+                    continue
+                raise
+            records.extend(map(_patient_row, page) if table == "patients" else page)
             if len(page) < 250:
                 return records
 
@@ -148,6 +182,23 @@ class Store:
 
     def save(self, table: str, owner: str, fields: dict, id: str | None = None) -> dict:
         if not self.local:
+            if table == "patients" and not id:
+                if fields.get("history", "").startswith(_INTAKE):
+                    raise HTTPException(422, "Reserved history prefix")
+                try:
+                    rows = self.db.table(table).insert({**fields, "owner": owner}).execute().data
+                except APIError as exc:
+                    if (exc.code != "PGRST204" or "profile" not in str(exc.message)
+                            or "profile" not in fields):
+                        raise
+                    legacy = dict(fields, owner=owner)
+                    legacy["history"] = _INTAKE + json.dumps({
+                        "history": fields.get("history", ""), "profile": legacy.pop("profile")
+                    }, ensure_ascii=False)
+                    rows = self.db.table(table).insert(legacy).execute().data
+                if not rows:
+                    raise HTTPException(404, "Record unavailable")
+                return _patient_row(rows[0])
             query = self.db.table(table)
             res = (
                 (
@@ -193,11 +244,6 @@ class Store:
         )
         if require_email and not getattr(user, "email_confirmed_at", None):
             return False
-        require_role = (
-            os.getenv("REQUIRE_CLINICIAN_ROLE", "true").strip().lower() in TRUTHY
-        )
-        if not require_role:
-            return True
         app_meta = getattr(user, "app_metadata", None) or {}
         if app_meta.get("role") in VALID_ROLES:
             return True
@@ -258,7 +304,9 @@ class Store:
         now = _utc_now().isoformat()
         if self.local:
             with self._lock:
-                for row in self.rows("consent_records", owner, assessment=assessment_id):
+                for row in self.rows(
+                    "consent_records", owner, assessment=assessment_id
+                ):
                     self.save(
                         "consent_records",
                         owner,
@@ -286,9 +334,7 @@ class Store:
                 shutil.copyfileobj(src, out, length=262144)
             tmp.replace(dst)
             return
-        self.bucket.upload(
-            path, src_path, {"content-type": "application/octet-stream"}
-        )
+        self.bucket.upload(path, src_path, {"content-type": "application/octet-stream"})
 
     def video_size(self, owner: str, id: str) -> int | None:
         if self.local:
@@ -651,7 +697,10 @@ class Store:
                 if not path.exists():
                     return False
                 job = json.loads(path.read_text())
-                if job.get("status") != "processing" or job.get("lease_owner") != worker_id:
+                if (
+                    job.get("status") != "processing"
+                    or job.get("lease_owner") != worker_id
+                ):
                     return False
                 job.update(lease_expires_at=lease_until, updated_at=now.isoformat())
                 self._write_local_job(job)
@@ -681,7 +730,10 @@ class Store:
                 if not path.exists():
                     return False
                 job = json.loads(path.read_text())
-                if job.get("status") != "processing" or job.get("lease_owner") != worker_id:
+                if (
+                    job.get("status") != "processing"
+                    or job.get("lease_owner") != worker_id
+                ):
                     return False
                 job.update(
                     status="complete",
@@ -742,7 +794,10 @@ class Store:
                 job = json.loads(path.read_text())
                 if job.get("status") == "cancelled":
                     return "cancelled"
-                if job.get("lease_owner") != worker_id and job.get("status") == "processing":
+                if (
+                    job.get("lease_owner") != worker_id
+                    and job.get("status") == "processing"
+                ):
                     return "lost_lease"
                 can_retry = retryable and job["attempts"] < job["max_attempts"]
                 if can_retry:
@@ -830,12 +885,17 @@ class Store:
     def cancel_job(self, owner: str, assessment_id: str) -> dict:
         visit = self.get("assessments", owner, assessment_id)
         if visit["status"] not in {"queued", "processing"}:
-            raise HTTPException(409, "Only queued or processing visits can be cancelled")
+            raise HTTPException(
+                409, "Only queued or processing visits can be cancelled"
+            )
         now_iso = _utc_now().isoformat()
         if self.local:
             with self._lock:
                 for job in self._read_local_jobs():
-                    if job.get("assessment_id") == assessment_id and job.get("owner") == owner:
+                    if (
+                        job.get("assessment_id") == assessment_id
+                        and job.get("owner") == owner
+                    ):
                         job.update(
                             status="cancelled",
                             lease_owner=None,
@@ -849,7 +909,9 @@ class Store:
                     {
                         "status": "cancelled",
                         "cancelled_at": now_iso,
-                        "result": {"reason": "Cancelled by clinician before completion."},
+                        "result": {
+                            "reason": "Cancelled by clinician before completion."
+                        },
                     },
                     assessment_id,
                 )
@@ -877,7 +939,10 @@ class Store:
         if self.local:
             with self._lock:
                 for job in self._read_local_jobs():
-                    if job.get("assessment_id") == assessment_id and job.get("owner") == owner:
+                    if (
+                        job.get("assessment_id") == assessment_id
+                        and job.get("owner") == owner
+                    ):
                         (self._job_dir() / f"{job['id']}.json").unlink(missing_ok=True)
             return
         self.db.table("assessment_jobs").delete().match(

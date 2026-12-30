@@ -10,7 +10,7 @@ export function GET() {
 
 - Intended audience: Mobility researchers, rehabilitation engineers, and supervising clinicians evaluating test workflows.
 - Research-only scope: Experimental ML pose models remain isolated from clinical scoring. No automated output constitutes a medical diagnosis.
-- Privacy boundary: Browser live detection keeps video on-device; consented recorded TUG assessments are restricted to authenticated clinician accounts.
+- Privacy boundary: Local live detection keeps video on-device. Paired phones stream video to a computer via WebRTC. Guided sessions store confirmed observations. Consented recorded TUG assessments are restricted to authenticated clinician accounts.
 
 ## Public guides
 
@@ -25,7 +25,7 @@ ${library.map(([slug, title, summary]) => "- [" + title + "](" + site + "/" + sl
 
 ## Crawling & indexing boundaries
 
-Use public guides only. Exclude the live camera studio, clinician workspace, patient records, reports, recordings, and backend API endpoints. This file documents scope and does not guarantee search engine indexing or rankings.
+Use public guides only. Exclude pairing pages, invitations, sign-in pages, the live camera studio, clinician workspace, patient records, reports, recordings, and backend API endpoints. This file documents scope and does not guarantee search engine indexing or rankings.
 `,
     { headers: { "Content-Type": "text/plain; charset=utf-8" } },
   );

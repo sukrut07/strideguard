@@ -120,13 +120,34 @@ set local app.uid = '00000000-0000-0000-0000-000000000002';
 
 do $$
 begin
-  if (select count(*) from public.patients) <> 1
-     or (select label from public.patients) <> 'Synthetic-B'
+  if (select count(*) from public.patients) <> 0
+     or (select count(*) from public.assessments) <> 0
      or (select count(*) from public.clinicians) <> 0
      or (select count(*) from public.consent_records) <> 1
      or (select count(*) from public.audit_logs) <> 1 then
     raise exception 'Row-level isolation failed for user 2';
   end if;
+end $$;
+
+-- An unapproved owner has no direct clinical access. New data is API-only.
+do $$
+declare t text;
+begin
+ foreach t in array array['camera_links','report_grants','movement_logs','workspace_roles'] loop
+   if has_table_privilege('authenticated',t,'select,insert,update,delete')
+      or has_table_privilege('anon',t,'select,insert,update,delete')
+      or not (select relrowsecurity from pg_class where oid=t::regclass) then
+      raise exception 'Unexpected privileges for %',t;
+   end if;
+ end loop;
+end $$;
+reset role;
+insert into public.clinicians(user_id) values ('00000000-0000-0000-0000-000000000002');
+set local role authenticated;
+do $$ begin
+ if (select count(*) from public.patients) <> 1 or (select label from public.patients) <> 'Synthetic-B' then
+   raise exception 'Approved user 2 isolation failed';
+ end if;
 end $$;
 
 -- 7. Cascade deletion from patient removes dependent assessments and consent records.
