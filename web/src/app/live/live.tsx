@@ -12,7 +12,6 @@ import {
   CircleDot,
   ListChecks,
   Minimize,
-  PanelRight,
   Settings2,
   Focus,
   SwitchCamera,
@@ -25,6 +24,7 @@ import { Checks, Signals } from "../../components/camera/measurements";
 import { Inspector, Metrics, deg } from "../../components/pose/inspector";
 import { reliable } from "../../components/pose/geometry";
 import "./studio.css";
+import MobileTools from "./mobile-tools";
 import {
   Counter,
   achieved,
@@ -379,12 +379,13 @@ export default function Studio({ assistant }: { assistant: boolean }) {
       <div className={"desk no-print" + (focus ? " focused" : "")} ref={root}>
         <div className="studio-head">
           <div>
-            <small>MediaPipe / Pose Full</small>
             <h1>Live detection</h1>
           </div>
           <div className="row">
+            <MobileTools timed={timed} />
             <button
               className="ghost"
+              hidden={!focus && tab === "Actions"}
               onClick={() => {
                 expand(false);
                 visit("Actions");
@@ -417,109 +418,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
             </button>
           </div>
         </div>
-        {!focus && (
-          <dl className="session-stats">
-            {Object.entries({
-              "Session progress": completed.size + " / " + plan.length,
-              "Visible landmarks": stats.Landmarks,
-              "Tracking rate": stats.Inference,
-              "Full-body coverage": stats["Body coverage"],
-              "Preview time": stats["Preview time"],
-            }).map(([title, value]) => (
-              <div key={title}>
-                <dt>{title}</dt>
-                <dd>{value ?? "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
         <div className={focus ? "workbench" : "workbench guided"}>
-          {!focus && (
-            <aside className="plan-rail" aria-label="Action checklist">
-              <small>
-                <ListChecks size={17} /> Session plan
-              </small>
-              <label>
-                Assessment mode
-                <AnimatedSelect
-                  disabled={timed}
-                  value={mode}
-                  onChange={(e) => {
-                    const m = e.target.value as Mode;
-                    visit("Actions");
-                    setMode(m);
-                    pick(modes[m][0]);
-                    duration(m === "CDC chair stand" ? 30 : 20);
-                    confirm(false);
-                  }}
-                >
-                  {Object.keys(modes).map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </AnimatedSelect>
-              </label>
-
-              <div className="plan-total">
-                <strong>Actions</strong>
-                <span>
-                  {completed.size} / {plan.length} done
-                </span>
-              </div>
-              <progress value={completed.size} max={plan.length} />
-              {plan.map((id, i) => {
-                const done = completed.has(id);
-                const Icon = done
-                  ? CircleCheck
-                  : id === task
-                    ? CircleDot
-                    : Circle;
-                const result = rows.find(
-                  (row) =>
-                    row.mode === mode && row.task === id && achieved(row),
-                );
-                return (
-                  <button
-                    className="plan-item"
-                    key={id}
-                    disabled={timed}
-                    aria-pressed={id === task}
-                    onClick={() => {
-                      visit("Actions");
-                      pick(id);
-                      confirm(false);
-                    }}
-                  >
-                    <Icon size={19} aria-hidden />
-                    <span>
-                      {tasks[id][0]}
-                      <em>
-                        {done
-                          ? "Completed · " + result?.hits.length + " reps"
-                          : id === task
-                            ? timed
-                              ? "Tracking"
-                              : "Selected"
-                            : "Step " + (i + 1)}
-                      </em>
-                    </span>
-                  </button>
-                );
-              })}
-              <p>
-                Example plan only. Use movements approved by the supervising
-                clinician. Checks show detected activity, not a diagnosis.
-              </p>
-              {rows.length > 0 && (
-                <button
-                  type="button"
-                  className="ghost report-jump"
-                  onClick={scrollToReport}
-                >
-                  Session report ({rows.length})
-                </button>
-              )}
-            </aside>
-          )}
           <div className="feed">
             <div className="feedline">
               <b role="status">{state.replaceAll("_", " ")}</b>
@@ -574,36 +473,20 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 </>
               ) : active ? (
                 "Waiting for the camera and Pose Full model."
+              ) : device === "environment" ? (
+                "Rear camera preferred"
+              ) : device === "user" ? (
+                "Front camera preferred"
               ) : (
-                "Local video only · Microphone off · No recording"
+                "Selected camera ready"
               )}
             </div>
             <div className="dock">
-              <button className={active ? "stop" : ""} onClick={toggleCamera}>
-                {active ? "Stop camera" : "Start camera"}
-              </button>
-              <AnimatedSelect
-                value={view}
-                aria-label="Display mode"
-                onChange={(e) => display(e.target.value)}
-              >
-                {[
-                  "Original",
-                  "Skeleton",
-                  "Skeleton only",
-                  "Angles",
-                  "Trails",
-                ].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </AnimatedSelect>
-              <button
-                className="ghost"
-                aria-pressed={mirror}
-                onClick={() => flip(!mirror)}
-              >
-                Mirror
-              </button>
+              {active && (
+                <button className="stop" onClick={toggleCamera}>
+                  Stop camera
+                </button>
+              )}
               <button
                 className="ghost"
                 disabled={timed}
@@ -615,19 +498,27 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                     video.current?.srcObject as MediaStream | null
                   )
                     ?.getVideoTracks()[0]
-                    ?.getSettings().deviceId;
-                  const idx = usable.findIndex((d) => d.deviceId === current);
+                    ?.getSettings();
+                  const idx = usable.findIndex(
+                    (d) => d.deviceId === current?.deviceId,
+                  );
                   const next =
-                    usable.length > 1
-                      ? usable[(idx + 1) % usable.length].deviceId
-                      : device === "user"
-                        ? "environment"
-                        : "user";
+                    !active || current?.facingMode
+                      ? (current?.facingMode ?? device) === "environment"
+                        ? "user"
+                        : "environment"
+                      : usable.length > 1
+                        ? usable[(idx + 1) % usable.length].deviceId
+                        : device === "user"
+                          ? "environment"
+                          : "user";
+                  if (next === "user" || next === "environment")
+                    flip(next === "user");
                   switchTo(next);
                   clear();
                 }}
               >
-                <SwitchCamera size={18} />
+                <SwitchCamera size={18} /> Flip
               </button>
               <button
                 className="ghost"
@@ -635,14 +526,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 aria-label="Camera settings"
                 onClick={() => configure(!options)}
               >
-                <Settings2 size={18} />
-              </button>
-              <button
-                className="ghost"
-                aria-label="Toggle measurement panel"
-                onClick={() => expand(!focus)}
-              >
-                <PanelRight size={18} />
+                <Settings2 size={18} /> Settings
               </button>
               {timed && (
                 <button className="stop" onClick={() => finish(true)}>
@@ -652,12 +536,37 @@ export default function Studio({ assistant }: { assistant: boolean }) {
             </div>
             {options && (
               <div className="setup">
+                {" "}
+                <AnimatedSelect
+                  value={view}
+                  aria-label="Display mode"
+                  onChange={(e) => display(e.target.value)}
+                >
+                  {[
+                    "Original",
+                    "Skeleton",
+                    "Skeleton only",
+                    "Angles",
+                    "Trails",
+                  ].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </AnimatedSelect>
+                <button
+                  className="ghost"
+                  aria-pressed={mirror}
+                  onClick={() => flip(!mirror)}
+                >
+                  Mirror
+                </button>
                 <label>
                   Camera
                   <AnimatedSelect
                     disabled={timed}
                     value={device}
                     onChange={(e) => {
+                      if (["user", "environment"].includes(e.target.value))
+                        flip(e.target.value === "user");
                       switchTo(e.target.value);
                       clear();
                     }}
@@ -725,6 +634,86 @@ export default function Studio({ assistant }: { assistant: boolean }) {
           </div>
           {!focus && (
             <aside className="monitor" aria-label="Live tools">
+              <details className="live-plan">
+                <summary className="plan-total">
+                  <ListChecks size={17} /> Session plan · {completed.size} /{" "}
+                  {plan.length} done
+                </summary>
+                <aside className="plan-rail" aria-label="Action checklist">
+                  <label>
+                    Assessment mode
+                    <AnimatedSelect
+                      disabled={timed}
+                      value={mode}
+                      onChange={(e) => {
+                        const m = e.target.value as Mode;
+                        visit("Actions");
+                        setMode(m);
+                        pick(modes[m][0]);
+                        duration(m === "CDC chair stand" ? 30 : 20);
+                        confirm(false);
+                      }}
+                    >
+                      {Object.keys(modes).map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </AnimatedSelect>
+                  </label>
+
+                  {plan.map((id, i) => {
+                    const done = completed.has(id);
+                    const Icon = done
+                      ? CircleCheck
+                      : id === task
+                        ? CircleDot
+                        : Circle;
+                    const result = rows.find(
+                      (row) =>
+                        row.mode === mode && row.task === id && achieved(row),
+                    );
+                    return (
+                      <button
+                        className="plan-item"
+                        key={id}
+                        disabled={timed}
+                        aria-pressed={id === task}
+                        onClick={() => {
+                          visit("Actions");
+                          pick(id);
+                          confirm(false);
+                        }}
+                      >
+                        <Icon size={19} aria-hidden />
+                        <span>
+                          {tasks[id][0]}
+                          <em>
+                            {done
+                              ? "Completed · " + result?.hits.length + " reps"
+                              : id === task
+                                ? timed
+                                  ? "Tracking"
+                                  : "Selected"
+                                : "Step " + (i + 1)}
+                          </em>
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <p>
+                    Example plan only. Use movements approved by the supervising
+                    clinician. Checks show detected activity, not a diagnosis.
+                  </p>
+                  {rows.length > 0 && (
+                    <button
+                      type="button"
+                      className="ghost report-jump"
+                      onClick={scrollToReport}
+                    >
+                      Session report ({rows.length})
+                    </button>
+                  )}
+                </aside>
+              </details>
               <div className="tabstrip">
                 {[
                   "Overview",
@@ -845,7 +834,8 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                     </div>
                     {audioMuted && (
                       <p role="status" className="trial-feedback">
-                        Audio cue unavailable or muted; follow the visual countdown.
+                        Audio cue unavailable or muted; follow the visual
+                        countdown.
                       </p>
                     )}
                     <fieldset disabled={timed}>
@@ -942,12 +932,6 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                     <p>
                       Start at the tone after 3 seconds. Stop if help is needed.
                     </p>
-                    {!cdc && (
-                      <p>
-                        Complete each movement and return to the starting
-                        position. The checklist updates when the timer ends.
-                      </p>
-                    )}
                     {rows[0]?.mode === mode && !timed && (
                       <p role="status">
                         {tasks[rows[0].task][0]} · {interpret(rows[0])}

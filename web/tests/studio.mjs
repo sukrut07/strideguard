@@ -63,7 +63,9 @@ try {
       );
     });
   }
+  await click("Camera settings");
   await click("Mirror");
+  await click("Camera settings");
   await click("Fullscreen");
   await p.waitForFunction(() => !!document.fullscreenElement);
   await click("Exit fullscreen");

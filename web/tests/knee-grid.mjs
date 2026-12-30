@@ -31,7 +31,7 @@ try {
   }
   await page.goto("http://localhost:3000/live");
   await page.getByRole("button", { name: "Movement", exact: true }).click();
-  await page.getByText("Start camera", { exact: true }).click();
+  await page.getByText("Enable Camera", { exact: true }).click();
   await check();
   await page.getByText("Stop camera", { exact: true }).click();
   await grid.waitFor({ state: "detached" });

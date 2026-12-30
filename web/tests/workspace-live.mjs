@@ -1,3 +1,4 @@
+import { workspaceSession } from "./workspace-session.mjs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -13,13 +14,31 @@ try {
   p.setDefaultTimeout(15000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  await p.goto("http://localhost:3000/workspace");
+  await workspaceSession(p);
   const nav = (name) =>
     p.locator(".rail").getByRole("button", { name, exact: true }).click();
   await nav("Live Detection");
+  await p.getByRole("button", { name: "Phone & messages" }).click();
+  assert.equal(
+    await p.locator(".mobile-link a").getAttribute("href"),
+    "sms:?body=" + encodeURIComponent(new URL(p.url()).origin + "/live"),
+  );
+  await p.getByRole("button", { name: "Close phone options" }).click();
+  for (const width of [320, 390, 768, 1470]) {
+    await p.setViewportSize({ width, height: 850 });
+    await p.waitForTimeout(220);
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      String(width),
+    );
+  }
+  await p.getByRole("button", { name: "Switch camera" }).click();
+  await p.getByText("Rear camera preferred").waitFor();
   await p.getByText("Enable Camera", { exact: true }).click();
-  await p.waitForFunction(() =>
-    document.querySelector(".session-stats")?.innerText.includes("fps"),
+  await p.waitForFunction(
+    () => document.querySelector("video")?.readyState >= 2,
   );
   const track = await p
     .locator("video")

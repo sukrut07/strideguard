@@ -14,12 +14,12 @@ p.on("pageerror", (e) => console.log(e.message));
 try {
   await p.goto("http://localhost:3000/live");
   const button = (name) => p.getByRole("button", { name });
-  await button("Timed actions").click();
+  await p.locator(".live-plan summary").click();
   await button("Knee bends").click();
   await p.getByLabel("Seconds").fill("10");
   await p.getByLabel("Target reps").fill("1");
   await p.getByLabel(/Consent and supervision/).check();
-  await button("Start camera").click();
+  await button("Enable Camera").click();
   await button("Start timed action").click();
   await p.locator("#results").waitFor();
   await button("Stop camera").click();
@@ -44,7 +44,7 @@ try {
     format: "A4",
     printBackground: true,
   });
-  await button("Timed actions").click();
+  await p.locator(".live-plan summary").scrollIntoViewIfNeeded();
   await p.getByLabel("Assessment mode").selectOption("CDC chair stand");
   assert.equal(await p.getByLabel("Seconds").inputValue(), "30");
   assert.ok(await p.getByLabel("Seconds").isDisabled());

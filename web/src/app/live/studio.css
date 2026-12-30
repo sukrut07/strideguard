@@ -808,3 +808,43 @@ main.wrap:has(.desk) {
     .live-records .plan-rail progress {display:block}
   }
 }
+
+/* Camera first. Keep the checklist and settings within reach on narrow screens. */
+.clinic.spark .records.live-records {background:var(--bg)}
+.studio .studio-head [hidden] {display:none}
+.studio .desk .workbench.guided {
+  grid-template-columns:minmax(0,1fr) clamp(315px,32%,400px);
+  grid-template-rows:minmax(0,1fr);
+}
+.studio .desk .guided .monitor {display:block;overflow:auto}
+.studio .monitor .live-plan {margin:0;padding:0;border:0}
+.studio .live-plan summary {display:flex;align-items:center;gap:8px;padding:14px;color:var(--a);cursor:pointer;font-size:14px;font-weight:600}
+.studio .live-plan summary::after {content:"+";margin-left:auto}
+.studio .live-plan[open] summary::after {content:"−"}
+.studio .desk .live-plan .plan-rail {grid-template-columns:minmax(0,1fr);height:auto;border:0;padding:0 14px 14px}
+.studio .desk .live-plan .plan-rail > * {grid-column:1}
+.studio .guided .tool-content {overflow:visible}
+.studio .desk .tabstrip {padding:0 12px 12px}
+.studio .desk .dock {display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.studio .desk .dock button {min-height:44px;display:inline-flex;align-items:center;gap:5px}
+.studio .mobile-link {width:min(390px,92vw);margin:auto;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text);text-align:center;overflow-wrap:anywhere}
+.studio .mobile-link::backdrop {background:#030b13bb}
+.studio .mobile-link h2 {font-size:21px;margin:10px 0}
+.studio .mobile-link p {font-size:14px;line-height:1.5;color:var(--muted)}
+.studio .mobile-link > button:first-child {float:right}
+.studio .mobile-link > a {display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:12px 0;color:var(--a);font-weight:600}
+.studio .mobile-link > svg {margin:auto}
+@media(max-width:1000px){
+  .studio .desk .workbench.guided {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .studio .desk .workbench .feed,.studio .desk .workbench .monitor {max-height:none;height:auto;overflow:visible}
+  .studio .desk .feed .camera-stage {height:clamp(285px,46svh,540px);min-height:0}
+  .studio .studio-head {display:flex;flex-wrap:wrap;gap:8px}
+  .studio .studio-head h1 {font-size:22px}
+  .studio .studio-head .row {display:flex;flex-wrap:wrap;margin:0;gap:6px}
+  .studio .desk .studio-head .row>button {font-size:12px;padding:8px;min-height:44px}
+  .studio .desk .dock {padding:8px;gap:5px}
+  .studio .desk .dock button {padding:6px;font-size:12px}
+  .studio .desk .setup {grid-template-columns:minmax(0,1fr)}
+  .studio .desk .feedline,.studio .desk .guidance {font-size:13px;padding:8px}
+  .spark .live-records nav[aria-label="Breadcrumb"] {display:none}
+}

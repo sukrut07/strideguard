@@ -13,7 +13,7 @@ try {
   page.setDefaultTimeout(25000);
   await page.goto("http://localhost:3000/workspace");
   await page.getByText("Live Detection", { exact: true }).click();
-  await page.getByText("Start camera").click();
+  await page.getByText("Enable Camera").click();
   await page.getByText("Full body visible", { exact: true }).waitFor();
   await page.waitForFunction(() => document.body.innerText.includes("°"));
   await page.getByRole("button", { name: "Assistant", exact: true }).click();
