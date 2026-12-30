@@ -41,7 +41,7 @@ const { chromium } = require("playwright");
     await p.goto((process.env.BASE || "http://localhost:3000") + "/workspace");
     const btn = (name) => p.getByRole("button", { name, exact: true });
     for (user of ["first", "second"]) {
-      await btn("Request account").waitFor();
+      await btn("Sign in").waitFor();
       await p.locator("[name=email]").fill(user + "@example.org");
       await p.locator("[name=password]").fill("Test-only-1234");
       await btn("Sign in").click();
@@ -54,6 +54,9 @@ const { chromium } = require("playwright");
         .getByText(user + "@example.org", { exact: true })
         .first()
         .waitFor();
+      await p.locator(".rail").waitFor();
+      await p.goto((process.env.BASE || "http://localhost:3000") + "/login");
+      await p.waitForURL("**/workspace");
       await p.locator(".rail").waitFor();
       await p.locator(".rail").getByText("Patients", { exact: true }).click();
       await p

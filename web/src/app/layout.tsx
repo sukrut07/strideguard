@@ -1,3 +1,4 @@
+import { AccountLinks } from "./workspace/account";
 import "@fontsource-variable/dm-sans";
 import Link from "next/link";
 import "./style.css";
@@ -104,12 +105,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
             <RubberSegment />
             <Theme />
-            <Link className="ghost btn" href="/workspace">
-              Launch workspace
-            </Link>
-            <Link className="btn" href="/workspace#Live-Detection">
-              Try live detection
-            </Link>
+            <AccountLinks />
             <MobileMenu />
           </div>
         </header>

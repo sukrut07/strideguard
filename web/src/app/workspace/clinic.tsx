@@ -1,6 +1,7 @@
 "use client";
 import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
+import { AccountForm } from "./account";
 import Image from "next/image";
 import { useRef, useState, useEffect, useMemo } from "react";
 import {
@@ -45,13 +46,11 @@ const Capture = dynamic(() => import("./capture"), {
 const Report = dynamic(() => import("./report"), {
   loading: () => <p role="status">Opening evidence…</p>,
 });
-const allowSignup = process.env.NEXT_PUBLIC_ALLOW_SIGNUP !== "false";
 
 export default function Clinic() {
   const [session, setSession] = useState<Session | null>(null),
     [authReady, setAuthReady] = useState(!cloud),
-    [message, msg] = useState(""),
-    [busy, wait] = useState(false);
+    [message, msg] = useState("");
 
   useEffect(() => {
     if (!cloud) return;
@@ -86,78 +85,7 @@ export default function Clinic() {
         }}
       />
     );
-  return (
-    <section className="narrow">
-      <small>StrideGuard / Clinicians</small>
-      <h1>Clinical workspace</h1>
-      {!cloud ? (
-        <p role="alert">
-          Authentication is unavailable. Configure Supabase environment
-          variables or enable explicit local demo mode before signing in.
-        </p>
-      ) : (
-        <form
-          className="panel"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!cloud) return;
-            const data = new FormData(e.currentTarget),
-              password = String(data.get("password")),
-              email = String(data.get("email"));
-            wait(true);
-            msg("");
-            try {
-              const create =
-                allowSignup &&
-                (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                  "value",
-                ) === "create";
-              const { error } = await (create
-                ? cloud.auth.signUp({ email, password })
-                : cloud.auth.signInWithPassword({ email, password }));
-              if (error) throw error;
-              if (create)
-                msg(
-                  "Check your inbox to confirm your email. A workspace administrator must approve your account before you can access records.",
-                );
-            } catch (err) {
-              msg(err instanceof Error ? err.message : String(err));
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <p>
-            Sign in to access your own patients, assessments and review notes.
-            {allowSignup &&
-              " New here? Enter your work email and a password, then request an account. Confirm your email and wait for clinician approval."}
-          </p>
-          <label>
-            Work email
-            <input name="email" type="email" required autoComplete="email" />
-          </label>
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-            />
-          </label>
-          <div className="row">
-            <button disabled={busy}>Sign in</button>
-            {allowSignup && (
-              <button className="ghost" disabled={busy} value="create">
-                Request account
-              </button>
-            )}
-          </div>
-          {message && <p role="status">{message}</p>}
-        </form>
-      )}
-    </section>
-  );
+  return <AccountForm notice={message} />;
 }
 
 const Live = dynamic(() => import("../live/live"), {

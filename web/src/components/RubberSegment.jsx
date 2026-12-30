@@ -1,6 +1,7 @@
 "use client";
 
 // React Bits RubberSegment, adapted for native navigation links and section tracking.
+import { AccountLinks } from "../app/workspace/account";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -124,22 +125,17 @@ export function MobileMenu() {
       }}
     >
       <summary>Menu</summary>
-      <div>
-        {[
-          ...list,
-          ["Launch workspace", "/workspace"],
-          ["Try live detection", "/workspace#Live-Detection"],
-        ].map(([label, href]) => (
-          <Link
-            key={href}
-            href={href}
-            onClick={() => {
-              menu.current.open = false;
-            }}
-          >
+      <div
+        onClick={(event) => {
+          if (event.target.closest("a")) menu.current.open = false;
+        }}
+      >
+        {list.map(([label, href]) => (
+          <Link key={href} href={href}>
             {label}
           </Link>
         ))}
+        <AccountLinks mobile />
       </div>
     </details>
   );

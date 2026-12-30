@@ -64,7 +64,7 @@ See [Diagram 12 — Deployment Architecture](architecture/deployment.md).
 
 ### Onboarding clinicians
 
-Each clinician should request a separate account using their work email. Keep email confirmation and clinician verification enabled. To disable the request button, set NEXT_PUBLIC_ALLOW_SIGNUP=false and disable public signups in Supabase.
+Each clinician should use /signup with their work email and return through /login. Allow the deployed /login URL in Supabase Auth redirect settings. Review professional details in Supabase Authentication user metadata. These fields are self-reported and editable by the user, so verify registration independently before approval. Keep email confirmation and clinician verification enabled. To disable the request button, set NEXT_PUBLIC_ALLOW_SIGNUP=false and disable public signups in Supabase.
 
 After verifying the clinician's identity and confirmed email, copy their user UUID from Supabase Authentication. In Table Editor, insert a row into public.clinicians with that user_id and role clinician. Leave timestamps at their defaults. The user can select Check again to load their own records. Never grant users permission to insert their own roles.
 
