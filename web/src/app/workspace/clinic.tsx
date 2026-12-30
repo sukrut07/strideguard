@@ -1,5 +1,5 @@
 "use client";
-import { Inbox, Portal, Actions, Guided } from "./guided";
+import { Inbox, Portal, Guided } from "./guided";
 import { Intake, Profile, Examples } from "./mobility";
 import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
@@ -186,49 +186,72 @@ function Workspace({
     [loading, L] = useState(true),
     [deleting, setDeleting] = useState(false);
 
+  const [updated, synced] = useState<Date>();
+  const overview = mode === "Overview";
   const pending = visits.some((v) =>
     ["queued", "processing"].includes(v.status),
   );
 
   useEffect(() => {
     let active = true;
-    Promise.all([api<Patient[]>("/patients"), api<Visit[]>("/visits")])
-      .then(([p, v]) => {
-        if (active) {
-          setAccess("approved");
-          P(p);
-          V(v);
-          E("");
-        }
-      })
-      .catch((e) => {
-        if (!active) return;
-        if (e instanceof UnauthorizedError && logout) {
-          logout();
-          return;
-        }
-        if (!demo) {
-          if (e instanceof ApprovalRequiredError) {
-            P([]);
-            V([]);
-            setAccess("pending");
-          } else {
-            setAccess((previous) =>
-              previous === "approved" ? previous : "error",
-            );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let busy = false;
+    function refresh() {
+      if (busy || !active) return;
+      clearTimeout(timer);
+      busy = true;
+      Promise.all([api<Patient[]>("/patients"), api<Visit[]>("/visits")])
+        .then(([p, v]) => {
+          if (active) {
+            setAccess("approved");
+            synced(new Date());
+            P(p);
+            V(v);
+            E("");
           }
-        }
-        E(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        if (active) L(false);
-      });
-    const timer = pending ? setTimeout(() => B((n) => n + 1), 3500) : undefined;
+        })
+        .catch((e) => {
+          if (!active) return;
+          if (e instanceof UnauthorizedError && logout) {
+            logout();
+            return;
+          }
+          if (!demo) {
+            if (e instanceof ApprovalRequiredError) {
+              P([]);
+              V([]);
+              setAccess("pending");
+            } else {
+              setAccess((previous) =>
+                previous === "approved" ? previous : "error",
+              );
+            }
+          }
+          E(e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => {
+          busy = false;
+          if (!active) return;
+          L(false);
+          if (pending || overview)
+            timer = setTimeout(resume, pending ? 3500 : 15000);
+        });
+    }
+    function resume() {
+      if (!document.hidden && navigator.onLine) refresh();
+    }
+    refresh();
+    if (overview || pending) {
+      document.addEventListener("visibilitychange", resume);
+      window.addEventListener("online", resume);
+    }
     return () => {
       active = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
     };
-  }, [api, rev, pending, logout]);
+  }, [api, rev, pending, logout, overview]);
 
   const [query, search] = useState("");
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -703,48 +726,23 @@ function Workspace({
                 }}
               />
             )}
-            {mode === "Overview" && !query && (
-              <Actions
-                start={() => go("New Assessment")}
-                history={() => go("Assessment History")}
-              />
-            )}
-            {mode === "Overview" && (
+            {overview && !query && (
               <>
+                <Overview
+                  people={people}
+                  visits={visits}
+                  open={open}
+                  go={go}
+                  updated={updated}
+                  stale={!!err}
+                  refresh={() => B((n) => n + 1)}
+                />
                 <Inbox api={api} />
-                <details className="sg-box">
-                  <summary>Follow-up calendar</summary>
-                  {visits
-                    .filter((v) => v.follow_up && v.reviewed)
-                    .sort((a, b) => a.follow_up!.localeCompare(b.follow_up!))
-                    .map((v) => (
-                      <button
-                        key={v.id}
-                        className="ghost"
-                        onClick={() => open(v)}
-                      >
-                        {v.follow_up} ·{" "}
-                        {people.find((p) => p.id === v.patient)?.label}
-                      </button>
-                    ))}
-                  {!visits.some((v) => v.follow_up && v.reviewed) && (
-                    <p>No signed follow-ups scheduled.</p>
-                  )}
-                </details>
               </>
             )}
-            {(mode === "Overview" || mode === "Patients") && (
-              <Examples api={api} />
-            )}
-            {mode === "Overview" && !query && (
-              <Overview
-                people={people}
-                visits={visits}
-                open={open}
-                register={() => go("Register patient")}
-              />
-            )}
-            {["Overview", "Patients", "New Assessment"].includes(mode) && (
+            {mode === "Patients" && <Examples api={api} />}
+            {((overview && query) ||
+              ["Patients", "New Assessment"].includes(mode)) && (
               <div className="patient-directory">
                 <h3>
                   <Users size={20} aria-hidden />
@@ -785,6 +783,7 @@ function Workspace({
           </>
         )}
         {!live &&
+          (!overview || !!query) &&
           !visit &&
           ![
             "Settings",

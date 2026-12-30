@@ -14,7 +14,7 @@ try {
       issues.push(res.status() + " " + res.url().slice(0, 90));
   });
   for (const path of ["/", "/documentation", "/live", "/workspace"]) {
-    await page.goto("http://localhost:3000" + path, {
+    await page.goto((process.env.TEST_WEB_ORIGIN || "http://localhost:3000") + path, {
       waitUntil: "networkidle",
     });
     for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {

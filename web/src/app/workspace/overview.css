@@ -1,0 +1,226 @@
+.spark .records:has(.pulse-board) {
+  background: var(--bg);
+}
+.spark:has(.pulse-board) nav[aria-label="Breadcrumb"] {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.spark:has(.pulse-board) nav[aria-label="Breadcrumb"] button {
+  margin-left: auto;
+}
+.pulse-board,
+.pulse-stats,
+.pulse-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.pulse-board {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-head,
+.pulse-actions,
+.pulse-board button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pulse-head {
+  justify-content: space-between;
+}
+.spark .pulse-head h2 {
+  font-size: clamp(26px, 2.4vw, 34px);
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.spark .pulse-board h3 {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.spark .pulse-board .pulse-sync {
+  color: var(--muted);
+  padding: 0;
+  border: 0;
+  background: none;
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pulse-sync svg,
+.pulse-empty svg {
+  color: var(--a);
+}
+.pulse-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.spark .pulse-stats button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  text-align: left;
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--tone) 9%, transparent),
+      transparent 80%
+    ),
+    var(--card);
+  padding: 18px;
+  border: 1px solid var(--border);
+  --tone: var(--a);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px 10px;
+}
+.pulse-stats button:nth-child(2) {
+  --tone: #849fff;
+}
+.pulse-stats button:nth-child(3) {
+  --tone: #efaf50;
+}
+.pulse-stats button:nth-child(4) {
+  --tone: #b58bee;
+}
+.pulse-stats svg {
+  color: color-mix(in srgb, var(--tone), var(--text) 28%);
+}
+.spark .pulse-stats button:hover,
+.spark .pulse-board .pulse-row:hover {
+  border-color: var(--a);
+  background-color: var(--surface);
+}
+.pulse-stats strong,
+.pulse-stats small {
+  grid-column: 1/-1;
+}
+.spark .pulse-stats strong {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+.spark .pulse-stats small {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+.pulse-grid {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.spark .pulse-grid .dashcard {
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--card);
+  margin: 0;
+}
+.pulse-grid .bars {
+  height: 142px;
+  margin-top: 16px;
+}
+.pulse-grid .key {
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.spark .pulse-grid p,
+.pulse-empty {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.pulse-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 156px;
+  text-align: center;
+}
+.pulse-empty span {
+  font-size: 12px;
+}
+.pulse-grid h3 + .pulse-empty {
+  min-height: 210px;
+}
+.spark .records .pulse-board button.pulse-row {
+  margin-top: 8px;
+  width: 100%;
+  padding: 12px 4px;
+  border-radius: 0;
+  background: transparent;
+  border-width: 1px 0 0;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 13px;
+}
+.pulse-row span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pulse-row time {
+  color: var(--muted);
+  font-weight: 400;
+}
+.pulse-row em {
+  font-style: normal;
+  color: var(--a);
+  font-size: 12px;
+}
+.pulse-board details {
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 1150px) {
+  .pulse-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pulse-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .pulse-stats,
+  .pulse-grid {
+    gap: 10px;
+  }
+  .spark .pulse-stats button {
+    padding: 12px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .pulse-stats svg {
+    width: 16px;
+  }
+  .pulse-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+  }
+  .pulse-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+  .pulse-row em {
+    flex-basis: 100%;
+  }
+  .pulse-grid h3 + .pulse-empty {
+    min-height: 140px;
+  }
+}
+.pulse-period {
+  width: 152px;
+  max-width: 100%;
+}
+.pulse-stats button {
+  grid-template-rows: 2.8em auto auto;
+}
+@media (min-width: 1250px) {
+  .pulse-stats button {
+    grid-template-rows: auto auto auto;
+  }
+}

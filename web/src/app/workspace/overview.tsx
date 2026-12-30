@@ -1,6 +1,18 @@
 import AnimatedSelect from "@/components/AnimatedSelect";
 
-import { Activity } from "lucide-react";
+import "./overview.css";
+import {
+  Activity,
+  Users,
+  ClipboardCheck,
+  RefreshCw,
+  History,
+  Plus,
+  CalendarDays,
+  ArrowUpRight,
+  CheckCircle2,
+  ChartColumn,
+} from "lucide-react";
 import { useState } from "react";
 import { demo, type Visit, type Patient } from "./api";
 
@@ -22,166 +34,267 @@ function series(items: { created_at: string }[], days: number) {
     };
   });
 }
-function Trend({
-  label,
-  data,
-}: {
-  label: string;
-  data: ReturnType<typeof series>;
-}) {
-  const max = Math.max(1, ...data.map((d) => d.count));
-  const total = data.reduce((a, b) => a + b.count, 0);
-  return (
-    <div className="dashcard trend">
-      <span>{label}</span>
-      <strong>{total}</strong>
-      <p>Last {data.length} days</p>
-      <svg viewBox="0 0 300 58" preserveAspectRatio="none" aria-hidden="true">
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          points={data
-            .map(({ count }, i) =>
-              [(i * 300) / (data.length - 1), 54 - (count / max) * 48].join(
-                ",",
-              ),
-            )
-            .join(" ")}
-        />
-      </svg>
-    </div>
-  );
-}
+
 export default function Overview({
   people,
   visits,
   open,
-  register,
+  go,
+  updated,
+  stale,
+  refresh,
 }: {
   people: Patient[];
   visits: Visit[];
   open: (v: Visit) => void;
-  register: () => void;
+  go: (mode: string) => void;
+  updated?: Date;
+  stale: boolean;
+  refresh: () => void;
 }) {
   const [days, set] = useState(7);
+  const [all, expand] = useState(false);
   const patients = series(people, days),
     assessments = series(visits, days);
   const max = Math.max(1, ...patients.concat(assessments).map((d) => d.count));
   const sample = demo && visits.find((v) => v.status === "pose only");
+  const labels = new Map(people.map((p) => [p.id, p.label]));
+  const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
+  const running = visits.filter((v) =>
+    ["queued", "processing"].includes(v.status),
+  );
+  const follow = visits
+    .filter((v) => v.follow_up && v.reviewed)
+    .sort((a, b) => a.follow_up!.localeCompare(b.follow_up!));
   const reviewed = visits.filter((v) => v.reviewed).length;
-  const pending = visits.filter(
-    (v) => v.status === "complete" && !v.reviewed,
+  const failed = visits.filter((v) =>
+    ["rejected", "failed", "cancelled"].includes(v.status),
   ).length;
-  const part = (n: number) => (100 * n) / (visits.length || 1);
+  const recent = [...visits].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  );
+  const cards = [
+    {
+      name: "Patients",
+      value: people.length,
+      Icon: Users,
+      route: "Patients",
+      hint: "Registered",
+    },
+    {
+      name: "Assessments",
+      value: visits.length,
+      Icon: Activity,
+      route: "Assessment History",
+      hint: visits.filter((v) => v.status === "complete").length + " completed",
+    },
+    {
+      name: "Awaiting review",
+      value: queue.length,
+      Icon: ClipboardCheck,
+      route: "Review queue",
+      hint: "Open review queue",
+    },
+    {
+      name: "Reviewed",
+      value: reviewed,
+      Icon: CheckCircle2,
+      route: "Clinical Reports",
+      hint: "Clinical reports",
+    },
+  ];
+  function row(v: Visit, date = false) {
+    return (
+      <button
+        key={v.id}
+        className="ghost pulse-row private-fields"
+        onClick={() => open(v)}
+      >
+        <span>{labels.get(v.patient) || "Patient record"}</span>
+        <time>
+          {date
+            ? new Date(v.follow_up + "T00:00:00").toLocaleDateString(
+                undefined,
+                { month: "short", day: "numeric", year: "numeric" },
+              )
+            : new Date(v.created_at).toLocaleDateString()}
+        </time>
+        {!date && (
+          <em>
+            {v.reviewed
+              ? "Reviewed"
+              : v.status === "complete"
+                ? "Awaiting review"
+                : v.status}
+          </em>
+        )}
+        <ArrowUpRight size={15} />
+      </button>
+    );
+  }
   return (
-    <>
-      <div className="dash-head">
+    <div className="pulse-board">
+      <div className="pulse-head">
         <div>
           <h2>Dashboard</h2>
-          <p>Patient activity and assessment review</p>
+          <button
+            className="ghost pulse-sync"
+            onClick={refresh}
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
+          >
+            <RefreshCw size={14} />
+            {stale
+              ? "Update failed · Last synced"
+              : demo
+                ? "Local demo · Updated"
+                : "Updated"}{" "}
+            {updated?.toLocaleTimeString()} · 15s refresh
+          </button>
         </div>
-        <AnimatedSelect
-          aria-label="Activity period"
-          value={days}
-          onChange={(e) => set(+e.target.value)}
-        >
-          {[7, 14, 30].map((n) => (
-            <option key={n} value={n}>
-              Last {n} days
-            </option>
-          ))}
-        </AnimatedSelect>
+        <div className="pulse-actions">
+          <button className="ghost" onClick={() => go("Assessment History")}>
+            <History size={17} />
+            Previous assessments
+          </button>
+          <button onClick={() => go("New Assessment")}>
+            <Plus size={18} />
+            Run new assessment
+          </button>
+        </div>
       </div>
-      <div className="totals">
-        {Object.entries({
-          Participants: people.length,
-          "Completed visits": visits.filter((v) => v.status === "complete").length,
-          "Awaiting review": pending,
-          "Rejected / failed": visits.filter((v) =>
-            ["rejected", "failed", "cancelled"].includes(v.status),
-          ).length,
-        }).map(([label, value]) => (
-          <div className="panel" key={label}>
-            {label}
+      <div className="pulse-stats">
+        {cards.map(({ name, value, Icon, route, hint }) => (
+          <button key={name} className="ghost" onClick={() => go(route)}>
+            <Icon size={20} />
+            <span>{name}</span>
             <strong>{value}</strong>
-          </div>
+            <small>{hint}</small>
+          </button>
         ))}
       </div>
-      <div className="dash-top">
-        <div className="dashcard startcard">
-          <Activity size={140} aria-hidden="true" />
-          <span>● &nbsp; {demo ? "Local demo" : "Clinical workspace"}</span>
-          <h3>
-            {demo
-              ? "Start a timed movement assessment"
-              : "Register a patient for assessment"}
-          </h3>
-          {demo ? (
-            <a href="#Live-Detection">
-              Start session
-            </a>
-          ) : (
-            <button onClick={register}>Register patient</button>
-          )}
-        </div>
-        <Trend label="New patients" data={patients} />
-        <Trend label="Assessments added" data={assessments} />
-      </div>
-      <div className="dash-charts">
+      <div className="pulse-grid">
         <div className="dashcard">
-          <h3>Activity</h3>
-          <div className="key">
-            <span>Patients</span>
-            <span>Assessments</span>
-          </div>
-          <div
-            className="bars"
-            role="img"
-            aria-label={`Daily activity over ${days} days: ${patients.reduce((s, d) => s + d.count, 0)} patients and ${assessments.reduce((s, d) => s + d.count, 0)} assessments. Expand Daily activity table below for exact counts.`}
-          >
-            {assessments.map((d, i) => (
-              <div
-                key={d.label}
-                data-tip={
-                  d.label +
-                  " · " +
-                  patients[i].count +
-                  " patients / " +
-                  d.count +
-                  " assessments"
-                }
+          <div className="pulse-head">
+            <h3>Activity</h3>
+            <div className="pulse-period">
+              <AnimatedSelect
+                aria-label="Activity period"
+                value={days}
+                onChange={(e) => set(+e.target.value)}
               >
-                <i style={{ height: (patients[i].count / max) * 100 + "%" }} />
-                <i style={{ height: (d.count / max) * 100 + "%" }} />
-              </div>
-            ))}
-          </div>
-          <div className="axis">
-            <span>{assessments[0].label}</span>
-            <span>{assessments[Math.floor(days / 2)].label}</span>
-            <span>{assessments.at(-1)?.label}</span>
-          </div>
-        </div>
-        <div className="dashcard">
-          <h3>All assessments</h3>
-          <div
-            className="donut"
-            style={{
-              background: `conic-gradient(var(--lime) ${part(reviewed)}%,var(--pine) 0 ${part(reviewed + pending)}%,var(--gray) 0)`,
-            }}
-          >
-            <div>
-              <strong>{visits.length}</strong>Total
+                {[7, 14, 30].map((n) => (
+                  <option key={n} value={n}>
+                    Last {n} days
+                  </option>
+                ))}
+              </AnimatedSelect>
             </div>
           </div>
           <div className="key">
-            <span>Awaiting review {pending}</span>
-            <span>Reviewed {reviewed}</span>
-            <span>Other {visits.length - reviewed - pending}</span>
+            <span>
+              New patients · {patients.reduce((n, d) => n + d.count, 0)}
+            </span>
+            <span>
+              Assessments · {assessments.reduce((n, d) => n + d.count, 0)}
+            </span>
           </div>
+          {patients.concat(assessments).some((d) => d.count) ? (
+            <>
+              {" "}
+              <div
+                className="bars"
+                role="img"
+                aria-label={`Daily activity over ${days} days: ${patients.reduce((s, d) => s + d.count, 0)} patients and ${assessments.reduce((s, d) => s + d.count, 0)} assessments. Expand Daily activity table below for exact counts.`}
+              >
+                {assessments.map((d, i) => (
+                  <div
+                    key={d.label}
+                    data-tip={
+                      d.label +
+                      " · " +
+                      patients[i].count +
+                      " patients / " +
+                      d.count +
+                      " assessments"
+                    }
+                  >
+                    <i
+                      style={{ height: (patients[i].count / max) * 100 + "%" }}
+                    />
+                    <i style={{ height: (d.count / max) * 100 + "%" }} />
+                  </div>
+                ))}
+              </div>
+              <div className="axis">
+                <span>{assessments[0].label}</span>
+                <span>{assessments[Math.floor(days / 2)].label}</span>
+                <span>{assessments.at(-1)?.label}</span>
+              </div>
+            </>
+          ) : (
+            <div className="pulse-empty">
+              <ChartColumn />
+              No activity in the last {days} days.
+              <button
+                className="ghost"
+                onClick={() =>
+                  go(people.length ? "New Assessment" : "Register patient")
+                }
+              >
+                {people.length ? "Start assessment" : "Add your first patient"}
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+        <div className="dashcard">
+          <h3>Follow-up calendar</h3>
+          {follow.length ? (
+            <>
+              {follow.slice(0, all ? undefined : 4).map((v) => row(v, true))}
+              {follow.length > 4 && (
+                <button className="ghost" onClick={() => expand(!all)}>
+                  {all ? "Show less" : "Show all (" + follow.length + ")"}
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="pulse-empty">
+              <CalendarDays />
+              No follow-ups scheduled.
+              <span>Dates from signed reports appear here.</span>
+            </div>
+          )}
+        </div>
+        <div className="dashcard">
+          <div className="pulse-head">
+            <h3>Recent assessments</h3>
+            <button className="ghost" onClick={() => go("Assessment History")}>
+              View history
+            </button>
+          </div>
+          {recent.length ? (
+            recent.slice(0, 5).map((v) => row(v))
+          ) : (
+            <p>Start an assessment to see its progress here.</p>
+          )}
+        </div>
+        <div className="dashcard">
+          <h3>Review queue</h3>
+          {queue.length ? (
+            queue.slice(0, 3).map((v) => row(v))
+          ) : (
+            <p>No assessments awaiting review.</p>
+          )}
+          <button
+            className="ghost pulse-row"
+            onClick={() => go("Assessment History")}
+          >
+            {running.length} active · {failed} rejected, failed or cancelled{" "}
+            <ArrowUpRight size={16} />
+          </button>
+        </div>
+      </div>{" "}
       <details>
         <summary>Daily activity table</summary>
         <table>
@@ -232,6 +345,6 @@ export default function Overview({
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
