@@ -1,3 +1,4 @@
+import { workspaceSession } from "./workspace-session.mjs";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import assert from "node:assert/strict";
@@ -6,6 +7,7 @@ const issues = [];
 try {
   const ctx = await b.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
+  await workspaceSession(page);
   page.on("pageerror", (e) => issues.push(e.message.slice(0, 160)));
   page.on("response", (res) => {
     if (res.status() >= 400)

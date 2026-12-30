@@ -1,4 +1,5 @@
 "use client";
+import { Manual, Conditions, context } from "./mobility";
 import { useRef, useEffect, useState } from "react";
 import type { Requester, Visit } from "./api";
 import { monitor } from "./detector";
@@ -11,31 +12,42 @@ export default function Capture(props: Props) {
   return consent ? (
     <Recorder {...props} />
   ) : (
-    <form
-      className="panel"
-      onSubmit={(e) => {
-        e.preventDefault();
-        set(true);
-      }}
-    >
-      <small>1 / 5 · Recording consent</small>
-      <h3>Before you begin</h3>
-      <p>
-        Explain video and audio capture, pose processing, server storage and
-        clinical review. Records remain until deleted. Use the patient history
-        screen or visit report to erase the record. Use only test recordings in
-        the open local demo. Stop if consent is withdrawn.
-      </p>
-      <label>
-        <input type="checkbox" required />
-        The participant has given informed consent.
-      </label>
-      <button>Choose assessment</button>
-    </form>
+    <>
+      <Manual {...props} />
+      <form
+        className="panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          set(true);
+        }}
+      >
+        <small>1 / 5 · Recording consent</small>
+        <h3>Before you begin</h3>
+        <p>
+          Explain video and audio capture, pose processing, server storage and
+          clinical review. Records remain until deleted. Use the patient history
+          screen or visit report to erase the record. Use only test recordings
+          in the open local demo. Stop if consent is withdrawn.
+        </p>
+        <label>
+          <input type="checkbox" required />
+          The participant consents to assessment, video processing and private
+          recording retention.
+        </label>
+        <label>
+          <input type="checkbox" required />I will supervise this TUG and have
+          confirmed suitability after checking current pain, fatigue,
+          assistance, footwear and mobility changes. If unsuitable, use the
+          manual form to defer.
+        </label>
+        <button>Choose assessment</button>
+      </form>
+    </>
   );
 }
 
 function Recorder({ api, patient, done }: Props) {
+  const [ready, setReady] = useState(false);
   const [choice, C] = useState(false),
     [file, F] = useState<File>(),
     [preview, U] = useState(""),
@@ -78,6 +90,7 @@ function Recorder({ api, patient, done }: Props) {
         L(false);
         R(false);
       },
+      { quality: { maxGapMs: 500, maxJump: 0.18, maxShoulderSpan: 0.14 } },
     );
     const timeout = timer;
     const cueTimer = cueFallbackTimer;
@@ -89,6 +102,7 @@ function Recorder({ api, patient, done }: Props) {
   }, [live]);
 
   function record() {
+    setReady(false);
     try {
       if (!window.MediaRecorder || !window.speechSynthesis)
         throw Error("Recording or speech unavailable. Upload a clip instead.");
@@ -176,7 +190,8 @@ function Recorder({ api, patient, done }: Props) {
           "setup",
           JSON.stringify({
             consent: true,
-            older: data.has("older"),
+            older: Number(data.get("age")) >= 65,
+            context: { ...context(data), consent: true },
             measured: data.has("measured"),
             supervised: data.has("supervised"),
             chair,
@@ -188,12 +203,9 @@ function Recorder({ api, patient, done }: Props) {
         if (!idemKey) setIdemKey(key);
         try {
           done(
-            await api<Visit>(
-              "/patients/" + patient + "/visits",
-              "POST",
-              body,
-              { "Idempotency-Key": key },
-            ),
+            await api<Visit>("/patients/" + patient + "/visits", "POST", body, {
+              "Idempotency-Key": key,
+            }),
           );
         } catch (err) {
           E(err instanceof Error ? err.message : String(err));
@@ -240,6 +252,7 @@ function Recorder({ api, patient, done }: Props) {
                   E("");
                   setIdemKey("");
                   S("Loading camera and model…");
+                  setReady(false);
                   L(true);
                 }}
               >
@@ -290,9 +303,18 @@ function Recorder({ api, patient, done }: Props) {
                 </button>
               ) : (
                 <div className="row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={ready}
+                      onChange={(e) => setReady(e.target.checked)}
+                    />
+                    I confirmed the protocol, view of required joints and safe
+                    supervision for this attempt.
+                  </label>
                   <button
                     type="button"
-                    disabled={status !== "Full body visible"}
+                    disabled={!ready || status !== "Full body visible"}
                     onClick={record}
                   >
                     Record and cue
@@ -398,10 +420,7 @@ function Recorder({ api, patient, done }: Props) {
             <input type="checkbox" required name="supervised" />
             Supervised and verified Go
           </label>
-          <label>
-            <input type="checkbox" name="older" />
-            Older adult · eligible for CDC screening
-          </label>
+          <Conditions video />
           <button disabled={!file || busy || live}>
             {busy ? "Uploading…" : "Analyse recording"}
           </button>

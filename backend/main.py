@@ -40,6 +40,7 @@ if importlib.util.find_spec("backend") is None:
 
 from backend.coach import Question, choose_tool  # noqa: E402
 from backend.jobs import JobManager  # noqa: E402
+from backend.mobility import Context, Profile, compare, interpret, snapshot  # noqa: E402
 from backend.store import TRUTHY, Store  # noqa: E402
 from backend.vision.pose import ensure_model  # noqa: E402
 
@@ -88,7 +89,9 @@ def _media_secret() -> bytes:
     return configured.encode("utf-8") if configured else _PROCESS_SECRET
 
 
-def make_playback_token(owner: str, visit_id: str, ttl: int = PLAYBACK_TTL_SECONDS) -> str:
+def make_playback_token(
+    owner: str, visit_id: str, ttl: int = PLAYBACK_TTL_SECONDS
+) -> str:
     exp = int(time.time()) + ttl
     msg = f"{owner}:{visit_id}:{exp}"
     sig = hmac.new(_media_secret(), msg.encode("utf-8"), hashlib.sha256).hexdigest()
@@ -141,7 +144,13 @@ app.add_middleware(
     allow_origins=_allowed_cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Range"],
-    expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "X-Total-Count", "X-Request-Id"],
+    expose_headers=[
+        "Accept-Ranges",
+        "Content-Range",
+        "Content-Length",
+        "X-Total-Count",
+        "X-Request-Id",
+    ],
 )
 
 
@@ -208,7 +217,9 @@ def _check_local_boundary(request: Request) -> None:
     client_host = request.client.host if request.client else ""
     allowed_clients = {"127.0.0.1", "::1", "testclient", "localhost"}
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
-    allowed_origins = _LOCAL_ORIGINS | {os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()}
+    allowed_origins = _LOCAL_ORIGINS | {
+        os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()
+    }
     origin = request.headers.get("origin")
     if (
         client_host not in allowed_clients
@@ -275,11 +286,13 @@ def video_auth(
 
 
 class Patient(BaseModel):
+    profile: Profile | None = None
     label: str = Field(min_length=1, max_length=80, pattern=r"\S")
     history: str = Field(default="", max_length=4000)
 
 
 class Setup(BaseModel):
+    context: Context
     consent: Literal[True]
     supervised: Literal[True]
     measured: Literal[True]
@@ -317,7 +330,11 @@ def _probe_video(path: Path, mime: str) -> None:
             if not container.streams.video:
                 raise HTTPException(415, "Container has no video stream")
             stream = container.streams.video[0]
-            if stream.width and stream.height and stream.width * stream.height > 9_000_000:
+            if (
+                stream.width
+                and stream.height
+                and stream.width * stream.height > 9_000_000
+            ):
                 raise HTTPException(422, "Video resolution exceeds 9 MP limit")
             if container.duration and container.duration > 90.5 * 1_000_000:
                 raise HTTPException(422, "Limit recording to 90 seconds")
@@ -394,9 +411,119 @@ def patients(
 @app.post("/patients")
 def register(patient: Patient, owner=Depends(auth)):
     db = _get_store()
-    row = db.save("patients", owner, patient.model_dump())
+    row = db.save("patients", owner, patient.model_dump(mode="json", exclude_none=True))
     db.audit(owner, "patient.create", "patient", row["id"])
     return row
+
+
+@app.get("/mobility/examples")
+def examples(owner=Depends(auth)):
+    # Never read or write the patient store for demonstration cases.
+    cases = [
+        ({}, {}),
+        ({"aid": "Cane"}, {"aid": "Cane", "seconds": 14}),
+        (
+            {"conditions": ["Knee osteoarthritis"]},
+            {
+                "test": "Chair stand",
+                "seconds": None,
+                "reps": 8,
+                "modifications": "Raised chair",
+                "standard": False,
+            },
+        ),
+        ({"factors": ["Prosthetic limb"]}, {"quality": "Obscured"}),
+        ({}, {"verified": False, "quality": "Uncertain"}),
+        ({}, {"test": "Knee bend", "reps": 4, "quality": "Obscured", "left": 60}),
+    ]
+    rows = []
+    for n, (profile, changes) in enumerate(cases, 1):
+        c = Context.model_validate(
+            dict(
+                test="TUG",
+                age=72,
+                consent=True,
+                supervised=True,
+                suitable=True,
+                confirmed=True,
+                standard=True,
+                verified=True,
+                quality="Visible",
+                camera="Side",
+                pain="Unknown",
+                fatigue="Unknown",
+                aid="None",
+                footwear="Shoes",
+                changes="None",
+                seconds=11,
+            )
+            | changes
+        )
+        setup = snapshot(dict(label=f"Demo {n}", profile={"age": 72, **profile}), c)
+        rows.append(
+            dict(
+                profile=setup["snapshot"]["profile"],
+                interpretation=interpret(
+                    dict(setup=setup, status="complete", reviewed=True)
+                ),
+            )
+        )
+    return rows
+
+
+@app.get("/patients/{patient}")
+def patient_detail(patient: UUID, owner=Depends(auth)):
+    return _get_store().get("patients", owner, str(patient))
+
+
+@app.patch("/patients/{patient}")
+def edit_patient(patient: UUID, body: Patient, owner=Depends(auth)):
+    db = _get_store()
+    row = db.save(
+        "patients", owner, body.model_dump(mode="json", exclude_none=True), str(patient)
+    )
+    db.audit(owner, "patient.update", "patient", str(patient))
+    return row
+
+
+@app.post("/patients/{patient}/observations")
+def manual(patient: UUID, body: Context, owner=Depends(auth)):
+    db = _get_store()
+    if body.processing or body.retention:
+        raise HTTPException(422, "Manual observations do not store recordings")
+    person = db.get("patients", owner, str(patient))
+    setup = snapshot(person, body)
+    row = db.save(
+        "assessments",
+        owner,
+        dict(
+            patient=str(patient),
+            setup=setup,
+            status="complete",
+            reviewed=False,
+            result={"metrics": {}},
+        ),
+    )
+    try:
+        db.record_consent(owner, str(patient), row["id"], version="manual-v1")
+    except Exception:
+        db.remove("assessments", owner, row["id"])
+        raise
+    db.audit(owner, "assessment.manual", "assessment", row["id"])
+    return row
+
+
+@app.get("/visits/{id}/compare/{prior}")
+def comparison(id: UUID, prior: UUID, owner=Depends(auth)):
+    db = _get_store()
+    a, b = [db.get("assessments", owner, str(v)) for v in (prior, id)]
+    if (
+        a["patient"] != b["patient"]
+        or a["created_at"] >= b["created_at"]
+        or not (a["reviewed"] and b["reviewed"])
+    ):
+        return None
+    return compare(a, b)
 
 
 @app.get("/visits")
@@ -415,8 +542,14 @@ def visits(
         filters["status"] = status
     rows = _get_store().rows("assessments", owner, **filters)
     for row in rows:
+        row["interpretation"] = interpret(row)
         if "result" in row:
             row["metrics"] = (row.pop("result") or {}).get("metrics")
+        if (
+            row["interpretation"]
+            and row["interpretation"]["quality_status"] != "Visible"
+        ):
+            row["metrics"] = None
     response.headers["X-Total-Count"] = str(len(rows))
     return rows[offset : offset + limit]
 
@@ -431,7 +564,7 @@ def upload(
     owner=Depends(auth),
 ):
     db = _get_store()
-    db.get("patients", owner, str(patient))
+    person = db.get("patients", owner, str(patient))
     if idempotency_key:
         existing = db.find_by_idempotency(owner, idempotency_key.strip()[:128])
         if existing:
@@ -443,6 +576,13 @@ def upload(
         raise HTTPException(
             422, "Check consent, supervision, distance and cue"
         ) from exc
+    c = config.context
+    if (
+        c.test != "TUG"
+        or not (c.processing and c.retention and c.suitable)
+        or c.quality == "Manual only"
+    ):
+        raise HTTPException(422, "Confirm video consent and suitability")
     if abs(config.chair - config.line) < 0.3:
         raise HTTPException(422, "Path must span at least 30% of image width")
     if file.content_type not in {"video/mp4", "video/webm", "video/quicktime"}:
@@ -475,7 +615,7 @@ def upload(
             owner,
             {
                 "patient": str(patient),
-                "setup": settings,
+                "setup": {**settings, **snapshot(person, c)},
                 "status": "queued",
                 "reviewed": False,
                 "retention_until": retention_until,
@@ -487,7 +627,7 @@ def upload(
             db.enqueue_job(
                 owner,
                 row["id"],
-                settings,
+                {**config.model_dump(exclude={"context"}), "mime": file.content_type},
                 idempotency_key=idempotency_key.strip()[:128]
                 if idempotency_key
                 else None,
@@ -508,9 +648,19 @@ def upload(
 def detail(id: UUID, owner=Depends(auth)):
     db = _get_store()
     visit = db.get("assessments", owner, str(id))
-    if visit["status"] == "complete" and visit["reviewed"] and visit["setup"]["older"]:
-        events = visit["result"]["events"]
-        visit["screen"] = events["Seated again"] - events["Seated"] >= 12
+    info = interpret(visit)
+    if info:
+        visit["interpretation"] = info
+        if visit["reviewed"]:
+            for old in db.rows("assessments", owner, patient=visit["patient"]):
+                if old["created_at"] < visit["created_at"] and old["reviewed"]:
+                    diff = compare(old, visit)
+                    if diff and (
+                        diff["metrics"] or not info["previous_visit_comparison"]
+                    ):
+                        info["previous_visit_comparison"] = diff
+                        if diff["metrics"]:
+                            break
     visit["playback_token"] = make_playback_token(owner, str(id))
     return visit
 
@@ -524,6 +674,8 @@ def video(
 ):
     db = _get_store()
     row = db.get("assessments", owner, str(id))
+    if "mime" not in row["setup"]:
+        raise HTTPException(404, "Recording unavailable")
     size = db.video_size(owner, str(id))
     if size is None or size <= 0:
         raise HTTPException(404, "Recording unavailable")

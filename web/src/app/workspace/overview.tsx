@@ -96,7 +96,7 @@ export default function Overview({
       <div className="totals">
         {Object.entries({
           Participants: people.length,
-          "Completed TUG": visits.filter((v) => v.status === "complete").length,
+          "Completed visits": visits.filter((v) => v.status === "complete").length,
           "Awaiting review": pending,
           "Rejected / failed": visits.filter((v) =>
             ["rejected", "failed", "cancelled"].includes(v.status),

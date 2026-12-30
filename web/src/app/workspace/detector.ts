@@ -51,6 +51,7 @@ export function monitor(
   update: (reading: Reading) => void,
   fail: (message: string) => void,
   options: {
+    quality?: { maxGapMs: number; maxJump: number; maxShoulderSpan: number };
     device?: string;
     state?: (s: Stage) => void;
     render?: (r: Reading) => void;
@@ -188,6 +189,8 @@ export function monitor(
     }
     stage("CALIBRATING");
     const origin = performance.now();
+    let prior: Point[] = [];
+    const limits = options.quality;
     let interruptions = 0,
       wasReady = false;
     const guard = () => {
@@ -217,6 +220,7 @@ export function monitor(
           video.currentTime !== previous &&
           now - last >= 1000 / (options.speed || 15) - 1
         ) {
+          const gap = last < 0 ? 0 : now - last;
           previous = video.currentTime;
           last = now;
           const w = video.videoWidth,
@@ -269,6 +273,24 @@ export function monitor(
               ? "Include both ankles. Move the camera farther back or tilt it down."
               : "Fit head, shoulders, hips and both feet inside the frame. Check for obstructions.";
           }
+          // Capture-only heuristic warnings. Never classify a condition from pose.
+          if (limits && status === "Full body visible") {
+            const jumps = [11, 12, 23, 24, 25, 26, 27, 28].filter(
+              (i) =>
+                prior[i] &&
+                Math.hypot(p[i][0] - prior[i][0], p[i][1] - prior[i][1]) >
+                  limits.maxJump,
+            );
+            if (gap > limits.maxGapMs || jumps.length) {
+              status = "Check frame stability";
+              advice =
+                "Tracking changed abruptly. Secure the camera and review for missing frames or landmark jitter.";
+            } else if (Math.abs(p[11][0] - p[12][0]) > limits.maxShoulderSpan) {
+              advice =
+                "Check the side view and keep the entire path in frame. Confirm the camera angle manually.";
+            }
+          }
+          prior = p;
           const ready = status === "Full body visible";
           frames++;
           count++;

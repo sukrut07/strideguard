@@ -1,10 +1,13 @@
+import { workspaceSession } from "./workspace-session.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch();
 try {
   const p = await browser.newPage();
+  const base = process.env.TEST_WEB_ORIGIN || "http://localhost:3000";
+  await workspaceSession(p);
   p.setDefaultTimeout(8000);
-  const base = "http://localhost:3000";
+
   await p.goto(base + "/workspace#Settings");
   await p.getByLabel("Mirror live preview").uncheck();
   await p.getByLabel("Hide background pattern").check();
@@ -35,8 +38,29 @@ try {
       .getAttribute("aria-pressed"),
     "false",
   );
+  const patient = {
+    id: "sample",
+    label: "SG-Example",
+    history: "",
+    created_at: new Date().toISOString(),
+  };
+  const visit = {
+    id: "example",
+    patient: patient.id,
+    status: "complete",
+    created_at: patient.created_at,
+    notes: "Open test replay",
+    reviewed: false,
+    result: { metrics: {}, frames: [{ t: 0 }, { t: 1 }] },
+  };
+  await p.route("**/api/patients", (r) => r.fulfill({ json: [patient] }));
+  await p.route("**/api/visits", (r) => r.fulfill({ json: [visit] }));
+  await p.route("**/api/visits/example", (r) => r.fulfill({ json: visit }));
+  await p.route("**/api/visits/example/video", (r) =>
+    r.fulfill({ path: "public/guide/stride.mp4", contentType: "video/mp4" }),
+  );
   await p.goto(base + "/workspace");
-  await p.getByText("View MediaPipe results").click();
+  await p.getByText("Open test replay").click();
   await p.waitForFunction(
     () => document.querySelector("video")?.playbackRate === 0.5,
   );

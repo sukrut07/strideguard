@@ -1,0 +1,71 @@
+.mobility {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mobility :is(summary, legend) {
+  font-size: 1.08rem;
+  font-weight: 650;
+  padding-block: 0.65rem;
+}
+.mobility summary {
+  cursor: pointer;
+}
+.mobility fieldset,
+.mobility label,
+.mobility select,
+.mobility input,
+.mobility form {
+  min-width: 0;
+  max-width: 100%;
+}
+.mobility label {
+  margin-block: 0.5rem;
+}
+.mobility select {
+  display: block;
+  border: 1px solid #718891;
+  border-radius: 0.75rem;
+  padding: 0.65rem;
+  background: Canvas;
+  color: CanvasText;
+  width: 100%;
+}
+.mobility .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.7rem;
+}
+.mobility dl > div {
+  background: #61cbb015;
+  border-radius: 0.8rem;
+  padding: 0.7rem;
+}
+.mobility dt {
+  text-transform: capitalize;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+.mobility meter {
+  accent-color: #56deb8;
+}
+@page {
+  size: A4;
+  margin: 15mm;
+}
+@media print {
+  body:not(:has(.include-private:checked)) .private-fields,
+  .no-print {
+    display: none !important;
+  }
+  .mobility dl > div,
+  .mobility h3 {
+    break-inside: avoid;
+  }
+  .mobility {
+    display: block;
+    font-size: 10pt;
+  }
+}

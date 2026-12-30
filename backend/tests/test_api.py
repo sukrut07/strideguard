@@ -38,9 +38,9 @@ def _wait_visit(client, visit_path: str, timeout: float = 15.0) -> dict:
     raise AssertionError(f"Visit {visit_path} remained pending")
 
 
-def test_threshold(client):
+def test_legacy_without_stopwatch(client):
     p = client.post("/patients", json={"label": "Test"}).json()
-    for older, duration, expected in [
+    for older, duration, _expected in [
         (True, 12, True),
         (True, 11.99, False),
         (False, 15, None),
@@ -62,7 +62,7 @@ def test_threshold(client):
             client.patch(path, json={"notes": "Test", "reviewed": True})
             .json()
             .get("screen")
-            == expected
+            is None
         )
 
 
@@ -75,6 +75,25 @@ def test_upload(client):
     raw_bytes = Path("data/pose_squats.mp4").read_bytes()
     files = {"file": ("clip.mp4", raw_bytes, "video/mp4")}
     config = {
+        "context": dict(
+            test="TUG",
+            consent=True,
+            supervised=True,
+            suitable=True,
+            confirmed=True,
+            standard=True,
+            verified=True,
+            quality="Visible",
+            camera="Side",
+            pain="Unknown",
+            fatigue="Unknown",
+            aid="None",
+            footwear="Shoes",
+            changes="None",
+            seconds=12,
+            processing=True,
+            retention=True,
+        ),
         "measured": True,
         "older": True,
         "supervised": True,
@@ -159,3 +178,170 @@ def test_coach_rules(client, question, expected):
     data = client.post("/coach", json={"question": question}).json()
     assert data["tool"] == expected
     assert data["source"] == "deterministic-rule"
+
+
+def conditions(**kw):
+    return dict(
+        dict(
+            test="TUG",
+            consent=True,
+            supervised=True,
+            suitable=True,
+            confirmed=True,
+            standard=True,
+            verified=True,
+            quality="Obscured",
+            camera="Side",
+            pain="Unknown",
+            fatigue="Unknown",
+            aid="Cane",
+            footwear="Shoes",
+            changes="None",
+            seconds=12,
+            age=72,
+        ),
+        **kw,
+    )
+
+
+def test_mobility(client):
+    p = dict(
+        label="SG-test",
+        profile=dict(
+            height=170,
+            weight=68,
+            age=72,
+            measured_on="2020-01-01",
+            assessment_consent=True,
+            supervised=True,
+            factors=["Prosthetic limb"],
+        ),
+    )
+    for k in ("height", "weight"):
+        assert (
+            client.post(
+                "/patients", json={**p, "profile": {**p["profile"], k: -1}}
+            ).status_code
+            == 422
+        )
+    person = client.post("/patients", json=p).json()
+    assert person["profile"]["bmi"] == 23.5
+    url = "/patients/" + person["id"]
+
+    def save(**kw):
+        row = client.post(url + "/observations", json=conditions(**kw)).json()
+        path = "/visits/" + row["id"]
+        assert not client.get(path).json()["interpretation"]["reference_eligibility"]
+        return path, client.patch(
+            path, json=dict(notes="Checked", reviewed=True)
+        ).json()
+
+    path, row = save(left=23)
+    info = row["interpretation"]
+    assert info["applicability"] == "INSUFFICIENT_TRACKING"
+    assert info["measured_values"] == {"Duration (s)": 12}
+    assert "At or above" in info["observations"][-1]
+    p["profile"]["age"] = 73
+    assert client.patch(url, json=p).status_code == 200
+    assert client.get(path).json()["setup"]["snapshot"]["profile"]["age"] == 72
+    other, second = save(seconds=11.99)
+    assert "Below" in second["interpretation"]["observations"][-1]
+    assert (
+        second["interpretation"]["previous_visit_comparison"]["metrics"][
+            "Duration (s)"
+        ]["delta"]
+        == -0.01
+    )
+    assert client.get(other + "/compare/" + row["id"]).status_code == 200
+    assert client.post(path + "/withdraw-consent").status_code == 200
+    assert client.get(path).status_code == 404
+    assert (
+        client.get(other).json()["interpretation"]["previous_visit_comparison"] is None
+    )
+    with pytest.raises(Exception) as err:
+        store().get("patients", "someone-else", person["id"])
+    assert err.value.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "age,eligible",
+    [
+        (59, False),
+        (60, True),
+        (64, True),
+        (65, True),
+        (94, True),
+        (95, False),
+        (None, False),
+    ],
+)
+def test_chair(age, eligible):
+    from backend.mobility import Context, interpret, snapshot
+
+    def run(**kw):
+        c = Context(
+            **conditions(
+                test="Chair stand", age=age, seconds=None, reps=10, partial=True, **kw
+            )
+        )
+        return interpret(
+            dict(
+                setup=snapshot({"profile": {"category": "Women"}}, c),
+                status="complete",
+                reviewed=True,
+            )
+        )
+
+    assert run()["reference_eligibility"] == eligible
+    assert run()["measured_values"]["CDC count"] == 11
+    assert run(arms=True)["measured_values"]["CDC count"] == 0
+    assert not run(standard=False)["reference_eligibility"]
+    assert run(suitable=False)["applicability"] == "DEFERRED"
+
+
+def test_examples_and_partial_tracking(client):
+    before = client.get("/patients").json()
+    assert len(client.get("/mobility/examples").json()) == 6
+    assert client.get("/patients").json() == before
+    p = client.post("/patients", json={"label": "SG-test"}).json()
+    visit = client.post(
+        "/patients/" + p["id"] + "/observations",
+        json=conditions(
+            test="Knee bend", quality="Visible", left=60, right=55, left_obscured=True
+        ),
+    ).json()
+    info = client.get("/visits/" + visit["id"]).json()["interpretation"]
+    assert info["measured_values"] == {"Duration (s)": 12, "right range (°)": 55}
+
+
+def test_mobility_quality_and_compatibility():
+    from backend.mobility import Context, compare, interpret, snapshot
+    from pydantic import ValidationError
+
+    def visit(**kw):
+        return dict(
+            created_at="2026-01-01",
+            setup=snapshot({}, Context(**conditions(**kw))),
+            reviewed=True,
+            status="complete",
+        )
+
+    with pytest.raises(ValidationError):
+        visit(pain="11")
+    assert interpret(visit(verified=False))["applicability"] == "INSUFFICIENT_TRACKING"
+    assert not interpret(visit(age=64))["reference_eligibility"]
+    assert not interpret(visit() | {"status": "rejected"})["reference_eligibility"]
+    assert not compare(visit(), visit(assistance="Hands-on"))["metrics"]
+    assert not compare(visit(), visit(aid="Walker"))["metrics"]
+    a = visit(test="Knee bend", left=90, quality="Visible")
+    b = visit(test="Knee bend", left=95, quality="Visible", camera="Front")
+    assert "left range (°)" not in compare(a, b)["metrics"]
+    assert "Duration (s)" in compare(a, b)["metrics"]
+    video = visit(quality="Visible")
+    video["setup"]["mime"] = "video/mp4"
+    video["result"] = {"metrics": {"TUG (s)": 11}}
+    info = interpret(video)
+    assert info["camera_estimates"]["TUG (s)"] == 11
+    assert "At or above" in info["reference_observation"]
+    video["setup"]["context"]["quality"] = "Obscured"
+    assert not interpret(video)["camera_estimates"]

@@ -14,6 +14,7 @@ export const demo =
 export const apiBase = process.env.NEXT_PUBLIC_API || "/api";
 
 export type Patient = {
+  profile?: Fields;
   created_at: string;
   id: string;
   label: string;
@@ -26,6 +27,8 @@ export type Frame = {
   points?: number[][];
 };
 export type Visit = {
+  interpretation?: Interpretation;
+  setup?: { snapshot?: Patient; context?: Fields };
   id: string;
   created_at: string;
   patient: string;
@@ -102,3 +105,34 @@ export function client(token: string) {
   };
 }
 export type Requester = ReturnType<typeof client>;
+
+export type Fields = Record<
+  string,
+  string | number | boolean | string[] | null
+>;
+export type Comparison = {
+  current_date: string;
+  date: string;
+  changed: string[];
+  metrics: Record<
+    string,
+    { previous: number; current: number; delta: number; percent: number | null }
+  >;
+};
+export type Interpretation = {
+  purpose: string;
+  review_status: string;
+  measurement_source: string;
+  camera_estimates: Record<string, number>;
+  assessment_type: string;
+  measured_values: Record<string, number>;
+  applicability: string;
+  protocol_status: string;
+  quality_status: string;
+  observations: string[];
+  limitations: string[];
+  reference_observation?: string | null;
+  reference_source: string | null;
+  reference_version: string;
+  previous_visit_comparison?: Comparison;
+};

@@ -64,9 +64,7 @@ def test_local_boundary_and_headers(monkeypatch, tmp_path):
         assert c.get("/ready").status_code in (200, 503)
 
         # Spoofed external Host rejected
-        assert (
-            c.get("/patients", headers={"Host": "evil.example"}).status_code == 403
-        )
+        assert c.get("/patients", headers={"Host": "evil.example"}).status_code == 403
         # Disallowed origin rejected, 127.0.0.1:3000 allowed
         assert (
             c.get("/patients", headers={"Origin": "https://evil.example"}).status_code
@@ -234,13 +232,19 @@ def test_hosted_clinician_and_ownership_isolation(monkeypatch, tmp_path):
         other = {"Authorization": "Bearer tok-clinician-2"}
         visit = "/visits/20000000-0000-0000-0000-000000000001"
         assert c.get("/visits", headers=other).json() == []
-        assert c.patch(
-            visit, headers=other, json={"notes": "wrong owner", "reviewed": True}
-        ).status_code == 404
+        assert (
+            c.patch(
+                visit, headers=other, json={"notes": "wrong owner", "reviewed": True}
+            ).status_code
+            == 404
+        )
         assert c.delete(visit, headers=other).status_code == 404
-        assert c.delete(
-            "/patients/10000000-0000-0000-0000-000000000001", headers=other
-        ).status_code == 404
+        assert (
+            c.delete(
+                "/patients/10000000-0000-0000-0000-000000000001", headers=other
+            ).status_code
+            == 404
+        )
         # Coach disabled in hosted mode
         assert (
             c.post(
@@ -268,6 +272,25 @@ def test_upload_validation_cancellation_and_audit(monkeypatch, tmp_path):
         {
             "consent": True,
             "supervised": True,
+            "context": dict(
+                test="TUG",
+                consent=True,
+                supervised=True,
+                suitable=True,
+                confirmed=True,
+                standard=True,
+                verified=True,
+                quality="Visible",
+                camera="Side",
+                pain="Unknown",
+                fatigue="Unknown",
+                aid="None",
+                footwear="Shoes",
+                changes="None",
+                seconds=12,
+                processing=True,
+                retention=True,
+            ),
             "measured": True,
             "older": False,
             "chair": 0.2,
@@ -291,7 +314,9 @@ def test_upload_validation_cancellation_and_audit(monkeypatch, tmp_path):
         # Reject corrupt payload
         r_bad = c.post(
             f"/patients/{pid}/visits",
-            files={"file": ("bad.mp4", b"\x00\x00\x00\x18ftypisomcorrupt", "video/mp4")},
+            files={
+                "file": ("bad.mp4", b"\x00\x00\x00\x18ftypisomcorrupt", "video/mp4")
+            },
             data={"setup": setup_json},
         )
         assert r_bad.status_code == 415
@@ -353,7 +378,12 @@ def test_job_recovery_retry_and_cancellation(monkeypatch, tmp_path):
     claimed2 = db.claim_next_job("worker-2", lease_seconds=60)
     assert claimed2["attempts"] == 2
     outcome = db.fail_or_retry_job(
-        job["id"], "worker-2", "demo", a["id"], "Transient storage error", retryable=True
+        job["id"],
+        "worker-2",
+        "demo",
+        a["id"],
+        "Transient storage error",
+        retryable=True,
     )
     assert outcome == "failed"
     assert db.get("assessments", "demo", a["id"])["status"] == "failed"

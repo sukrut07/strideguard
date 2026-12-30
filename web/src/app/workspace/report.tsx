@@ -1,4 +1,5 @@
 "use client";
+import { Findings } from "./mobility";
 import { preference } from "../preferences";
 import { KneeGrid } from "../../components/camera/knee-grid";
 import AnimatedSelect from "@/components/AnimatedSelect";
@@ -26,7 +27,7 @@ type Props = {
   deleted?: () => void;
 };
 
-export default function Report({ api, id, previous, changed, deleted }: Props) {
+export default function Report({ api, id, changed, deleted }: Props) {
   const [visit, V] = useState<Visit>(),
     [error, E] = useState(""),
     [saved, S] = useState(false),
@@ -58,7 +59,11 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
     };
   }, [api, path, retryCount]);
 
-  const runDeleteAction = async (promptText: string, endpoint: string, method: "POST" | "DELETE") => {
+  const runDeleteAction = async (
+    promptText: string,
+    endpoint: string,
+    method: "POST" | "DELETE",
+  ) => {
     if (!confirm(promptText)) return;
     setActionBusy(true);
     try {
@@ -156,9 +161,6 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
   }
 
   const { metrics, reason, events, frames, summary } = visit.result;
-  const past = previous.find(
-    (v) => v.created_at < visit.created_at && v.reviewed && v.metrics,
-  );
   const terminalUnreviewable = ["failed", "cancelled"].includes(visit.status);
   const standingDelay = metrics?.["Cue to standing (s)"];
   const turnZone = metrics?.["Turn zone (s)"];
@@ -166,10 +168,14 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
   return (
     <>
       <small>
-        StrideGuard · {summary ? "MediaPipe Pose Full" : "Timed Up and Go"} ·{" "}
-        {new Date(visit.created_at).toLocaleString()}
+        StrideGuard ·{" "}
+        {summary
+          ? "MediaPipe Pose Full"
+          : visit.interpretation?.assessment_type || "Timed Up and Go"}{" "}
+        · {new Date(visit.created_at).toLocaleString()}
       </small>
-      <h2>Clinician overview</h2>
+      <h2>Functional mobility report</h2>
+      <Findings visit={visit} />
       {summary && (
         <>
           <p>
@@ -210,42 +216,21 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
           <p>No screening result. Check the evidence before repeating.</p>
         </div>
       )}
-      {metrics && (
+      {(metrics && !visit.interpretation) ||
+      (metrics &&
+        visit.setup?.context?.quality === "Visible" &&
+        Object.keys(metrics).length > 0) ? (
         <>
           <p>
             {visit.reviewed
               ? "Reviewed"
               : "Provisional · Verify timing against stopwatch and recording"}
           </p>
-          {visit.screen !== undefined && (
-            <div className="panel">
-              <b>
-                {visit.screen
-                  ? "At or above 12 seconds · review fall risk"
-                  : "Below 12 seconds · falls remain possible"}
-              </b>
-              <p>
-                CDC STEADI older-adult screening only. This is not a diagnosis.
-              </p>
-            </div>
-          )}
-          {past && (
-            <p>
-              Compared with the reviewed visit on{" "}
-              {new Date(past.created_at).toLocaleDateString()}
-            </p>
-          )}
           <div className="cards">
             {Object.entries(metrics).map(([key, value]) => (
               <div className="panel" key={key}>
                 <small>{key}</small>
                 <h2>{value}</h2>
-                {past?.metrics?.[key] !== undefined && (
-                  <span>
-                    Previously {past.metrics[key]} · Δ{" "}
-                    {(value - past.metrics[key]).toFixed(2)}
-                  </span>
-                )}
               </div>
             ))}
           </div>
@@ -260,7 +245,7 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
             </p>
           )}
         </>
-      )}
+      ) : null}
       {frames?.length ? (
         <Replay
           api={api}
@@ -312,8 +297,8 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
                 type="checkbox"
                 defaultChecked={visit.reviewed}
               />
-              I verified the protocol, Go cue, seat contact, phases and
-              independent stopwatch timing.
+              I reviewed the measurements, protocol and limitations and sign
+              this conclusion.
             </label>
           )}
           <div className="row">
@@ -333,8 +318,10 @@ export default function Report({ api, id, previous, changed, deleted }: Props) {
         </form>
       )}
       {renderDeleteActions()}
-      <h3>Saved clinical notes</h3>
-      <p className="whitespace-pre-wrap">{visit.notes || "No notes saved."}</p>
+      <h3>Clinician interpretation</h3>
+      <p className="whitespace-pre-wrap private-fields">
+        {visit.notes || "No notes saved."}
+      </p>
       <p>
         Research estimates · Validate independently. Provide supervision
         throughout testing. Exports contain sensitive assessment data; follow
@@ -555,7 +542,10 @@ function Replay({
           <CoverageRing tracked={tracked} total={frames.length} />
           <label className="no-print">
             Signal
-            <AnimatedSelect value={view} onChange={(e) => select(e.target.value)}>
+            <AnimatedSelect
+              value={view}
+              onChange={(e) => select(e.target.value)}
+            >
               {Object.keys(signals).map((k) => (
                 <option key={k}>{k}</option>
               ))}

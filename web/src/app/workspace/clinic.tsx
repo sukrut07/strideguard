@@ -1,4 +1,5 @@
 "use client";
+import { Intake, Profile, Examples } from "./mobility";
 import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
 import { AccountForm } from "./account";
@@ -517,7 +518,7 @@ function Workspace({
         ) : person ? (
           <>
             <div className="row">
-              <h2 className="mr-auto">{person.label}</h2>
+              <h2 className="mr-auto private-fields">{person.label}</h2>
               {mode === "Patient" ? (
                 <button onClick={() => go("Capture", selected)}>
                   New assessment
@@ -531,7 +532,20 @@ function Workspace({
                 </button>
               )}
             </div>
-            <p className="whitespace-pre-wrap">{person.history}</p>
+            {mode === "Patient" && (
+              <>
+                <p className="whitespace-pre-wrap">{person.history}</p>
+                <Profile
+                  key={selected}
+                  person={person}
+                  list={list}
+                  api={api}
+                  save={(p) =>
+                    P(people.map((old) => (old.id === p.id ? p : old)))
+                  }
+                />
+              </>
+            )}
             {visit && !list.some((v) => v.id === visit) ? (
               <p role="status">No matching report for this participant.</p>
             ) : visit ? (
@@ -548,6 +562,7 @@ function Workspace({
               />
             ) : mode === "Capture" ? (
               <Capture
+                key={selected}
                 api={api}
                 patient={selected}
                 done={(v) => {
@@ -611,38 +626,16 @@ function Workspace({
             )}
             {mode === "Settings" && <Appearance />}
             {mode === "Register patient" && (
-              <form
-                className="panel"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const b = form.querySelector("button")!;
-                  b.disabled = true;
-                  try {
-                    const patient = await api<Patient>(
-                      "/patients",
-                      "POST",
-                      Object.fromEntries(new FormData(form)),
-                    );
-                    P([patient, ...people]);
-                    go("Patient", patient.id);
-                  } catch (error) {
-                    E(error instanceof Error ? error.message : String(error));
-                  } finally {
-                    b.disabled = false;
-                  }
+              <Intake
+                api={api}
+                save={(p) => {
+                  P([p, ...people]);
+                  go("Patient", p.id);
                 }}
-              >
-                <label>
-                  Patient code
-                  <input name="label" required maxLength={80} />
-                </label>
-                <label>
-                  History and mobility aids
-                  <textarea name="history" maxLength={4000} />
-                </label>
-                <button>Save patient</button>
-              </form>
+              />
+            )}
+            {(mode === "Overview" || mode === "Patients") && (
+              <Examples api={api} />
             )}
             {mode === "Overview" && !query && (
               <Overview
