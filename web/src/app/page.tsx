@@ -1,11 +1,12 @@
 import StridePreview from "./stride-preview";
 import PathwayInfo from "./pathway-info";
 import Conditions from "./conditions";
-import FAQ from "./faq";
+import FAQ, { faqTopics } from "./faq";
 import Metrics from "./metrics";
 import { MovementPreview } from "./movement-charts";
 import Link from "next/link";
 import Image from "next/image";
+import { JsonLd } from "../components/JsonLd";
 import {
   Timer,
   Footprints,
@@ -40,19 +41,47 @@ function Links() {
   );
 }
 export default function Home() {
+  const faqEntities = faqTopics
+    .flatMap((group) => group.questions)
+    .slice(0, 12)
+    .map(([question, answer]) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: answer,
+      },
+    }));
+
   return (
     <div className="public">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "SoftwareApplication",
-            name: "StrideGuard",
-            url: site,
-            applicationCategory: "HealthApplication",
-            operatingSystem: "Web",
-          }),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "StrideGuard",
+          url: site + "/",
+          applicationCategory: "HealthApplication",
+          operatingSystem: "Web",
+          isAccessibleForFree: true,
+          description:
+            "Research software prototype for supervised Timed Up and Go review and browser pose tracking. Not a diagnostic or medical device.",
+        }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Organization",
+          name: "StrideGuard",
+          url: site + "/",
+          sameAs: ["https://github.com/sukrut07/strideguard"],
+        }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqEntities,
         }}
       />
       <div className="hero-grid">

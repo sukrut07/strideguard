@@ -1,6 +1,6 @@
 import AccordionGallery from "../components/AccordionGallery";
 
-const topics = [
+export const faqTopics = [
   {
     label: "Setup",
     questions: [
@@ -246,7 +246,7 @@ export default function FAQ() {
     <section id="faq">
       <small>08 / FAQ</small>
       <h2>Before you start</h2>
-      <AccordionGallery items={topics} />
+      <AccordionGallery items={faqTopics} />
     </section>
   );
 }

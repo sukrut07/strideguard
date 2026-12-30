@@ -8,10 +8,17 @@ import RubberSegment, { MobileMenu } from "../components/RubberSegment";
 import Brand from "./brand";
 import Theme from "./theme";
 import { site } from "./library";
+import { JsonLd } from "../components/JsonLd";
 
 const title = "StrideGuard | Video gait analysis and mobility review";
 const description =
   "Review supervised Timed Up and Go recordings, inspect movement phases and compare rehabilitation visits.";
+const isPreview = Boolean(
+  process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production",
+);
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || "";
+
 export const metadata = {
   metadataBase: new URL(site),
   title: { default: title, template: "%s | StrideGuard" },
@@ -21,14 +28,15 @@ export const metadata = {
     description,
     type: "website",
     siteName: "StrideGuard",
-    images: ["/opengraph-image"],
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/opengraph-image"],
   },
+  robots: isPreview ? { index: false, follow: false } : undefined,
+  verification: googleVerification ? { google: googleVerification } : undefined,
 };
 
 const themeScript = `(function(){try{var d=document.documentElement;d.classList.toggle("light",localStorage.theme==="light");["large","contrast","reduce","plain"].forEach(function(k){d.classList.toggle(k,localStorage[k]==="on")})}catch(e){}})()`;
@@ -83,16 +91,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body suppressHydrationWarning>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebSite",
-              name: "StrideGuard",
-              url: site + "/",
-              description,
-            }),
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "StrideGuard",
+            url: site + "/",
+            description,
           }}
         />
         <Link href="#main" className="sr-only focus:not-sr-only">

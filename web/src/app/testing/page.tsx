@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { site } from "../library";
+import { JsonLd } from "../../components/JsonLd";
 
 const title = "Testing and evidence";
 const description =
@@ -13,13 +14,11 @@ export const metadata = {
     description,
     url: "/testing",
     type: "article",
-    images: ["/opengraph-image"],
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/opengraph-image"],
   },
   alternates: { canonical: "/testing" },
 };
@@ -27,40 +26,34 @@ export const metadata = {
 export default function Testing() {
   return (
     <article className="narrow">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "TechArticle",
-            headline: title,
-            description,
-            url: site + "/testing",
-            author: { "@type": "Organization", name: "StrideGuard" },
-          }),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "TechArticle",
+          headline: title,
+          description,
+          url: site + "/testing",
+          author: { "@type": "Organization", name: "StrideGuard" },
         }}
       />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              {
-                "@type": "ListItem",
-                position: 1,
-                name: "StrideGuard",
-                item: site + "/",
-              },
-              {
-                "@type": "ListItem",
-                position: 2,
-                name: title,
-                item: site + "/testing",
-              },
-            ],
-          }),
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "StrideGuard",
+              item: site + "/",
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: title,
+              item: site + "/testing",
+            },
+          ],
         }}
       />
       <small>

@@ -38,6 +38,10 @@ const csp = [
 ].join("; ");
 
 /** @type {import('next').NextConfig} */
+const isPreview = Boolean(
+  process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production",
+);
+
 const nextConfig = {
   // The Services router serves public assets but returns 404 for /_next/image.
   images: { unoptimized: true },
@@ -55,6 +59,9 @@ const nextConfig = {
             key: "Permissions-Policy",
             value: "camera=(self), microphone=(self), geolocation=()",
           },
+          ...(isPreview
+            ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
+            : []),
         ],
       },
       {

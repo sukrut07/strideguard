@@ -4,6 +4,7 @@ import Handbook from "./handbook";
 import Link from "next/link";
 import { library, site } from "../library";
 import { notFound } from "next/navigation";
+import { JsonLd } from "../../components/JsonLd";
 type Props = { params: Promise<{ topic: string }> };
 export const generateStaticParams = () => library.map(([topic]) => ({ topic }));
 async function article({ params }: Props) {
@@ -20,13 +21,11 @@ export async function generateMetadata(p: Props) {
       description,
       url: "/" + slug,
       type: "article",
-      images: ["/opengraph-image"],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/opengraph-image"],
     },
     alternates: { canonical: "/" + slug },
   };
@@ -34,6 +33,7 @@ export async function generateMetadata(p: Props) {
 export default async function Page(p: Props) {
   const [slug, title, heading, ...body] = await article(p);
   const timed = slug === "timed-up-and-go";
+  const isHowTo = timed || slug === "camera-setup";
   const compact = timed || slug === "pose-estimation";
   const labels = timed
     ? ["Set up", "Time the walk", "Safety"]
@@ -48,44 +48,53 @@ export default async function Page(p: Props) {
             : "narrow"
       }
     >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: heading,
+          description: body[0] ?? heading,
+          url: site + "/" + slug,
+          image: site + "/opengraph-image",
+          author: { "@type": "Organization", name: "StrideGuard" },
+          publisher: { "@type": "Organization", name: "StrideGuard" },
+        }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "StrideGuard",
+              item: site + "/",
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: title,
+              item: site + "/" + slug,
+            },
+          ],
+        }}
+      />
+      {isHowTo && (
+        <JsonLd
+          data={{
             "@context": "https://schema.org",
-            "@type": "Article",
-            headline: heading,
+            "@type": "HowTo",
+            name: title + " — " + heading,
             description: body[0] ?? heading,
-            url: site + "/" + slug,
-            image: site + "/opengraph-image",
-            author: { "@type": "Organization", name: "StrideGuard" },
-            publisher: { "@type": "Organization", name: "StrideGuard" },
-          }),
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              {
-                "@type": "ListItem",
-                position: 1,
-                name: "StrideGuard",
-                item: site + "/",
-              },
-              {
-                "@type": "ListItem",
-                position: 2,
-                name: title,
-                item: site + "/" + slug,
-              },
-            ],
-          }),
-        }}
-      />
+            step: body.map((text, idx) => ({
+              "@type": "HowToStep",
+              position: idx + 1,
+              text,
+            })),
+          }}
+        />
+      )}
       {slug === "documentation" ? (
         <Handbook />
       ) : compact ? (
