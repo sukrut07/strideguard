@@ -55,6 +55,8 @@ export type Visit = {
   };
 };
 
+export class ApprovalRequiredError extends Error {}
+
 export class UnauthorizedError extends Error {
   constructor(message = "Session expired. Sign in again.") {
     super(message);
@@ -86,6 +88,11 @@ export function client(token: string) {
         typeof msg.detail === "string"
           ? msg.detail
           : "Request failed. Check the fields and try again.";
+      if (
+        response.status === 403 &&
+        detail === "Verified clinician account required"
+      )
+        throw new ApprovalRequiredError(detail);
       if (response.status === 401) throw new UnauthorizedError(detail);
       throw Error(detail);
     }

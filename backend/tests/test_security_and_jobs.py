@@ -83,7 +83,7 @@ def test_hosted_clinician_and_ownership_isolation(monkeypatch, tmp_path):
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-key")
     monkeypatch.setenv("STRIDEGUARD_ENV", "production")
-    monkeypatch.setenv("REQUIRE_CLINICIAN_ROLE", "true")
+    monkeypatch.delenv("REQUIRE_CLINICIAN_ROLE", raising=False)
     store.cache_clear()
 
     class FakeAuth:
@@ -231,6 +231,16 @@ def test_hosted_clinician_and_ownership_isolation(monkeypatch, tmp_path):
             ).status_code
             == 404
         )
+        other = {"Authorization": "Bearer tok-clinician-2"}
+        visit = "/visits/20000000-0000-0000-0000-000000000001"
+        assert c.get("/visits", headers=other).json() == []
+        assert c.patch(
+            visit, headers=other, json={"notes": "wrong owner", "reviewed": True}
+        ).status_code == 404
+        assert c.delete(visit, headers=other).status_code == 404
+        assert c.delete(
+            "/patients/10000000-0000-0000-0000-000000000001", headers=other
+        ).status_code == 404
         # Coach disabled in hosted mode
         assert (
             c.post(

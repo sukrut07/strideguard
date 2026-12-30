@@ -26,7 +26,7 @@ Provides concrete environment variable configuration, Docker Compose topology, s
 | `NEXT_PUBLIC_API` | `http://localhost:8000` | Public API URL reachable from client browsers. |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Canonical web origin without trailing slash (used for metadata, sitemap, robots, `llms.txt`). |
 | `WEB_ORIGIN` | `http://localhost:3000` | Allowed CORS & boundary origin on FastAPI. |
-| `REQUIRE_CLINICIAN_ROLE` | `false` | Enforces active row in `public.clinicians` for hosted API calls when enabled (`true` recommended in production). |
+| `REQUIRE_CLINICIAN_ROLE` | `true` | Enforces active row in `public.clinicians` for hosted API calls when enabled (`true` recommended in production). |
 | `MEDIA_TOKEN_SECRET` | `""` | HMAC signing secret for `playback_token` URLs (ephemeral random secret generated per process when empty in local dev; set explicitly across multi-worker production). |
 | `OLLAMA_URL` | `http://127.0.0.1:11434/api/chat` | Local Ollama endpoint for loopback `/coach` routing. |
 | `OLLAMA_MODEL` | `qwen2.5:0.5b` | Local Ollama model tag. |
@@ -61,3 +61,11 @@ See [Diagram 12 — Deployment Architecture](architecture/deployment.md).
 - [Deployment Architecture Diagram](architecture/deployment.md)
 - [Service Boundaries & Operations](operations.md)
 - [Database Schema](DATABASE.md)
+
+### Onboarding clinicians
+
+Each clinician should request a separate account using their work email. Keep email confirmation and clinician verification enabled. To disable the request button, set NEXT_PUBLIC_ALLOW_SIGNUP=false and disable public signups in Supabase.
+
+After verifying the clinician's identity and confirmed email, copy their user UUID from Supabase Authentication. In Table Editor, insert a row into public.clinicians with that user_id and role clinician. Leave timestamps at their defaults. The user can select Check again to load their own records. Never grant users permission to insert their own roles.
+
+Run `node web/tests/clinician-access.cjs` with the configured frontend running locally. It simulates two accounts and checks approval, sign-out and record separation without writing to Supabase.

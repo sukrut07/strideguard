@@ -194,7 +194,7 @@ class Store:
         if require_email and not getattr(user, "email_confirmed_at", None):
             return False
         require_role = (
-            os.getenv("REQUIRE_CLINICIAN_ROLE", "false").strip().lower() in TRUTHY
+            os.getenv("REQUIRE_CLINICIAN_ROLE", "true").strip().lower() in TRUTHY
         )
         if not require_role:
             return True

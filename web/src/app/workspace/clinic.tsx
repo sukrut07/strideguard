@@ -1,5 +1,6 @@
 "use client";
 import "@fontsource-variable/inter/index.css";
+import type { Session } from "@supabase/supabase-js";
 import Image from "next/image";
 import { useRef, useState, useEffect, useMemo } from "react";
 import {
@@ -33,6 +34,7 @@ import {
   client,
   demo,
   UnauthorizedError,
+  ApprovalRequiredError,
   type Patient,
   type Visit,
 } from "./api";
@@ -43,39 +45,21 @@ const Capture = dynamic(() => import("./capture"), {
 const Report = dynamic(() => import("./report"), {
   loading: () => <p role="status">Opening evidence…</p>,
 });
-const allowSignup = process.env.NEXT_PUBLIC_ALLOW_SIGNUP === "true";
+const allowSignup = process.env.NEXT_PUBLIC_ALLOW_SIGNUP !== "false";
 
 export default function Clinic() {
-  const [account, accountChanged] = useState("demo"),
-    [token, set] = useState(""),
+  const [session, setSession] = useState<Session | null>(null),
     [authReady, setAuthReady] = useState(!cloud),
     [message, msg] = useState(""),
     [busy, wait] = useState(false);
 
   useEffect(() => {
     if (!cloud) return;
-    let active = true;
-    void cloud.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        const s = data.session;
-        accountChanged(s?.user.id || "demo");
-        set(s?.access_token || "");
-        setAuthReady(true);
-      })
-      .catch(() => {
-        if (active) setAuthReady(true);
-      });
-    const listener = cloud.auth.onAuthStateChange((_, s) => {
-      accountChanged(s?.user.id || "demo");
-      set(s?.access_token || "");
+    const { data } = cloud.auth.onAuthStateChange((_, next) => {
+      setSession(next);
       setAuthReady(true);
     });
-    return () => {
-      active = false;
-      listener.data.subscription.unsubscribe();
-    };
+    return () => data.subscription.unsubscribe();
   }, []);
 
   if (demo) return <Workspace token="" />;
@@ -88,15 +72,17 @@ export default function Clinic() {
       </section>
     );
   }
-  if (token)
+  if (session)
     return (
       <Workspace
-        key={account}
-        token={token}
+        key={session.user.id}
+        email={session.user.email}
+        token={session.access_token}
         logout={() => {
-          set("");
+          setSession(null);
+          window.history.replaceState(null, "", "/workspace");
           msg("Session ended. Sign in again.");
-          void cloud?.auth.signOut();
+          void cloud?.auth.signOut({ scope: "local" });
         }}
       />
     );
@@ -106,8 +92,8 @@ export default function Clinic() {
       <h1>Clinical workspace</h1>
       {!cloud ? (
         <p role="alert">
-          Authentication is unavailable. Configure Supabase environment variables
-          or enable explicit local demo mode before signing in.
+          Authentication is unavailable. Configure Supabase environment
+          variables or enable explicit local demo mode before signing in.
         </p>
       ) : (
         <form
@@ -132,7 +118,7 @@ export default function Clinic() {
               if (error) throw error;
               if (create)
                 msg(
-                  "Check your inbox to confirm your email. Clinician provisioning is still required for workspace access.",
+                  "Check your inbox to confirm your email. A workspace administrator must approve your account before you can access records.",
                 );
             } catch (err) {
               msg(err instanceof Error ? err.message : String(err));
@@ -142,7 +128,9 @@ export default function Clinic() {
           }}
         >
           <p>
-            Access requires an email-confirmed, provisioned clinician account.
+            Sign in to access your own patients, assessments and review notes.
+            {allowSignup &&
+              " New here? Enter your work email and a password, then request an account. Confirm your email and wait for clinician approval."}
           </p>
           <label>
             Work email
@@ -219,7 +207,18 @@ const parentRoute: Record<string, string> = {
   Capture: "New Assessment",
 };
 
-function Workspace({ token, logout }: { token: string; logout?: () => void }) {
+function Workspace({
+  token,
+  email,
+  logout,
+}: {
+  token: string;
+  email?: string;
+  logout?: () => void;
+}) {
+  const [access, setAccess] = useState<
+    "checking" | "approved" | "pending" | "error"
+  >(demo ? "approved" : "checking");
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
     [visits, V] = useState<Visit[]>([]),
@@ -240,6 +239,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     Promise.all([api<Patient[]>("/patients"), api<Visit[]>("/visits")])
       .then(([p, v]) => {
         if (active) {
+          setAccess("approved");
           P(p);
           V(v);
           E("");
@@ -250,6 +250,17 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
         if (e instanceof UnauthorizedError && logout) {
           logout();
           return;
+        }
+        if (!demo) {
+          if (e instanceof ApprovalRequiredError) {
+            P([]);
+            V([]);
+            setAccess("pending");
+          } else {
+            setAccess((previous) =>
+              previous === "approved" ? previous : "error",
+            );
+          }
         }
         E(e instanceof Error ? e.message : String(e));
       })
@@ -351,7 +362,8 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     window.history.pushState(
       null,
       "",
-      "#" + [nextMode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
+      "#" +
+        [nextMode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
     );
     search("");
     setPaletteQuery("");
@@ -363,6 +375,42 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
 
   function open(v: Visit) {
     go("Report", v.patient, v.id);
+  }
+
+  if (access !== "approved") {
+    return (
+      <section className="narrow">
+        <small>StrideGuard / Clinicians</small>
+        <h1>
+          {access === "pending" ? "Approval pending" : "Clinical workspace"}
+        </h1>
+        <div className="panel">
+          <strong style={{ overflowWrap: "anywhere" }}>{email}</strong>
+          <p role="status">
+            {access === "checking"
+              ? "Checking your access…"
+              : access === "pending"
+                ? "Confirm your email and ask your administrator to approve this clinician account. Once approved, check again to open your records."
+                : err || "Could not verify access."}
+          </p>
+          <div className="row">
+            {access !== "checking" && (
+              <button
+                onClick={() => {
+                  setAccess("checking");
+                  B((n) => n + 1);
+                }}
+              >
+                Check again
+              </button>
+            )}
+            <button className="ghost" onClick={logout}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -487,7 +535,21 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           <details ref={userMenu}>
             <summary>
               <UserRound size={17} />
-              {demo ? "Doctor · Local demo" : "Clinician"}
+              {demo ? (
+                "Doctor · Local demo"
+              ) : (
+                <span
+                  title={email}
+                  style={{
+                    maxWidth: "16ch",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {email || "Clinician"}
+                </span>
+              )}
             </summary>
             <button onClick={() => go("Settings")}>Preferences</button>
             {logout && (
@@ -732,8 +794,8 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                   <hr />
                   {pendingForPerson && (
                     <p role="status">
-                      Cancel or wait for queued/processing visits before deleting
-                      this patient.
+                      Cancel or wait for queued/processing visits before
+                      deleting this patient.
                     </p>
                   )}
                   <button
