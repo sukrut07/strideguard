@@ -49,6 +49,7 @@ Central documentation directory for architecture, security, privacy, clinical bo
 | [research-report.md](research-report.md) | Separate 3D optical motion capture Extra Trees & neural benchmark evaluation (release blocked) |
 | [dataset-audit.md](dataset-audit.md) | Optical motion capture frame/subject audit across UI-PRMD and Zenodo TRC recordings |
 | [dataset-sources.md](dataset-sources.md) | Dataset source screening register and licensing boundaries |
+| [presence-pipeline.md](presence-pipeline.md) | Isolated orthogonal camera presence, posture, gait, and safety pipeline spec |
 | [retune.md](retune.md) | Multi-seed Conv3D/MLP tuning study showing unmet generalization gates |
 
 ## Planning & Governance

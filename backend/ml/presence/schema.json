@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://strideguard.org/schemas/camera-presence-schema.v1.json",
+  "title": "StrideGuard Research Camera Presence, Posture, Gait & Anomaly Record",
+  "description": "Research-only canonical annotation schema keeping biomechanical/mobility traits orthogonal to acute safety/threat risk tiers. Isolated from clinical workspace assessments per AGENTS.md. Never include or infer demographic labels.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "sample_id",
+    "source_dataset",
+    "dataset_license_tier",
+    "clinical_isolated",
+    "subject_hash",
+    "recording_id",
+    "split",
+    "camera_view",
+    "fps",
+    "bbox",
+    "canonical_skeleton_format",
+    "keypoints_33",
+    "biomechanical_features",
+    "sensor_context",
+    "targets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128
+    },
+    "source_dataset": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64
+    },
+    "dataset_license_tier": {
+      "type": "string",
+      "enum": [
+        "permissive_commercial",
+        "noncommercial_research_only",
+        "academic_agreement_required",
+        "synthetic_negative"
+      ]
+    },
+    "clinical_isolated": {
+      "const": true,
+      "description": "Must always be true; prevents experimental presence/anomaly outputs from writing clinical workspace assessments."
+    },
+    "subject_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16,64}$",
+      "description": "Pseudonymous SHA-256 prefix preserving participant-disjoint splits without PII or demographic attributes."
+    },
+    "recording_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 128
+    },
+    "split": {
+      "type": "string",
+      "enum": ["train", "validation", "test", "external"]
+    },
+    "camera_view": {
+      "type": "string",
+      "enum": [
+        "eye_level_frontal",
+        "eye_level_lateral",
+        "eye_level_oblique",
+        "elevated_overview"
+      ]
+    },
+    "fps": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 240
+    },
+    "bbox": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "Normalized [x, y, w, h] person bounding box in image coordinates."
+    },
+    "canonical_skeleton_format": {
+      "const": "mediapipe_33"
+    },
+    "keypoints_33": {
+      "type": "array",
+      "minItems": 33,
+      "maxItems": 33,
+      "items": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "type": "number"
+        }
+      },
+      "description": "Representative/latest frame 33 MediaPipe landmarks [x, y, z, visibility] with visibility=0 for unobserved joints."
+    },
+    "biomechanical_features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_seconds",
+        "micro_sway_variance",
+        "depth_non_planarity",
+        "shoulder_roll_deg",
+        "pelvic_obliquity_deg",
+        "shoulder_hip_divergence_deg",
+        "sagittal_trunk_lean_deg",
+        "forward_head_angle_deg",
+        "stance_ratio_lr",
+        "stride_length_ratio",
+        "mid_swing_clearance",
+        "hip_drop_velocity",
+        "peak_joint_jerk",
+        "post_impact_immobility_s"
+      ],
+      "properties": {
+        "window_seconds": { "type": "number", "minimum": 0 },
+        "micro_sway_variance": { "type": "number", "minimum": 0 },
+        "depth_non_planarity": { "type": "number", "minimum": 0 },
+        "shoulder_roll_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "pelvic_obliquity_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "shoulder_hip_divergence_deg": { "type": "number", "minimum": 0, "maximum": 180 },
+        "sagittal_trunk_lean_deg": { "type": "number", "minimum": 0, "maximum": 180 },
+        "forward_head_angle_deg": { "type": "number", "minimum": 0, "maximum": 180 },
+        "stance_ratio_lr": { "type": ["number", "null"], "minimum": 0 },
+        "stride_length_ratio": { "type": ["number", "null"], "minimum": 0 },
+        "mid_swing_clearance": { "type": ["number", "null"], "minimum": 0 },
+        "hip_drop_velocity": { "type": "number" },
+        "peak_joint_jerk": { "type": "number", "minimum": 0 },
+        "post_impact_immobility_s": { "type": "number", "minimum": 0 }
+      }
+    },
+    "sensor_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "carrying_load",
+        "assistive_aid",
+        "partial_lower_body_occluded",
+        "lighting_lux_band"
+      ],
+      "properties": {
+        "carrying_load": { "type": "boolean" },
+        "assistive_aid": { "type": "boolean" },
+        "partial_lower_body_occluded": { "type": "boolean" },
+        "lighting_lux_band": {
+          "type": "string",
+          "enum": ["low", "normal", "bright"]
+        }
+      }
+    },
+    "targets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "liveness",
+        "posture_profile",
+        "gait_profile",
+        "action_state",
+        "risk_tier"
+      ],
+      "properties": {
+        "liveness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["is_live", "liveness_score", "artifact_type"],
+          "properties": {
+            "is_live": { "type": "boolean" },
+            "liveness_score": { "type": "number", "minimum": 0, "maximum": 1 },
+            "artifact_type": {
+              "type": ["string", "null"],
+              "enum": [
+                null,
+                "printed_photo",
+                "mannequin",
+                "screen_replay",
+                "static_cutout"
+              ]
+            }
+          }
+        },
+        "posture_profile": {
+          "type": "string",
+          "enum": [
+            "neutral_upright",
+            "forward_stooped",
+            "lateral_tilt",
+            "shoulder_asymmetric",
+            "crouched_bending"
+          ]
+        },
+        "gait_profile": {
+          "type": "string",
+          "enum": [
+            "symmetrical",
+            "limping_asymmetric",
+            "shuffling_short_stride",
+            "freezing_pause",
+            "stationary"
+          ]
+        },
+        "action_state": {
+          "type": "string",
+          "enum": [
+            "standing_idle",
+            "normal_walk",
+            "normal_work_adl",
+            "fall_descent",
+            "fall_impact_ground",
+            "prolonged_inactivity",
+            "erratic_high_jerk",
+            "aggressive_interaction"
+          ]
+        },
+        "risk_tier": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "INFO_ERGONOMIC",
+            "ASSISTIVE_CHECK",
+            "HIGH_VERIFY",
+            "CRITICAL_ALERT"
+          ]
+        }
+      }
+    }
+  }
+}

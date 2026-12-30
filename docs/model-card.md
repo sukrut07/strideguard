@@ -13,3 +13,7 @@ Offline evaluation scores every row, including warm-up, with 100% coverage and z
 ## Separate optical marker experiment
 
 The [optical research report](research-report.md) documents a separate Extra Trees model, inputs, grouped evaluation and failed targets. The v2 camera model above remains unchanged.
+
+## Experimental presence, posture, gait & anomaly pipeline
+
+The [presence pipeline specification](presence-pipeline.md) documents an isolated 5-axis biomechanics and dataset-harmonization module under `backend/ml/presence/`, verified solely on synthetic kinematics and isolated from clinical scoring.
