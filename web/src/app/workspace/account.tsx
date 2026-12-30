@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileFields, readProfile, complete } from "./account-profile";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,15 +62,6 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
   if (active !== false) return <p role="status">Checking session…</p>;
   return <AccountForm signup={signup} />;
 }
-
-const fields = [
-  ["full_name", "Full name", "name"],
-  ["specialty", "Specialty or department", "organization-title"],
-  ["organization", "Hospital or clinic", "organization"],
-  ["country", "Country of practice", "country-name"],
-  ["licensing_body", "Licensing authority", "off"],
-  ["registration_number", "Registration or licence number", "off"],
-];
 
 export function AccountForm({
   signup = false,
@@ -156,15 +148,11 @@ export function AccountForm({
               setError("");
               if (create && password !== data.get("confirmation"))
                 return setError("The passwords do not match.");
-              const profile: Record<string, string> = {};
-              if (create) {
-                for (const [key, label] of fields) {
-                  if (!value(key))
-                    return setError("Enter your " + label.toLowerCase() + ".");
-                  profile[key] = value(key);
-                }
-                profile.profession = value("profession");
-              }
+              const profile = create
+                ? readProfile(Object.fromEntries(data))
+                : {};
+              if (create && !complete(profile))
+                return setError("Complete all profile fields.");
               setBusy(true);
               try {
                 // Self-reported details only. Access is granted by the backend's clinician check.
@@ -224,41 +212,15 @@ export function AccountForm({
                 {googleBusy ? "Opening Google…" : "Continue with Google"}
               </button>
               {googleError && <p role="alert">{googleError}</p>}
+              {create && (
+                <p>
+                  With Google, complete your profile on your first workspace
+                  visit.
+                </p>
+              )}
               <div className="email-divider">or use your email</div>
             </>
-            {create && (
-              <fieldset>
-                <legend>Professional details</legend>
-                <label>
-                  Profession
-                  <select name="profession" required defaultValue="">
-                    <option disabled value="">
-                      Select profession
-                    </option>
-                    {[
-                      "Doctor",
-                      "Physiotherapist",
-                      "Occupational therapist",
-                      "Nurse",
-                      "Other clinician",
-                    ].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                {fields.map(([name, label, auto]) => (
-                  <label key={name}>
-                    {label}
-                    <input
-                      name={name}
-                      autoComplete={auto}
-                      required
-                      maxLength={100}
-                    />
-                  </label>
-                ))}
-              </fieldset>
-            )}
+            {create && <ProfileFields />}
             <label>
               Work email
               <span className="access-password">

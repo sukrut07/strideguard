@@ -7,7 +7,15 @@ export async function workspaceSession(page) {
         refresh_token: "fake-refresh",
         expires_in: 3600,
         token_type: "bearer",
-        user: { id: "fictional", email: "fictional@example.org" },
+        user: {
+          user_metadata: {
+            profession: "Personal use",
+            full_name: "Test User",
+            country: "India",
+          },
+          id: "fictional",
+          email: "fictional@example.org",
+        },
       },
     }),
   );

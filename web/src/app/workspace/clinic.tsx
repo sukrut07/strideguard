@@ -3,6 +3,7 @@ import { Inbox, Portal, Guided } from "./guided";
 import { Intake, Profile, Examples } from "./mobility";
 import "@fontsource-variable/inter/index.css";
 import type { Session } from "@supabase/supabase-js";
+import { AccountProfile, complete } from "./account-profile";
 import { AccountForm } from "./account";
 import Image from "next/image";
 import { useRef, useState, useEffect, useMemo } from "react";
@@ -49,7 +50,9 @@ const Report = dynamic(() => import("./report"), {
   loading: () => <p role="status">Opening evidence…</p>,
 });
 
-export default function Clinic() {
+export default function Clinic({
+  profileOnly = false,
+}: { profileOnly?: boolean } = {}) {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null),
     [authReady, setAuthReady] = useState(!cloud),
@@ -93,6 +96,16 @@ export default function Clinic() {
       msg("Session ended. Sign in again.");
       void cloud?.auth.signOut({ scope: "local" });
     };
+    if (profileOnly || !complete(session.user.user_metadata)) {
+      return (
+        <AccountProfile
+          key={session.user.id}
+          user={session.user}
+          logout={logout}
+          required={!profileOnly}
+        />
+      );
+    }
     return (
       <Portal
         key={session.user.id}
@@ -144,6 +157,7 @@ const branches = [
     label: "Tools",
     children: [
       destination("AI Assistant", MessagesSquare),
+      ...(!demo ? [destination("Profile", UserRound)] : []),
       destination("Settings", Settings),
       destination("Methodology", BookOpen),
     ],
@@ -152,7 +166,7 @@ const branches = [
 const destinations = branches.flatMap((group) => group.children);
 const routes = destinations
   .map((item) => item.value)
-  .filter((value) => value !== "Methodology");
+  .filter((value) => value !== "Methodology" && value !== "Profile");
 const parentRoute: Record<string, string> = {
   Patient: "Patients",
   "Register patient": "Patients",
@@ -405,7 +419,11 @@ function Workspace({
           defaultOpen={[0, 1, 2]}
           activeValue={activeRoute}
           onSelect={(value: string) =>
-            value === "Methodology" ? router.push("/methodology") : go(value)
+            value === "Methodology"
+              ? router.push("/methodology")
+              : value === "Profile"
+                ? router.push("/profile")
+                : go(value)
           }
           color="var(--text)"
           accentColor="var(--a)"
@@ -532,6 +550,9 @@ function Workspace({
                 </span>
               )}
             </summary>
+            {!demo && (
+              <button onClick={() => router.push("/profile")}>Profile</button>
+            )}
             <button onClick={() => go("Settings")}>Preferences</button>
             {logout && (
               <button

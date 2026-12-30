@@ -20,6 +20,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
         disallow: [
           "/workspace",
+          "/profile",
           "/live",
           "/companion",
           "/api/",

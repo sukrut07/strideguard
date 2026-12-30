@@ -12,7 +12,15 @@ const { chromium } = require("playwright");
           refresh_token: "refresh",
           expires_in: 3600,
           token_type: "bearer",
-          user: { id: user, email: user + "@example.org" },
+          user: {
+            user_metadata: {
+              profession: "Personal use",
+              full_name: "Test User",
+              country: "India",
+            },
+            id: user,
+            email: user + "@example.org",
+          },
         },
       }),
     );

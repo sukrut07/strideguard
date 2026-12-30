@@ -154,6 +154,7 @@ export function Portal({
             Switch workspace
           </button>
         )}
+        {token && <Link href="/profile">Profile</Link>}
         <button className="ghost" onClick={logout}>
           Sign out
         </button>
