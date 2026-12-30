@@ -11,27 +11,28 @@ import {
   CalendarDays,
   ArrowUpRight,
   CheckCircle2,
-  ChartColumn,
+  MessagesSquare,
 } from "lucide-react";
 import { useState } from "react";
 import { demo, type Visit, type Patient } from "./api";
 
-function series(items: { created_at: string }[], days: number) {
-  const end = new Date();
+function series(items: { created_at: string }[], days: number, end: Date) {
+  const counts = new Map<number, number>();
+  for (const item of items) {
+    const day = new Date(item.created_at).setHours(0, 0, 0, 0);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const format = new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+  });
   return Array.from({ length: days }, (_, i) => {
     const date = new Date(
       end.getFullYear(),
       end.getMonth(),
       end.getDate() - days + i + 1,
     );
-    const next = new Date(date);
-    next.setDate(date.getDate() + 1);
-    return {
-      label: date.toLocaleDateString("en", { month: "short", day: "numeric" }),
-      count: items.filter(
-        (v) => new Date(v.created_at) >= date && new Date(v.created_at) < next,
-      ).length,
-    };
+    return { label: format.format(date), count: counts.get(+date) ?? 0 };
   });
 }
 
@@ -54,9 +55,11 @@ export default function Overview({
 }) {
   const [days, set] = useState(7);
   const [all, expand] = useState(false);
-  const patients = series(people, days),
-    assessments = series(visits, days);
+  const end = new Date();
+  const patients = series(people, days, end),
+    assessments = series(visits, days, end);
   const max = Math.max(1, ...patients.concat(assessments).map((d) => d.count));
+  const emptyPeriod = !patients.concat(assessments).some((d) => d.count);
   const sample = demo && visits.find((v) => v.status === "pose only");
   const labels = new Map(people.map((p) => [p.id, p.label]));
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
@@ -66,6 +69,16 @@ export default function Overview({
   const follow = visits
     .filter((v) => v.follow_up && v.reviewed)
     .sort((a, b) => a.follow_up!.localeCompare(b.follow_up!));
+  const scheduled = new Set(follow.map((v) => v.follow_up));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(end.getFullYear(), end.getMonth(), end.getDate() + i);
+    const key = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+    return { date, key };
+  });
   const reviewed = visits.filter((v) => v.reviewed).length;
   const failed = visits.filter((v) =>
     ["rejected", "failed", "cancelled"].includes(v.status),
@@ -163,6 +176,30 @@ export default function Overview({
           </button>
         </div>
       </div>
+      <div className="pulse-focus">
+        <div>
+          <strong>
+            {queue.length
+              ? queue.length + " awaiting review"
+              : running.length
+                ? running.length + " processing"
+                : people.length
+                  ? "Review queue clear"
+                  : "Welcome to StrideGuard"}
+          </strong>
+          <small>
+            {follow.length
+              ? "Earliest scheduled follow-up · " + follow[0].follow_up
+              : people.length
+                ? "No follow-ups scheduled"
+                : "Register a fictional patient or explore camera setup with the assistant."}
+          </small>
+        </div>
+        <button className="ghost" onClick={() => go("AI Assistant")}>
+          <MessagesSquare size={18} />
+          Ask AI Assistant
+        </button>
+      </div>
       <div className="pulse-stats">
         {cards.map(({ name, value, Icon, route, hint }) => (
           <button key={name} className="ghost" onClick={() => go(route)}>
@@ -176,7 +213,10 @@ export default function Overview({
       <div className="pulse-grid">
         <div className="dashcard">
           <div className="pulse-head">
-            <h3>Activity</h3>
+            <h3>
+              <Activity size={19} />
+              Activity
+            </h3>
             <div className="pulse-period">
               <AnimatedSelect
                 aria-label="Activity period"
@@ -198,43 +238,36 @@ export default function Overview({
             <span>
               Assessments · {assessments.reduce((n, d) => n + d.count, 0)}
             </span>
-          </div>
-          {patients.concat(assessments).some((d) => d.count) ? (
-            <>
-              {" "}
+          </div>{" "}
+          <div
+            className={emptyPeriod ? "bars zero-period" : "bars"}
+            role="img"
+            aria-label={`Daily activity over ${days} days: ${patients.reduce((s, d) => s + d.count, 0)} patients and ${assessments.reduce((s, d) => s + d.count, 0)} assessments. Expand Daily activity table below for exact counts.`}
+          >
+            {assessments.map((d, i) => (
               <div
-                className="bars"
-                role="img"
-                aria-label={`Daily activity over ${days} days: ${patients.reduce((s, d) => s + d.count, 0)} patients and ${assessments.reduce((s, d) => s + d.count, 0)} assessments. Expand Daily activity table below for exact counts.`}
+                key={d.label}
+                data-tip={
+                  d.label +
+                  " · " +
+                  patients[i].count +
+                  " patients / " +
+                  d.count +
+                  " assessments"
+                }
               >
-                {assessments.map((d, i) => (
-                  <div
-                    key={d.label}
-                    data-tip={
-                      d.label +
-                      " · " +
-                      patients[i].count +
-                      " patients / " +
-                      d.count +
-                      " assessments"
-                    }
-                  >
-                    <i
-                      style={{ height: (patients[i].count / max) * 100 + "%" }}
-                    />
-                    <i style={{ height: (d.count / max) * 100 + "%" }} />
-                  </div>
-                ))}
+                <i style={{ height: (patients[i].count / max) * 100 + "%" }} />
+                <i style={{ height: (d.count / max) * 100 + "%" }} />
               </div>
-              <div className="axis">
-                <span>{assessments[0].label}</span>
-                <span>{assessments[Math.floor(days / 2)].label}</span>
-                <span>{assessments.at(-1)?.label}</span>
-              </div>
-            </>
-          ) : (
-            <div className="pulse-empty">
-              <ChartColumn />
+            ))}
+          </div>
+          <div className="axis">
+            <span>{assessments[0].label}</span>
+            <span>{assessments[Math.floor(days / 2)].label}</span>
+            <span>{assessments.at(-1)?.label}</span>
+          </div>
+          {emptyPeriod && (
+            <div className="row">
               No activity in the last {days} days.
               <button
                 className="ghost"
@@ -248,7 +281,32 @@ export default function Overview({
           )}
         </div>
         <div className="dashcard">
-          <h3>Follow-up calendar</h3>
+          <div className="pulse-head">
+            <h3>Follow-up calendar</h3>
+            <span className="pulse-month">
+              {end.toLocaleDateString("en", {
+                month: "short",
+                year: "numeric",
+              })}
+            </span>
+          </div>
+          <div className="pulse-week">
+            {week.map(({ date, key }, i) => (
+              <time
+                key={key}
+                dateTime={key}
+                aria-current={i === 0 ? "date" : undefined}
+                data-booked={scheduled.has(key)}
+                aria-label={
+                  date.toDateString() +
+                  (scheduled.has(key) ? ", follow-up scheduled" : "")
+                }
+              >
+                {date.toLocaleDateString("en", { weekday: "short" })}
+                <strong>{date.getDate()}</strong>
+              </time>
+            ))}
+          </div>
           {follow.length ? (
             <>
               {follow.slice(0, all ? undefined : 4).map((v) => row(v, true))}
@@ -268,7 +326,10 @@ export default function Overview({
         </div>
         <div className="dashcard">
           <div className="pulse-head">
-            <h3>Recent assessments</h3>
+            <h3>
+              <History size={19} />
+              Recent assessments
+            </h3>
             <button className="ghost" onClick={() => go("Assessment History")}>
               View history
             </button>
@@ -280,7 +341,10 @@ export default function Overview({
           )}
         </div>
         <div className="dashcard">
-          <h3>Review queue</h3>
+          <h3>
+            <ClipboardCheck size={19} />
+            Review queue
+          </h3>
           {queue.length ? (
             queue.slice(0, 3).map((v) => row(v))
           ) : (

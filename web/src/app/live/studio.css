@@ -848,3 +848,74 @@ main.wrap:has(.desk) {
   .studio .desk .feedline,.studio .desk .guidance {font-size:13px;padding:8px}
   .spark .live-records nav[aria-label="Breadcrumb"] {display:none}
 }
+#assistant [role="log"] {max-height:24vh;overflow:auto;overflow-wrap:anywhere;padding:12px;background:#788aff10;border-radius:14px}
+#assistant .question {background:#788aff30;padding:9px 14px;border-radius:14px 14px 2px 14px;width:fit-content;margin-left:auto}
+#assistant small {display:block;color:var(--muted);margin:8px 0}
+#assistant form {display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}
+#assistant label {min-width:0;flex:1 1 160px}
+#assistant input {width:100%;min-width:0}
+
+.studio .desk.expanded-desk {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  padding: 10px 14px;
+  overflow: auto;
+  background-color: var(--bg);
+}
+body:has(.expanded-desk) {overflow:hidden}
+@media (min-width: 1001px) {
+  .studio .desk.expanded-desk {
+    display: flex;
+    flex-direction: column;
+  }
+  .studio .expanded-desk .workbench {
+    flex: 1;
+    min-height: 360px;
+    grid-template-rows: minmax(0,1fr);
+  }
+  .studio .expanded-desk .workbench > :is(.monitor,.feed) {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow: auto;
+  }
+  .studio .expanded-desk .feed {display:flex;flex-direction:column}
+  .studio .expanded-desk .feed > * {flex:none}
+  .studio .expanded-desk .feed .camera-stage {
+    height:auto;
+    min-height:0;
+    flex:1 0 180px;
+  }
+  .studio .studio-head .row {margin:0;gap:6px}
+  .studio .desk .studio-head .row > button {padding:8px 12px;font-size:13px}
+}
+.studio .session-steps {display:flex;gap:5px;margin:0 14px 14px}
+.studio .session-steps span {flex:1;height:5px;border-radius:4px;background:var(--border)}
+.studio .session-steps [data-done=true] {background:var(--a)}
+.studio .feedline b {display:inline-flex;align-items:center;gap:7px;font-size:12px;text-transform:uppercase}
+.studio .feedline b::before {content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+@media screen and (forced-colors:none) {
+  html:not(.contrast) .clinic.spark .records.live-records,
+  html:not(.contrast) .studio .desk.expanded-desk {
+    background: url("/medical-lines.svg") center top / clamp(420px,48vw,680px) auto,var(--bg);
+  }
+  html:not(.contrast) .studio .feedline b[data-stage=DEGRADED] {
+    color:#ffca78;
+  }
+  html.light:not(.contrast) .studio .feedline b[data-stage=DEGRADED] {color:#884000}
+  html:not(.contrast) .studio .desk .action-count,
+  html:not(.contrast) .studio .desk .upcoming,
+  html:not(.contrast) .studio .desk .screen-toggle {
+    background:#aed2ff;
+    color:#12283a;
+    border-radius:14px;
+    padding:9px 13px;
+  }
+  html:not(.contrast) .studio .desk .action-count {background:#9de9d6}
+  html:not(.contrast) .studio .desk .upcoming {background:#d7c7ff}
+  html:not(.contrast) .studio .desk :is(.action-count,.upcoming) :is(small,span,strong) {color:inherit}
+}

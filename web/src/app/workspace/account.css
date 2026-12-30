@@ -280,7 +280,7 @@ section.clinician-access {
 }
 
 @media screen and (forced-colors: none) {
-  html:not(.contrast) body:has(.clinician-access fieldset) {
+  html:not(.contrast) body:has(.clinician-access) {
     background:
       url("/medical-lines.svg") center top / clamp(420px, 48vw, 680px) auto,
       radial-gradient(ellipse at top left, color-mix(in srgb, var(--a) 14%, transparent), transparent 65%),

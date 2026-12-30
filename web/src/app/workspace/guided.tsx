@@ -1,6 +1,5 @@
 "use client";
-import { Catalog as ExerciseMenu } from "./catalog";
-import { Research } from "./research";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import {
@@ -17,6 +16,8 @@ import { client, type Requester, type Visit, type Patient } from "./api";
 import { Studio, library, type Step, type Camera, type Action } from "./studio";
 import "./guided.css";
 
+const ExerciseMenu = dynamic(() => import("./catalog").then((m) => m.Catalog));
+const Research = dynamic(() => import("./research").then((m) => m.Research));
 const roles = {
   clinical: [
     "Healthcare professional",

@@ -80,7 +80,7 @@ function explain(
       " Begin at the tone. For the separate three-metre TUG use New assessment in the clinical workspace."
     );
   if (tool === "privacy")
-    return "This preview uses video only. No camera frames are saved or sent to the assistant. Questions go to local Ollama. Stop the camera before leaving.";
+    return "This preview uses video only. No camera frames are saved or sent to the assistant. Hosted questions stay in this browser. Demo questions can go to local Ollama. Stop the camera before leaving.";
   if (tool === "unsupported")
     return "I can help with framing, tracking, joint angles and assessment setup. I cannot diagnose a condition or predict a fall.";
   if (!r) return "Start the camera to check live measurements.";
@@ -105,15 +105,22 @@ function explain(
     );
   return r.advice;
 }
-export default function Studio({ assistant }: { assistant: boolean }) {
+export default function Studio({
+  assistant,
+  navigate,
+}: {
+  assistant: boolean;
+  navigate: (route: string) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const [active, start] = useState(false),
     [mirror, flip] = useState(true),
     [reading, show] = useState<Reading>(),
     [error, fail] = useState(""),
-    [tool, choose] = useState<Tool>("framing"),
-    [agent, label] = useState(""),
+    [chat, append] = useState<
+      { question: string; answer: string; source: string }[]
+    >([]),
     [busy, wait] = useState(false);
   const [mode, setMode] = useState<Mode>("Mobility review"),
     [task, pick] = useState<Task>("chair"),
@@ -204,9 +211,11 @@ export default function Studio({ assistant }: { assistant: boolean }) {
     });
   });
   useEffect(() => {
-    const fullChange = () => setFull(!!document.fullscreenElement);
+    const fullChange = () =>
+      setFull(document.fullscreenElement === root.current);
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (!document.fullscreenElement) setFull(false);
         expand(false);
         configure(false);
       }
@@ -314,6 +323,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
     };
   }, [active, device, speed, generation]);
   function scrollToReport() {
+    setFull(false);
     if (document.fullscreenElement) void document.exitFullscreen();
     const reduce =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
@@ -364,6 +374,62 @@ export default function Studio({ assistant }: { assistant: boolean }) {
 
   const r = reading;
   const feet = [27, 28, 29, 30, 31, 32].every((i) => reliable(r?.points[i]));
+  async function ask(question: string, preset?: Tool, custom?: string) {
+    if (!question || busy) return;
+    let tool: Tool = preset ?? "unsupported";
+    let source = "Browser guide";
+    if (!preset && demo) {
+      wait(true);
+      try {
+        const result = await client("")<{ tool: Tool; model: string }>(
+          "/coach",
+          "POST",
+          { question },
+        );
+        tool = result.tool;
+        source = result.model;
+      } catch {
+        source = "Local AI unavailable · Browser guide";
+      } finally {
+        wait(false);
+      }
+    }
+    if (!preset && source.includes("Browser guide")) {
+      const topics: [RegExp, Tool][] = [
+        [
+          /diagnos|risk|disease|treat|pain|safe|fall|medic|predict/i,
+          "unsupported",
+        ],
+        [/privacy|save|store|upload|record/i, "privacy"],
+        [/compare|comparison|side/i, "comparison"],
+        [/result|trial|report/i, "results"],
+        [/angle|knee|tilt/i, "angles"],
+        [/track|coverage|landmark|quality/i, "tracking"],
+        [/setup|start|protocol|tug|action/i, "protocol"],
+        [/camera|frame|position|visible|detect/i, "framing"],
+      ];
+      tool =
+        topics.find(([pattern]) => pattern.test(question))?.[1] ??
+        "unsupported";
+    }
+    const answer =
+      custom ??
+      (tool === "framing" && !reading
+        ? "Place the camera on a stable surface with your full body and both feet in view. Enable the camera to check framing."
+        : explain(tool, reading, rows, task));
+    append((prev) => [
+      ...prev.slice(-19),
+      { question, answer, source: source + " · " + tool },
+    ]);
+  }
+  useEffect(() => {
+    const log = root.current?.querySelector('[role="log"]');
+    if (log) log.scrollTop = log.scrollHeight;
+    if (tab === "Assistant")
+      root.current
+        ?.querySelector("#assistant")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [chat, tab]);
   const stats = {
     Landmarks: r ? r.visible + " / 33" : undefined,
     Inference: r?.rate ? r.rate + " fps" : undefined,
@@ -376,13 +442,27 @@ export default function Studio({ assistant }: { assistant: boolean }) {
   };
   return (
     <section className="studio">
-      <div className={"desk no-print" + (focus ? " focused" : "")} ref={root}>
+      <div
+        className={
+          "desk no-print" +
+          (focus ? " focused" : "") +
+          (full ? " expanded-desk" : "")
+        }
+        ref={root}
+      >
         <div className="studio-head">
           <div>
             <h1>Live detection</h1>
           </div>
           <div className="row">
             <MobileTools timed={timed} />
+            <button
+              onClick={() =>
+                navigate(assistant ? "Live Detection" : "AI Assistant")
+              }
+            >
+              {assistant ? "Return to tracking" : "Ask AI Assistant"}
+            </button>
             <button
               className="ghost"
               hidden={!focus && tab === "Actions"}
@@ -402,26 +482,36 @@ export default function Studio({ assistant }: { assistant: boolean }) {
               {focus ? "Show panel" : "Focus mode"}
             </button>
             <button
-              className="ghost"
+              className="ghost screen-toggle"
               aria-label={full ? "Exit fullscreen" : "Fullscreen"}
               onClick={async () => {
+                if (full) {
+                  if (document.fullscreenElement === root.current)
+                    await document.exitFullscreen();
+                  else setFull(false);
+                  return;
+                }
                 try {
-                  if (full) await document.exitFullscreen();
-                  else await root.current!.requestFullscreen();
+                  await root.current!.requestFullscreen();
                 } catch {
-                  expand(true);
-                  fail("Fullscreen unavailable. Focus mode enabled.");
+                  // Keep both camera and controls available when native fullscreen is blocked.
+                  setFull(true);
                 }
               }}
             >
-              {full ? <Minimize /> : <Maximize />}
+              {full ? <Minimize size={17} /> : <Maximize size={17} />}
+              {full ? "Exit fullscreen" : "Fullscreen"}
             </button>
           </div>
         </div>
         <div className={focus ? "workbench" : "workbench guided"}>
           <div className="feed">
             <div className="feedline">
-              <b role="status">{state.replaceAll("_", " ")}</b>
+              <b role="status" data-stage={state}>
+                {state === "DEGRADED"
+                  ? "Limited tracking"
+                  : state.replaceAll("_", " ")}
+              </b>
               <span>
                 {timed
                   ? remaining > seconds
@@ -714,6 +804,11 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                   )}
                 </aside>
               </details>
+              <div className="session-steps" aria-hidden="true">
+                {plan.map((id) => (
+                  <span key={id} data-done={completed.has(id)} />
+                ))}
+              </div>
               <div className="tabstrip">
                 {[
                   "Overview",
@@ -726,7 +821,11 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                   <button
                     key={t}
                     aria-pressed={tab === t}
-                    onClick={() => visit(t)}
+                    onClick={() =>
+                      t === "Assistant" && !assistant
+                        ? navigate("AI Assistant")
+                        : visit(t)
+                    }
                   >
                     {t}
                   </button>
@@ -941,120 +1040,107 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 )}
                 {tab === "Assistant" && (
                   <div id="assistant">
-                    <h2>Local assistant</h2>
-                    {[
-                      "Are both feet visible?",
-                      "How well am I being tracked?",
-                      "What are the current knee angles?",
-                      "Why is tracking unreliable?",
-                      "How do I position the camera?",
-                      "Explain this movement phase.",
-                      "What does this measurement mean?",
-                    ].map((q, i) => (
-                      <button
-                        className="ghost prompt"
-                        key={q}
-                        onClick={() => {
-                          choose(
-                            i === 1
-                              ? "tracking"
-                              : i === 2
-                                ? "angles"
-                                : "framing",
-                          );
-                          label(
-                            i === 0
-                              ? !r
-                                ? "Waiting for video"
-                                : feet
-                                  ? "Both heels, ankles and toes are visible."
-                                  : "Move the camera back to include both feet."
-                              : i === 5
-                                ? r
-                                  ? tasks[task][0] +
-                                    " · " +
-                                    posture(task, r) +
-                                    ". " +
-                                    tasks[task][1]
-                                  : "Waiting for video"
-                                : i === 6
-                                  ? "Coverage measures usable frames, not clinical accuracy."
-                                  : "Local check",
-                          );
-                        }}
-                      >
-                        {q}
+                    <h2>AI Assistant</h2>
+                    <p>
+                      {demo ? "Local AI" : "On-device guide · preset answers"} ·{" "}
+                      {tasks[task][0]} ·{" "}
+                      {r ? "Camera active" : "No live readings"}
+                    </p>
+                    <div role="log" aria-label="Session chat">
+                      {!chat.length && (
+                        <p>
+                          Ask about camera setup, joint angles or your latest
+                          trial. I can’t diagnose conditions or assess risk.
+                        </p>
+                      )}
+                      {chat.map(({ question, source, answer }, i) => (
+                        <div key={i}>
+                          <p className="question">{question}</p>
+                          <p>{answer}</p>
+                          <small>{source}</small>
+                        </div>
+                      ))}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const form = e.currentTarget;
+                        void ask(
+                          String(new FormData(form).get("question")).trim(),
+                        );
+                        form.reset();
+                      }}
+                    >
+                      <label>
+                        Ask about this session
+                        <input
+                          required
+                          maxLength={240}
+                          name="question"
+                          placeholder="How well am I being tracked?"
+                        />
+                      </label>
+                      <button disabled={busy}>
+                        {busy ? "Checking…" : demo ? "Ask local AI" : "Ask"}
                       </button>
-                    ))}{" "}
+                    </form>
+                    <small>
+                      Leave out personal information. Answers reflect the moment
+                      you ask.
+                    </small>
                     <div className="row">
                       {tools.slice(0, 7).map((t) => (
                         <button
                           key={t}
-                          className={
-                            tool === t ? "capitalize" : "ghost capitalize"
-                          }
-                          onClick={() => {
-                            choose(t);
-                            label("");
-                          }}
+                          disabled={busy}
+                          className="ghost capitalize"
+                          onClick={() => ask(t, t)}
                         >
                           {t}
                         </button>
                       ))}
-                    </div>
-                    {demo ? (
-                      <form
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          const question = String(
-                            new FormData(e.currentTarget).get("question"),
-                          ).trim();
-                          if (!question) return;
-                          wait(true);
-                          try {
-                            const result = await client("")<{
-                              tool: Tool;
-                              model: string;
-                            }>("/coach", "POST", { question });
-                            choose(result.tool);
-                            label(result.model + " · " + result.tool);
-                          } catch (err) {
-                            choose("framing");
-                            label("Offline · " + String(err));
-                          } finally {
-                            wait(false);
-                          }
-                        }}
+                      <button
+                        className="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          ask(
+                            "Are both feet visible?",
+                            "framing",
+                            !r
+                              ? "Waiting for video"
+                              : feet
+                                ? "Both heels, ankles and toes are visible."
+                                : "Move the camera back to include both feet.",
+                          )
+                        }
                       >
-                        <label>
-                          Ask about this session
-                          <input
-                            required
-                            maxLength={240}
-                            name="question"
-                            placeholder="How well am I being tracked?"
-                          />
-                        </label>
-                        <button disabled={busy}>
-                          {busy ? "Checking…" : "Ask local AI"}
+                        Are both feet visible?
+                      </button>
+                      <button
+                        className="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          ask(
+                            "Explain this movement phase.",
+                            "protocol",
+                            r
+                              ? posture(task, r) + " · " + tasks[task][1]
+                              : "Waiting for video",
+                          )
+                        }
+                      >
+                        Explain this movement phase.
+                      </button>
+                      {chat.length > 0 && (
+                        <button
+                          className="ghost"
+                          disabled={busy}
+                          onClick={() => append([])}
+                        >
+                          Clear chat
                         </button>
-                      </form>
-                    ) : (
-                      <p>
-                        Local AI offline in hosted mode. Choose a question above
-                        for on-device guidance.
-                      </p>
-                    )}{" "}
-                    <p role="status" className="accent">
-                      {agent}
-                    </p>
-                    {tool !== "framing" || agent ? (
-                      <p>{explain(tool, reading, rows, task)}</p>
-                    ) : null}
-                    <p>
-                      Ask about your last trial, tracking or side comparison.
-                      Leave out personal information.
-                    </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

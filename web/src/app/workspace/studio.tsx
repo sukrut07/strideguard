@@ -3,7 +3,8 @@ import { useEffect, useState, useRef } from "react";
 import { Counter, tasks, SingleArmCounter, type Task } from "../live/engine";
 import { monitor, type Reading } from "./detector";
 import type { Requester } from "./api";
-import { Pair } from "./pair";
+import dynamic from "next/dynamic";
+const Pair = dynamic(() => import("./pair").then((m) => m.Pair));
 export const library = {
   ...tasks,
   rightArm: [

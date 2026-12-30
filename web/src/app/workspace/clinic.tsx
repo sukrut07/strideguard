@@ -43,6 +43,7 @@ import {
   type Visit,
 } from "./api";
 
+const Methodology = dynamic(() => import("./methodology"));
 const Capture = dynamic(() => import("./capture"), {
   loading: () => <p role="status">Preparing capture…</p>,
 });
@@ -126,6 +127,7 @@ export default function Clinic({
   return <AccountForm notice={message} />;
 }
 
+const focusRoutes = ["Live Detection", "AI Assistant", "Guided", "Capture"];
 const Live = dynamic(() => import("../live/live"), {
   loading: () => <p role="status">Loading live tools…</p>,
 });
@@ -166,7 +168,7 @@ const branches = [
 const destinations = branches.flatMap((group) => group.children);
 const routes = destinations
   .map((item) => item.value)
-  .filter((value) => value !== "Methodology" && value !== "Profile");
+  .filter((value) => value !== "Profile");
 const parentRoute: Record<string, string> = {
   Patient: "Patients",
   "Register patient": "Patients",
@@ -188,8 +190,8 @@ function Workspace({
   logout?: () => void;
 }) {
   const [access, setAccess] = useState<
-    "checking" | "approved" | "pending" | "error"
-  >(demo ? "approved" : "checking");
+    "initial" | "checking" | "approved" | "pending" | "error"
+  >(demo ? "approved" : "initial");
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
     [visits, V] = useState<Visit[]>([]),
@@ -281,6 +283,7 @@ function Workspace({
   const router = useRouter();
   const activeRoute = parentRoute[mode] ?? mode;
   const [collapsed, toggle] = useState(false);
+  const immersive = focusRoutes.includes(mode);
   const palette = useRef<HTMLDialogElement>(null);
   const userMenu = useRef<HTMLDetailsElement>(null);
 
@@ -290,6 +293,11 @@ function Workspace({
       const modeName = name.replaceAll("-", " ");
       const detail = ["Guided", "Capture", "Patient", "Report"].includes(
         modeName,
+      );
+      toggle(
+        narrow.matches ||
+          focusRoutes.includes(modeName) ||
+          localStorage["sg.sidebar"] === "closed",
       );
       M(
         detail ||
@@ -324,12 +332,15 @@ function Workspace({
     }
     const narrow = window.matchMedia("(max-width: 1000px)");
     const adapt = () =>
-      toggle(narrow.matches || localStorage["sg.sidebar"] === "closed");
+      toggle(
+        narrow.matches ||
+          focusRoutes.includes(
+            location.hash.slice(1).split("/")[0].replaceAll("-", " "),
+          ) ||
+          localStorage["sg.sidebar"] === "closed",
+      );
     narrow.addEventListener("change", adapt);
-    queueMicrotask(() => {
-      adapt();
-      sync();
-    });
+    queueMicrotask(sync);
     window.addEventListener("hashchange", sync);
     window.addEventListener("keydown", shortcut);
     document.addEventListener("pointerdown", closeUserMenu);
@@ -377,7 +388,11 @@ function Workspace({
           : visits;
 
   function go(nextMode: string, id = "", report = "") {
-    if (window.matchMedia("(max-width: 1000px)").matches) toggle(true);
+    toggle(
+      window.matchMedia("(max-width: 1000px)").matches ||
+        focusRoutes.includes(nextMode) ||
+        localStorage["sg.sidebar"] === "closed",
+    );
     palette.current?.close();
     if (userMenu.current) userMenu.current.open = false;
     window.history.pushState(
@@ -398,7 +413,8 @@ function Workspace({
     go("Report", v.patient, v.id);
   }
 
-  if (access !== "approved") {
+  // Portal has verified clinical access. Show navigation while records load.
+  if (access !== "approved" && access !== "initial") {
     return (
       <section className="narrow workspace-access">
         <small>StrideGuard / Clinicians</small>
@@ -445,11 +461,7 @@ function Workspace({
           defaultOpen={[0, 1, 2]}
           activeValue={activeRoute}
           onSelect={(value: string) =>
-            value === "Methodology"
-              ? router.push("/methodology")
-              : value === "Profile"
-                ? router.push("/profile")
-                : go(value)
+            value === "Profile" ? router.push("/profile") : go(value)
           }
           color="var(--text)"
           accentColor="var(--a)"
@@ -470,7 +482,10 @@ function Workspace({
             aria-controls="workspace-rail"
             title={collapsed ? "Show sidebar" : "Hide sidebar"}
             onClick={() => {
-              if (window.matchMedia("(min-width: 1001px)").matches)
+              if (
+                !immersive &&
+                window.matchMedia("(min-width: 1001px)").matches
+              )
                 localStorage["sg.sidebar"] = collapsed ? "open" : "closed";
               toggle(!collapsed);
             }}
@@ -623,8 +638,10 @@ function Workspace({
             </button>
           </div>
         )}
-        {live ? (
-          <Live assistant={mode === "AI Assistant"} />
+        {mode === "Methodology" ? (
+          <Methodology />
+        ) : live ? (
+          <Live assistant={mode === "AI Assistant"} navigate={go} />
         ) : loading ? (
           <p role="status">Loading records…</p>
         ) : person ? (
