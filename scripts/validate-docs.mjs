@@ -28,7 +28,15 @@ function walkMarkdown(dir, out = []) {
 }
 
 const files = [];
-for (const rootFile of ["README.md", "CONTRIBUTING.md", "SECURITY.md"]) {
+for (const rootFile of [
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "web/README.md",
+  "backend/README.md",
+  "scripts/README.md",
+  "supabase/README.md",
+]) {
   const full = path.join(ROOT, rootFile);
   if (fs.existsSync(full)) files.push(full);
 }

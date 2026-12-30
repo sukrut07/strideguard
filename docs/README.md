@@ -15,6 +15,7 @@ Central documentation directory for architecture, security, privacy, clinical bo
 | [operations.md](operations.md) | Service boundaries, explicit demo gates, clinician verification, job manager, and release checklist |
 | [workbench.md](workbench.md) | Clinician UI & live camera workflows, controls, retry handling, and keyboard shortcuts |
 | [measurements.md](measurements.md) | TUG phases, PyAV rotation/luminance guards, live heuristics, CDC chair stand bands, and safety rules |
+| [camera-capture-guide.md](camera-capture-guide.md) | 5 m walkway protocol, ASIS tripod leveling, dual-view angles, FPS/shutter matrix, and troubleshooting |
 
 ## Security, Privacy & Clinical Safety
 
