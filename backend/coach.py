@@ -75,6 +75,8 @@ def choose_tool(question: str) -> dict:
                 "source": "deterministic-rule",
             }
     model = os.getenv("OLLAMA_MODEL", MODEL).strip() or MODEL
+    if os.getenv("VERCEL") and _ollama_endpoint() == DEFAULT_OLLAMA_URL:
+        return _fallback(question)
     payload = {
         "model": model,
         "stream": False,
@@ -112,6 +114,10 @@ Return JSON with key tool.""",
     except (httpx.HTTPError, KeyError, ValueError, TypeError):
         pass
 
+    return _fallback(question)
+
+
+def _fallback(question: str) -> dict:
     for tool, pattern in _FALLBACK_RULES:
         if re.search(pattern, question, re.IGNORECASE):
             return {

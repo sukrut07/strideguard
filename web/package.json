@@ -14,6 +14,7 @@
   ],
   "license": "UNLICENSED",
   "scripts": {
+    "prebuild": "if [ -n \"$VERCEL\" ]; then node prepare-vision.mjs; fi",
     "build": "next build --webpack",
     "dev": "next dev --webpack",
     "lint": "eslint src",

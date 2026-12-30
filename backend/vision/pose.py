@@ -1,5 +1,8 @@
+import hashlib
 import os
+import tempfile
 from pathlib import Path
+from urllib.request import urlopen
 
 import av
 import cv2
@@ -21,10 +24,28 @@ def _resolve_model() -> Path:
     ):
         if candidate.is_file():
             return candidate
+    if os.getenv("VERCEL"):
+        return Path(tempfile.gettempdir()) / "strideguard-pose-full-v1.task"
     return Path("data/pose.task")
 
 
 MODEL = _resolve_model()
+
+
+def ensure_model() -> Path:
+    if MODEL.is_file() or not os.getenv("VERCEL") or os.getenv("POSE_MODEL_PATH"):
+        return MODEL
+    url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+    with urlopen(url, timeout=20) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1":
+        raise ValueError("Pose model checksum mismatch")
+    with tempfile.NamedTemporaryFile(dir=MODEL.parent, delete=False) as tmp:
+        tmp.write(data)
+    Path(tmp.name).replace(MODEL)
+    return MODEL
+
+
 
 _ROTATE_CODES = {
     90: cv2.ROTATE_90_CLOCKWISE,
@@ -90,7 +111,7 @@ def features(points, w, h):
 def run(path, setup):
     vision = mp.tasks.vision
     opts = vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
+        base_options=mp.tasks.BaseOptions(model_asset_path=str(ensure_model())),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=2,
     )

@@ -41,7 +41,7 @@ if importlib.util.find_spec("backend") is None:
 from backend.coach import Question, choose_tool  # noqa: E402
 from backend.jobs import JobManager  # noqa: E402
 from backend.store import TRUTHY, Store  # noqa: E402
-from backend.vision.pose import MODEL  # noqa: E402
+from backend.vision.pose import ensure_model  # noqa: E402
 
 MAX_UPLOAD_BYTES = 104_857_600  # 100 MiB
 CHUNK_BYTES = 262_144
@@ -374,7 +374,7 @@ def health():
 @app.get("/ready")
 def ready():
     _get_store()
-    if not MODEL.is_file():
+    if not ensure_model().is_file():
         raise HTTPException(503, "Pose model file missing")
     return {"status": "ready"}
 

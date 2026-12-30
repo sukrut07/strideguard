@@ -32,12 +32,10 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 function resolveBackendBase(): string {
   const bound = process.env.BACKEND_URL?.trim();
   if (bound) return bound;
+  if (process.env.VERCEL === "1") return "";
   const internalApi = process.env.API_URL?.trim();
   if (internalApi) return internalApi;
-  if (process.env.VERCEL !== "1") {
-    return "http://127.0.0.1:8000";
-  }
-  return "";
+  return "http://127.0.0.1:8000";
 }
 
 function isAllowedOrigin(request: NextRequest, originHeader: string): boolean {
