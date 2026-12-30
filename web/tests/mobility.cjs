@@ -32,6 +32,8 @@ const { chromium } = require("playwright");
     await p.locator("[name=email]").fill("demo@example.org");
     await p.locator("[name=password]").fill("Test-only-1234");
     await btn("Sign in").click();
+    await p.waitForURL((url) => url.pathname === "/");
+    await p.locator('header a[href="/workspace"]:visible').first().click();
     await btn("Register patient").click();
     const field = (name) => p.locator('[name="' + name + '"]:visible').first();
     for (const [k, v] of Object.entries({

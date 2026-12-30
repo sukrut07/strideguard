@@ -56,7 +56,7 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
   const active = useSignedIn();
   const router = useRouter();
   useEffect(() => {
-    if (active) router.replace("/workspace");
+    if (active) router.replace("/");
   }, [active, router]);
   if (active !== false) return <p role="status">Checking session…</p>;
   return <AccountForm signup={signup} />;

@@ -24,6 +24,8 @@ export async function workspaceSession(page) {
     await email.fill("fictional@example.org");
     await page.locator("[name=password]").fill("Test-only-1234");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.locator('header a[href="/workspace"]:visible').first().click();
   }
   await page.locator(".rail").waitFor({ state: "attached" });
 }

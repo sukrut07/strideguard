@@ -50,18 +50,26 @@ const Report = dynamic(() => import("./report"), {
 });
 
 export default function Clinic() {
+  const router = useRouter();
   const [session, setSession] = useState<Session | null>(null),
     [authReady, setAuthReady] = useState(!cloud),
     [message, msg] = useState("");
 
   useEffect(() => {
     if (!cloud) return;
-    const { data } = cloud.auth.onAuthStateChange((_, next) => {
+    // Only leave the workspace on a new login, never on session restoration or refresh.
+    let signedOut = false;
+    const { data } = cloud.auth.onAuthStateChange((event, next) => {
+      if (signedOut && event === "SIGNED_IN" && next) {
+        router.replace("/");
+        return;
+      }
+      signedOut = !next;
       setSession(next);
       setAuthReady(true);
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [router]);
 
   if (demo)
     return (

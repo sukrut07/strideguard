@@ -48,6 +48,8 @@ const { chromium } = require("playwright");
       await p.locator("[name=email]").fill(user + "@example.org");
       await p.locator("[name=password]").fill("Test-only-1234");
       await btn("Sign in").click();
+      await p.waitForURL((url) => url.pathname === "/");
+      await p.locator('header a[href="/workspace"]:visible').first().click();
       if (pending) {
         await p.getByText("Approval pending").waitFor();
         pending = false;
@@ -59,7 +61,8 @@ const { chromium } = require("playwright");
         .waitFor();
       await p.locator(".rail").waitFor();
       await p.goto((process.env.BASE || "http://localhost:3000") + "/login");
-      await p.waitForURL("**/workspace");
+      await p.waitForURL((url) => url.pathname === "/");
+      await p.locator('header a[href="/workspace"]:visible').first().click();
       await p.locator(".rail").waitFor();
       await p.locator(".rail").getByText("Patients", { exact: true }).click();
       await p
