@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "prebuild": "if [ -n \"$VERCEL\" ]; then node prepare-vision.mjs; fi",
     "build": "next build --webpack",
     "dev": "next dev --webpack",
     "lint": "eslint src",

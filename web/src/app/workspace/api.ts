@@ -49,7 +49,7 @@ export function client(token: string) {
   ): Promise<T> {
     const form = body instanceof FormData;
     const response = await fetch(
-      (process.env.NEXT_PUBLIC_API || "http://localhost:8000") + path,
+      (process.env.NEXT_PUBLIC_API || "/api") + path,
       {
         method,
         cache: "no-store",

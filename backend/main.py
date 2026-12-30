@@ -19,6 +19,13 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 
+# FastAPI runs from the service directory on Vercel.
+if __name__ == "main":
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from backend.coach import Question, choose_tool
 from backend.store import Store
 from backend.vision.pose import run
@@ -44,6 +51,10 @@ async def private(request, call_next):
 
 
 def auth(request: Request, authorization: str = Header("")):
+    if os.getenv("VERCEL") and not (
+        os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    ):
+        raise HTTPException(503, "Hosted storage unavailable")
     db = store()
     if db.local:
         if request.url.hostname not in {

@@ -1,4 +1,8 @@
+import hashlib
+import os
+from functools import lru_cache
 from pathlib import Path
+from urllib.request import urlopen
 
 import av
 import cv2
@@ -7,7 +11,16 @@ import numpy as np
 
 from backend.biomechanics.tug import analyse
 
-MODEL = Path("data/pose.task")
+@lru_cache(maxsize=1)
+def model_bytes():
+    if not os.getenv("VERCEL"):
+        return Path("data/pose.task").read_bytes()
+    url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+    with urlopen(url, timeout=20) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1":
+        raise ValueError("Pose model checksum mismatch")
+    return data
 
 
 def features(points, w, h):
@@ -42,7 +55,7 @@ def features(points, w, h):
 def run(path, setup):
     vision = mp.tasks.vision
     opts = vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=model_bytes()),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=2,
     )

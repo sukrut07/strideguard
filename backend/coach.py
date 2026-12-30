@@ -1,3 +1,4 @@
+import os
 """Local intent selection. Only an approved diagnostic tool name can be returned."""
 
 import json
@@ -48,6 +49,8 @@ def choose_tool(question: str):
     for tool, pattern in rules:
         if re.search(pattern, question, re.IGNORECASE):
             return {"tool": tool, "model": "Local guide"}
+    if os.getenv("VERCEL"):
+        raise HTTPException(503, "Local Ollama unavailable here. Use the diagnostic buttons.")
     payload = {
         "model": MODEL,
         "stream": False,
