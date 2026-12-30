@@ -762,16 +762,23 @@ function Workspace({
               </button>
             )}
             {mode === "Movement Analysis" && (
-              <p>
-                Open a recording to explore joint angles and tracking over time.
-              </p>
+              <div className="motion-heading">
+                <h2>Movement Analysis</h2>
+                <button onClick={() => go("New Assessment")}>
+                  <Plus size={17} />
+                  New assessment
+                </button>
+              </div>
             )}
             {mode === "Clinical Reports" && (
               <p>Reviewed assessments ready to print.</p>
             )}
-            {!["Overview", "Patients", "New Assessment"].includes(mode) && (
-              <h2>{mode}</h2>
-            )}
+            {![
+              "Overview",
+              "Patients",
+              "New Assessment",
+              "Movement Analysis",
+            ].includes(mode) && <h2>{mode}</h2>}
             {mode === "Settings" && <Appearance />}
             {["Register patient", "Register and assess"].includes(mode) && (
               <Intake
@@ -948,8 +955,9 @@ function Workspace({
             "Register and assess",
           ].includes(mode) && (
             <>
-              <hr />
+              {mode !== "Movement Analysis" && <hr />}
               <Records
+                analysis={mode === "Movement Analysis"}
                 key={mode + selected + query}
                 progress={!!person}
                 people={people}

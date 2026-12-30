@@ -2,7 +2,13 @@ import AnimatedSelect from "@/components/AnimatedSelect";
 import { useState } from "react";
 import type { Visit, Patient } from "./api";
 
-import { Monitor, Camera, Accessibility, ChartSpline } from "lucide-react";
+import {
+  Monitor,
+  Camera,
+  Accessibility,
+  ChartSpline,
+  ClipboardCheck,
+} from "lucide-react";
 import { choices, preference } from "../preferences";
 
 export function Appearance() {
@@ -94,7 +100,9 @@ export function Records({
   people,
   open,
   progress,
+  analysis = false,
 }: {
+  analysis?: boolean;
   list: Visit[];
   people: Patient[];
   open: (v: Visit) => void;
@@ -120,6 +128,7 @@ export function Records({
   const max = Math.max(1, ...series.map((v) => v.metrics!["TUG (s)"]));
   return (
     <>
+      {analysis && <MovementSummary rows={rows} />}
       {progress && (
         <div className="dashcard">
           <h3>Reviewed TUG duration</h3>
@@ -213,5 +222,92 @@ export function Records({
         </div>
       )}
     </>
+  );
+}
+
+function MovementSummary({ rows }: { rows: Visit[] }) {
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - 6 + i);
+    return { date, count: 0 };
+  });
+  let reviewed = 0,
+    total = 0;
+  for (const row of rows) {
+    const key = new Date(row.created_at).toDateString();
+    const day = days.find((d) => d.date.toDateString() === key);
+    if (day) {
+      day.count++;
+      total++;
+      if (row.reviewed) reviewed++;
+    }
+  }
+  const step = Math.ceil(Math.max(4, ...days.map((d) => d.count)) / 4);
+  return (
+    <div className="motion-summary">
+      <section>
+        <h3>
+          <ChartSpline size={20} />
+          Assessment activity
+        </h3>
+        <small>
+          Last 7 days · {total} {total === 1 ? "assessment" : "assessments"}
+        </small>
+        <div className="motion-grid">
+          {[4, 3, 2, 1, 0].map((i) => (
+            <div
+              key={i}
+              aria-hidden
+              className="motion-tick"
+              style={{ bottom: i * 25 + "%" }}
+            >
+              <span>{i * step}</span>
+            </div>
+          ))}
+          {days.map(({ date, count }) => (
+            <div
+              key={date.getTime()}
+              role="img"
+              aria-label={date.toDateString() + ", assessments: " + count}
+              className="motion-day"
+            >
+              <div style={{ height: (count / (step * 4)) * 100 + "%" }}>
+                {count > 0 && <b>{count}</b>}
+              </div>
+              <span>{date.toLocaleDateString("en", { weekday: "short" })}</span>
+            </div>
+          ))}
+          {!total && <strong>No assessments in 7 days</strong>}
+        </div>
+      </section>
+      <section>
+        <h3>
+          <ClipboardCheck size={20} />
+          Review progress
+        </h3>
+        <small>Assessments from the last 7 days</small>
+        <div
+          className="motion-ring"
+          style={{
+            background:
+              "conic-gradient(var(--a) " +
+              (total ? (reviewed / total) * 360 : 0) +
+              "deg, var(--border) 0)",
+          }}
+        >
+          <div>
+            <strong>
+              {reviewed} / {total}
+            </strong>
+            <small>Reviewed</small>
+          </div>
+        </div>
+        <div className="motion-key">
+          <span>Reviewed {reviewed}</span>
+          <span>Unreviewed {total - reviewed}</span>
+        </div>
+      </section>
+    </div>
   );
 }

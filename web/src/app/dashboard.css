@@ -951,3 +951,29 @@
   .spark .roster-banner img {width:80px}
   .roster-banner .assessment-links button {width:100%}
 }
+
+.motion-heading,.motion-key {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.spark .motion-heading h2 {margin:0}
+.motion-summary {display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;margin:20px 0 30px}
+.motion-summary section {background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:clamp(16px,2vw,26px);min-width:0}
+.spark .motion-summary h3 {display:flex;align-items:center;justify-content:flex-start;gap:9px;font-size:19px;letter-spacing:-.02em;margin:0 0 5px}
+.motion-summary svg {color:var(--a)}
+.motion-summary small,.motion-key {font-size:13px;color:var(--muted)}
+.motion-grid {display:flex;position:relative;height:166px;margin:38px 0 28px 28px;font-size:12px;color:var(--muted)}
+.motion-tick {position:absolute;width:100%;border-top:1px dashed var(--border)}
+.motion-tick span {position:absolute;right:102%;transform:translateY(-50%)}
+.motion-day {position:relative;flex:1;display:flex;align-items:end;justify-content:center}
+.motion-day div {position:relative;width:54%;max-width:44px;background:linear-gradient(var(--a),color-mix(in srgb,var(--a) 45%,transparent));border-radius:6px 6px 0 0}
+.motion-day b,.motion-day span {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.motion-day b {bottom:calc(100% + 5px);color:var(--a)}
+.motion-day span {top:calc(100% + 10px)}
+.motion-grid strong {position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;text-align:center;padding:8px;background:var(--raised);border:1px solid var(--border);border-radius:12px}
+.motion-ring,.motion-ring div {display:grid;place-content:center;text-align:center;border-radius:50%}
+.motion-ring {width:156px;height:156px;margin:20px auto}
+.motion-ring div {width:132px;height:132px;background:var(--surface)}
+.motion-ring strong {font-size:26px}
+.motion-key {justify-content:center;font-size:12px}
+.motion-key span:before {content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--a);margin-right:6px}
+.motion-key span+span:before {background:var(--border)}
+@media(max-width:860px){.motion-summary {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.motion-grid {font-size:10px;margin-left:20px}}
