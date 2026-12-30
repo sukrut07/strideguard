@@ -36,8 +36,10 @@ def fit(name, model, x, y, epochs, rate, initial=None):
                 if name == "angles":
                     z = z + torch.randn_like(z) * 0.08
                 else:
-                    # Swap both sides together for the entire window.
-                    z = torch.where(torch.rand(len(z), 1, 1, 1, 1) < 0.5, z.flip(-1), z)
+                    # Swap both sides together for the entire window and negate lateral channel 0.
+                    flipped = z.flip(-1)
+                    flipped[:, 0] = -flipped[:, 0]
+                    z = torch.where(torch.rand(len(z), 1, 1, 1, 1) < 0.5, flipped, z)
                 optimizer.zero_grad()
                 error = loss(
                     model(z).flatten(),

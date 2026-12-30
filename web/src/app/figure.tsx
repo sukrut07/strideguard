@@ -134,6 +134,11 @@ export default function Figure() {
         refresh();
       }
     }
+    const changes = new MutationObserver(reduce);
+    changes.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
     reduce();
     const resize = new ResizeObserver(() => {
       scene?.resize();
@@ -167,6 +172,7 @@ export default function Figure() {
       stopped = true;
       state.refresh = () => {};
       cancelAnimationFrame(frame);
+      changes.disconnect();
       resize.disconnect();
       observer.disconnect();
       scene?.dispose();
@@ -253,8 +259,12 @@ export default function Figure() {
             drag.current = null;
           }}
         >
-          <span data-joint="">Hip centre</span>
-          <span data-joint="">Knee</span>
+          <span data-joint="" aria-hidden="true">
+            Hip centre
+          </span>
+          <span data-joint="" aria-hidden="true">
+            Knee
+          </span>
         </div>
         <output aria-live="off" className="model-readout" />
         <div className="motion-bottom">

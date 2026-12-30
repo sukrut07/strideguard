@@ -1,16 +1,10 @@
-"use client";
+import LiveRedirect from "./redirect";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+export const metadata = {
+  title: "Live detection",
+  robots: { index: false, follow: false },
+};
 
 export default function Page() {
-  const router = useRouter();
-  useEffect(() => {
-    router.replace(
-      location.hash === "#assistant"
-        ? "/workspace#AI-Assistant"
-        : "/workspace#Live-Detection",
-    );
-  }, [router]);
-  return <p role="status">Opening live detection in your workspace…</p>;
+  return <LiveRedirect />;
 }

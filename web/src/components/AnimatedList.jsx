@@ -130,7 +130,9 @@ const AnimatedList = ({
     const ring = ringRef.current;
     if (!root || !viewport || !track || !indicator || !ring) return;
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.classList.contains('reduce');
     const springEase = CSS.supports?.('transition-timing-function', 'linear(0, 1)')
       ? SPRING
       : 'cubic-bezier(0.34, 1.4, 0.64, 1)';
@@ -427,10 +429,15 @@ const AnimatedList = ({
     const bottom = top + item.offsetHeight;
     const room = Math.max(0, (viewport.clientHeight - item.offsetHeight) / 2);
     const margin = Math.min(showGradients ? Math.max(12, fadeSize) : 12, room);
+    const reduceBehavior =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.classList.contains('reduce')
+        ? 'auto'
+        : 'smooth';
     if (top < viewport.scrollTop + margin) {
-      viewport.scrollTo({ top: Math.max(0, top - margin), behavior: 'smooth' });
+      viewport.scrollTo({ top: Math.max(0, top - margin), behavior: reduceBehavior });
     } else if (bottom > viewport.scrollTop + viewport.clientHeight - margin) {
-      viewport.scrollTo({ top: bottom - viewport.clientHeight + margin, behavior: 'smooth' });
+      viewport.scrollTo({ top: bottom - viewport.clientHeight + margin, behavior: reduceBehavior });
     }
   }, [selected, fadeSize, showGradients]);
 
@@ -492,10 +499,13 @@ const AnimatedList = ({
                 className={`animated-list__item ${itemClassName}`.trim()}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={entry.disabled || undefined}
                 data-index={index}
                 data-selected={isSelected ? '' : undefined}
-                onPointerEnter={selectOnHover ? () => hover(index) : undefined}
-                onClick={() => choose(item, index)}
+                onPointerEnter={selectOnHover && !entry.disabled ? () => hover(index) : undefined}
+                onClick={() => {
+                  if (!entry.disabled) choose(item, index);
+                }}
               >
                 {renderItem ? (
                   renderItem(item, index, isSelected)

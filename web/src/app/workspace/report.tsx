@@ -15,19 +15,26 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Requester, Visit, Frame } from "./api";
+import { apiBase, type Requester, type Visit, type Frame } from "./api";
 import { draw } from "./skeleton";
+
 type Props = {
   api: Requester;
   id: string;
   previous: Visit[];
   changed: () => void;
+  deleted?: () => void;
 };
-export default function Report({ api, id, previous, changed }: Props) {
+
+export default function Report({ api, id, previous, changed, deleted }: Props) {
   const [visit, V] = useState<Visit>(),
     [error, E] = useState(""),
-    [saved, S] = useState(false);
+    [saved, S] = useState(false),
+    [saving, setSaving] = useState(false),
+    [actionBusy, setActionBusy] = useState(false),
+    [retryCount, setRetryCount] = useState(0);
   const path = "/visits/" + id;
+
   useEffect(() => {
     let active = true,
       timer: number;
@@ -36,10 +43,12 @@ export default function Report({ api, id, previous, changed }: Props) {
         const v = await api<Visit>(path);
         if (!active) return;
         V(v);
-        if (["queued", "processing"].includes(v.status))
+        E("");
+        if (["queued", "processing"].includes(v.status)) {
           timer = window.setTimeout(load, 2000);
+        }
       } catch (e) {
-        if (active) E(String(e));
+        if (active) E(e instanceof Error ? e.message : String(e));
       }
     }
     void load();
@@ -47,17 +56,113 @@ export default function Report({ api, id, previous, changed }: Props) {
       active = false;
       clearTimeout(timer);
     };
-  }, [api, path]);
-  if (!visit?.result)
+  }, [api, path, retryCount]);
+
+  const runDeleteAction = async (promptText: string, endpoint: string, method: "POST" | "DELETE") => {
+    if (!confirm(promptText)) return;
+    setActionBusy(true);
+    try {
+      await api(endpoint, method);
+      deleted?.();
+    } catch (err) {
+      E(err instanceof Error ? err.message : String(err));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const renderDeleteActions = () => (
+    <div className="row no-print">
+      <button
+        type="button"
+        className="ghost"
+        disabled={actionBusy}
+        onClick={() =>
+          void runDeleteAction(
+            "Withdraw recording consent and permanently delete this assessment and video?",
+            path + "/withdraw-consent",
+            "POST",
+          )
+        }
+      >
+        Withdraw consent & delete
+      </button>
+      <button
+        type="button"
+        className="ghost"
+        disabled={actionBusy}
+        onClick={() =>
+          void runDeleteAction(
+            "Permanently delete this visit and recording?",
+            path,
+            "DELETE",
+          )
+        }
+      >
+        Delete visit
+      </button>
+    </div>
+  );
+
+  if (!visit?.result) {
+    const pending = !visit || ["queued", "processing"].includes(visit.status);
     return (
-      <p role="status">
-        {error || "Processing recording… " + (visit?.status || "")}
-      </p>
+      <div className="panel">
+        {error ? (
+          <div className="row" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                E("");
+                setRetryCount((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <p role="status">
+            {pending
+              ? "Processing recording… " + (visit?.status || "queued")
+              : "Assessment status: " + visit.status}
+          </p>
+        )}
+        {visit && ["queued", "processing"].includes(visit.status) && (
+          <button
+            type="button"
+            className="ghost"
+            disabled={actionBusy}
+            onClick={async () => {
+              setActionBusy(true);
+              try {
+                const updated = await api<Visit>(path + "/cancel", "POST");
+                V(updated);
+                changed();
+              } catch (e) {
+                E(e instanceof Error ? e.message : String(e));
+              } finally {
+                setActionBusy(false);
+              }
+            }}
+          >
+            {actionBusy ? "Cancelling…" : "Cancel processing"}
+          </button>
+        )}
+        {visit && !pending && renderDeleteActions()}
+      </div>
     );
+  }
+
   const { metrics, reason, events, frames, summary } = visit.result;
   const past = previous.find(
     (v) => v.created_at < visit.created_at && v.reviewed && v.metrics,
   );
+  const terminalUnreviewable = ["failed", "cancelled"].includes(visit.status);
+  const standingDelay = metrics?.["Cue to standing (s)"];
+  const turnZone = metrics?.["Turn zone (s)"];
+
   return (
     <>
       <small>
@@ -144,109 +249,139 @@ export default function Report({ api, id, previous, changed }: Props) {
               </div>
             ))}
           </div>
-          <p>
-            Standing was detected {metrics["Cue to standing (s)"]} s after Go.
-            The participant spent {metrics["Turn zone (s)"]} s near the turn
-            line. Check for pauses or assistance in these intervals. Measures
-            without sufficient evidence are omitted.
-          </p>
+          {(standingDelay !== undefined || turnZone !== undefined) && (
+            <p>
+              {standingDelay !== undefined &&
+                `Standing was detected ${standingDelay} s after Go. `}
+              {turnZone !== undefined &&
+                `The participant spent ${turnZone} s near the turn line. `}
+              Check for pauses or assistance in these intervals. Measures
+              without sufficient evidence are omitted.
+            </p>
+          )}
         </>
       )}
       {frames?.length ? (
-        <Replay api={api} path={path} frames={frames} events={events} />
+        <Replay
+          api={api}
+          path={path}
+          frames={frames}
+          events={events}
+          playbackToken={visit.playback_token}
+        />
       ) : null}
-      <form
-        className="no-print"
-        onChange={() => S(false)}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const d = new FormData(e.currentTarget);
-          try {
-            V(
-              await api<Visit>(path, "PATCH", {
-                notes: d.get("notes"),
-                reviewed: d.has("reviewed"),
-              }),
-            );
-            S(true);
-            changed();
-            E("");
-          } catch (e) {
-            E(String(e));
-          }
-        }}
-      >
-        <label>
-          Clinician observations
-          <textarea
-            name="notes"
-            maxLength={5000}
-            rows={4}
-            defaultValue={visit.notes}
-          />
-        </label>
-        {metrics && (
+      {!terminalUnreviewable && (
+        <form
+          className="no-print"
+          onChange={() => S(false)}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (saving) return;
+            const d = new FormData(e.currentTarget);
+            setSaving(true);
+            try {
+              V(
+                await api<Visit>(path, "PATCH", {
+                  notes: String(d.get("notes") ?? ""),
+                  reviewed: d.has("reviewed") && visit.status === "complete",
+                }),
+              );
+              S(true);
+              changed();
+              E("");
+            } catch (err) {
+              E(err instanceof Error ? err.message : String(err));
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
           <label>
-            <input
-              name="reviewed"
-              type="checkbox"
-              defaultChecked={visit.reviewed}
+            Clinician observations
+            <textarea
+              name="notes"
+              maxLength={5000}
+              rows={4}
+              defaultValue={visit.notes}
             />
-            I verified the protocol, Go cue, seat contact, phases and
-            independent stopwatch timing.
           </label>
-        )}
-        <div className="row">
-          <button>Save review</button>
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => window.print()}
-          >
-            Print / Save PDF
-          </button>
-          {saved && <span role="status">Review saved</span>}
-        </div>
-        <p role="alert">{error}</p>
-      </form>
+          {metrics && visit.status === "complete" && (
+            <label>
+              <input
+                name="reviewed"
+                type="checkbox"
+                defaultChecked={visit.reviewed}
+              />
+              I verified the protocol, Go cue, seat contact, phases and
+              independent stopwatch timing.
+            </label>
+          )}
+          <div className="row">
+            <button disabled={saving}>
+              {saving ? "Saving…" : "Save review"}
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => window.print()}
+            >
+              Print / Save PDF
+            </button>
+            {saved && <span role="status">Review saved</span>}
+          </div>
+          {error && <p role="alert">{error}</p>}
+        </form>
+      )}
+      {renderDeleteActions()}
       <h3>Saved clinical notes</h3>
       <p className="whitespace-pre-wrap">{visit.notes || "No notes saved."}</p>
       <p>
         Research estimates · Validate independently. Provide supervision
-        throughout testing.
+        throughout testing. Exports contain sensitive assessment data; follow
+        institutional handling policies.
       </p>
     </>
   );
 }
+
 function Replay({
   api,
   path,
   frames,
   events,
+  playbackToken,
 }: {
   api: Requester;
   path: string;
   frames: Frame[];
   events?: Record<string, number>;
+  playbackToken?: string;
 }) {
   const v = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const [index, I] = useState(0),
     [error, E] = useState("");
+
   useEffect(() => {
     let url = "",
       active = true,
       raf = 0;
     const video = v.current!,
       c = canvas.current!;
-    api<Blob>(path + "/video")
-      .then((b) => {
-        if (active) {
-          url = URL.createObjectURL(b);
-          video.src = url;
-        }
-      })
-      .catch((e) => E(String(e)));
+    if (playbackToken) {
+      video.src = `${apiBase}${path}/video?play=${encodeURIComponent(playbackToken)}`;
+    } else {
+      api<Blob>(path + "/video")
+        .then((b) => {
+          if (active) {
+            url = URL.createObjectURL(b);
+            video.src = url;
+          }
+        })
+        .catch((e) => {
+          if (active) E(e instanceof Error ? e.message : String(e));
+        });
+    }
     let last = -1;
     function sync() {
       if (video.videoWidth && last !== video.currentTime) {
@@ -272,9 +407,10 @@ function Replay({
     return () => {
       active = false;
       cancelAnimationFrame(raf);
-      URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [api, path, frames]);
+  }, [api, path, frames, playbackToken]);
+
   function seek(t: number) {
     v.current!.pause();
     v.current!.currentTime = t;
@@ -412,7 +548,7 @@ function Replay({
               Fullscreen replay
             </button>
           </div>
-          <p role="status">{message || error}</p>
+          {(message || error) && <p role="status">{message || error}</p>}
         </div>
         <div className="panel">
           <KneeGrid data={series} current={frame} />
@@ -434,9 +570,13 @@ function Replay({
                 : "projected degrees"}{" "}
             over seconds
           </small>
-          <ResponsiveContainer width="100%" height={188}>
+          <ResponsiveContainer
+            width="100%"
+            height={188}
+            initialDimension={{ width: 300, height: 188 }}
+          >
             <LineChart
-              margin={{right:22, top:8}}
+              margin={{ right: 22, top: 8 }}
               data={series}
               onClick={({ activeLabel }) => {
                 if (activeLabel != null) seek(+activeLabel);

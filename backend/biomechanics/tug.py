@@ -11,9 +11,13 @@ def analyse(frames, setup):
 
     if len(frames) < 20:
         return reject("Recording too short")
-    t = np.array([f["t"] for f in frames])
+    t = np.array([f["t"] for f in frames], dtype=float)
+    if np.any(np.diff(t) < 0):
+        return reject("Non-monotonic timestamps")
+    if abs(setup["line"] - setup["chair"]) < 0.3:
+        return reject("Check chair and turn line calibration")
     cue = setup["cue"]
-    if cue < 0.4 or cue >= t[-1] or np.max(np.diff(t)) > 0.25:
+    if cue < 0.4 or cue < t[0] or cue >= t[-1] or np.max(np.diff(t)) > 0.25:
         return reject("Check Go time and frame gaps")
     valid = np.array(
         [all(k in f for k in ("x", "tilt", "knee", "feet")) for f in frames]
@@ -37,13 +41,14 @@ def analyse(frames, setup):
 
     x = (series("x") - setup["chair"]) / (setup["line"] - setup["chair"])
     knee = series("knee")
-    if np.max(abs(x[t <= cue])) > 0.12 or np.max(knee[t <= cue]) > 135:
+    pre = t <= cue
+    if not np.any(pre) or np.max(abs(x[pre])) > 0.12 or np.max(knee[pre]) > 135:
         return reject("Start seated at chair and verify the Go timestamp")
     if np.max(abs(np.diff(x))) > 0.16 or x.max() > 1.25 or x.min() < -0.18:
         return reject("Tracking discontinuity or inaccurate markers")
     events = {"Seated": cue}
     i = np.searchsorted(t, cue)
-    # Require sustained transitions. Turn window includes deceleration at the line.
+    # Require sustained transitions across at least 0.12s and 2 samples where available.
     for label, mask in [
         ("Standing", knee > 150),
         ("Outbound", x > 0.13),
@@ -52,12 +57,16 @@ def analyse(frames, setup):
         ("Sitting", (x < 0.13) & (knee < 145)),
         ("Seated again", (abs(x) < 0.12) & (knee < 130)),
     ]:
-        while i < len(t) and not (
-            valid[i]
-            and mask[i]
-            and t[-1] - t[i] >= 0.12
-            and mask[i : np.searchsorted(t, t[i] + 0.12)].all()
-        ):
+        while i < len(t):
+            end_idx = max(i + 2, int(np.searchsorted(t, t[i] + 0.12)))
+            if (
+                valid[i]
+                and mask[i]
+                and t[-1] - t[i] >= 0.12
+                and end_idx <= len(t)
+                and mask[i:end_idx].all()
+            ):
+                break
             i += 1
         if i >= len(t):
             return reject("Could not verify phase: " + label)

@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function StridePreview() {
   const video = useRef<HTMLVideoElement>(null);
@@ -9,7 +9,34 @@ export default function StridePreview() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(8);
   const [fallback, setFallback] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const ended = time >= duration;
+
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      const reduced =
+        media.matches || document.documentElement.classList.contains("reduce");
+      setReduceMotion(reduced);
+      if (reduced) {
+        video.current?.pause();
+      } else {
+        void video.current?.play().catch(() => {});
+      }
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    media.addEventListener("change", sync);
+    return () => {
+      obs.disconnect();
+      media.removeEventListener("change", sync);
+    };
+  }, []);
+
   function toggle() {
     const player = video.current!;
     if (player.paused) {
@@ -24,7 +51,7 @@ export default function StridePreview() {
       <video
         ref={video}
         muted
-        autoPlay
+        autoPlay={!reduceMotion}
         loop
         playsInline
         preload="metadata"

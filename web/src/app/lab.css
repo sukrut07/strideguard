@@ -64,65 +64,6 @@ html {
 .public .hero .btn {
   padding: 13px 18px;
 }
-.walk,
-.walkthrough,
-.comparison {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 24px;
-}
-.walk {
-  background-image:
-    linear-gradient(var(--border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: center center;
-  overflow: hidden;
-}
-.legend {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.walk > svg {
-  width: 100%;
-  transform: translateX(var(--offset, 0));
-  transition: transform 200ms;
-}
-.three,
-.split {
-  display: grid;
-  gap: 24px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.three a {
-  border-top: 1px solid var(--border);
-  padding: 24px 0;
-}
-.three a:hover,
-.public section > a:not(.btn),
-.split a:not(.btn) {
-  color: var(--a);
-}
-.split {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px;
-}
-.comparison { align-self: center; }
-.walkthrough {
-  margin: 24px 0;
-}
-.walkthrough p {
-  min-height: 3.3em;
-}
-.public summary {
-  padding: 20px 0;
-  cursor: pointer;
-  border-top: 1px solid var(--border);
-  font-weight: 600;
-}
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .public > section:not(.hero) {
@@ -133,11 +74,9 @@ html {
   }
   @keyframes reveal {
     from {
-      opacity: 0.35;
-      transform: translateY(12px);
+      transform: translateY(10px);
     }
     to {
-      opacity: 1;
       transform: translateY(0);
     }
   }
@@ -173,10 +112,31 @@ html {
     font-size: 19px;
   }
 }
+.comparison {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  align-self: center;
+}
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+}
+.public section > a:not(.btn),
+.split a:not(.btn) {
+  color: var(--a);
+}
+.public summary {
+  padding: 20px 0;
+  cursor: pointer;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
 @media (max-width: 850px) {
   .public .hero,
-  .split,
-  .three {
+  .split {
     grid-template-columns: 1fr;
     gap: 20px;
   }
@@ -185,9 +145,6 @@ html {
   }
   .public .hero h1 {
     font-size: clamp(43px, 9vw, 64px);
-  }
-  .walk {
-    padding: 12px;
   }
   .public > section {
     padding: 40px 0;
@@ -328,6 +285,8 @@ header button.ghost {
   color: #101816;
   background: #ffec78;
   min-height: 178px;
+  min-width: 0;
+  overflow: hidden;
   gap: 5px;
 }
 .tiles a:nth-child(2) {
@@ -379,6 +338,10 @@ header button.ghost {
   color: #123e34;
   font-size: 12px;
   text-align: center;
+  min-width: 0;
+}
+.movement-preview > div {
+  min-width: 0;
 }
 .public .copy p:not(.intro) {
   font-size: clamp(16px, 1.25vw, 18px);
@@ -437,7 +400,7 @@ header button.ghost {
     pointer-events: none;
   }
 }
-#metrics > div { min-width: 0; }
+#metrics > div { min-width: 0; overflow-x: clip; }
 .orbit-hint,.visit-key,.visit-key span {display:flex;align-items:center;gap:10px}
 .orbit-hint {justify-content:center;font-size:14px;margin-top:12px}
 .orbit-hint button {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface);color:inherit;border:1px solid var(--border);cursor:pointer}
@@ -458,7 +421,7 @@ header button.ghost {
   border-radius:18px;padding:clamp(16px,1.5vw,24px);
   font-size:14px;color:inherit;text-decoration:none;
   background:color-mix(in srgb,var(--tone) 6%,var(--surface));
-  transition:background-color .25s,box-shadow .25s,border-color .25s,translate .25s,color .25s;
+  transition:background-color .16s,box-shadow .16s,border-color .16s,translate .16s,color .16s;
 }
 .pathway-card:nth-child(2){--tone:#96c6ff}
 .pathway-card:nth-child(3){--tone:#cbb0ff}
@@ -482,6 +445,7 @@ header button.ghost {
   display:inline-flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;border:1px solid color-mix(in srgb,currentColor 32%,transparent);border-radius:999px;padding:9px 15px;text-decoration:none;line-height:1.25;font-weight:600;text-align:center;
 }
 .tiles strong,.pathway span{margin-bottom:8px;background:#ffffff1a}
+.pathway span{background:color-mix(in srgb,var(--bg) 35%,transparent)}
 .tiles strong{font-size:clamp(16px,1.28vw,21px)}
 .public section a:not(.btn,.workflow-link,.pathway):hover,.tiles a:hover strong,.pathway:hover span{border-color:currentColor}
 .visit-key span::before,.visit-key span:last-child::before{width:24px;height:14px;border:1px solid;border-radius:3px;background:repeating-linear-gradient(125deg,currentColor 0 2px,transparent 2px 6px)}

@@ -309,7 +309,10 @@ const BlurText = ({
 
   useEffect(() => {
     if (phase !== 'from') return undefined;
-    if (trigger === 'load') {
+    if (
+      trigger === 'load' ||
+      document.documentElement.classList.contains('reduce')
+    ) {
       setPhase('in');
       return undefined;
     }

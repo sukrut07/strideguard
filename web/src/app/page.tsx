@@ -251,7 +251,7 @@ export default function Home() {
           <div className="review-links">
             <Link href="/methodology">Methodology</Link>
             <Link href="/testing">Studies & tests</Link>
-            <a href="https://www.cdc.gov/steadi/media/pdfs/STEADI-Assessment-TUG-508.pdf">
+            <a href="https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf">
               CDC protocol (PDF)
             </a>
           </div>

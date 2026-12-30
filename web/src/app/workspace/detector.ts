@@ -67,9 +67,22 @@ export function monitor(
   const stage = (s: Stage) => {
     if (active) options.state?.(s);
   };
+  const refreshDevices = () => {
+    void navigator.mediaDevices
+      ?.enumerateDevices()
+      .then((list) => {
+        if (active)
+          options.onDevices?.(list.filter((d) => d.kind === "videoinput"));
+      })
+      .catch(() => {});
+  };
   const stop = () => {
     active = false;
     clearTimeout(timeout);
+    navigator.mediaDevices?.removeEventListener?.(
+      "devicechange",
+      refreshDevices,
+    );
     if (native) video.cancelVideoFrameCallback(raf);
     else cancelAnimationFrame(raf);
     stream?.getTracks().forEach((t) => t.stop());
@@ -116,16 +129,14 @@ export function monitor(
       return;
     }
     stage("INITIALISING_CAMERA");
-    stream.getVideoTracks()[0].onended = () =>
+    const [track] = stream.getVideoTracks();
+    if (!track)
+      throw Error("No active video track from selected camera. Retry.");
+    track.onended = () =>
       error("Camera disconnected. Reconnect or switch cameras.");
     video.srcObject = stream;
-    void navigator.mediaDevices
-      .enumerateDevices()
-      .then((list) => {
-        if (active)
-          options.onDevices?.(list.filter((d) => d.kind === "videoinput"));
-      })
-      .catch(() => {});
+    navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
+    refreshDevices();
     await video.play();
     if (!active) return;
     stage("LOADING_MODEL");

@@ -98,8 +98,9 @@ export default function Overview({
           Participants: people.length,
           "Completed TUG": visits.filter((v) => v.status === "complete").length,
           "Awaiting review": pending,
-          "Rejected recordings": visits.filter((v) => v.status === "rejected")
-            .length,
+          "Rejected / failed": visits.filter((v) =>
+            ["rejected", "failed", "cancelled"].includes(v.status),
+          ).length,
         }).map(([label, value]) => (
           <div className="panel" key={label}>
             {label}
@@ -134,19 +135,14 @@ export default function Overview({
             <span>Patients</span>
             <span>Assessments</span>
           </div>
-          <div className="bars">
+          <div
+            className="bars"
+            role="img"
+            aria-label={`Daily activity over ${days} days: ${patients.reduce((s, d) => s + d.count, 0)} patients and ${assessments.reduce((s, d) => s + d.count, 0)} assessments. Expand Daily activity table below for exact counts.`}
+          >
             {assessments.map((d, i) => (
               <div
                 key={d.label}
-                tabIndex={0}
-                role="img"
-                aria-label={
-                  d.label +
-                  ", patients " +
-                  patients[i].count +
-                  ", assessments " +
-                  d.count
-                }
                 data-tip={
                   d.label +
                   " · " +

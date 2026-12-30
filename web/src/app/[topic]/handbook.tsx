@@ -106,7 +106,7 @@ const chapters = [
         "Stopping early or detecting multiple people invalidates the attempt. The counter also requires at least 85% usable samples, an average of at least four valid samples per second and no tracked gap over 0.6 seconds. These are software quality rules. A failed check does not describe the person’s ability.",
       ],
       [
-        "CDC chair stand",
+        "CDC chair stand protocol",
         "Use the dedicated 30-second mode and the CDC instructions linked below. The observer must verify the count and complete the review. The camera estimates knee movement and cannot verify every rule, including appropriate arm use.",
       ],
     ],
@@ -266,7 +266,7 @@ const chapters = [
       ],
       [
         "What a benchmark measures",
-        "The research squat classifier answers whether a window resembles a squat recording. Its accuracy does not measure joint-location error, repetition accuracy or the probability of a medical condition. The experimental 3D CNN used optical markers and is separate from live camera tracking.",
+        "The research squat classifier answers whether a window resembles a squat recording. Its accuracy does not measure joint-location error, repetition accuracy or the probability of a medical condition. The experimental optical marker models (Extra Trees and 3D CNN) are separate from live camera tracking.",
       ],
       [
         "Where clinical judgment enters",
@@ -274,8 +274,8 @@ const chapters = [
       ],
     ],
     link: [
-      "https://github.com/sukrut07/strideguard/blob/main/docs/retune.md",
-      "Read the model evaluation and limitations",
+      "https://github.com/sukrut07/strideguard/blob/main/docs/research-report.md",
+      "Read the research report and limitations",
     ],
   },
 ];

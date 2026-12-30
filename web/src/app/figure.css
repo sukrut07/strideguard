@@ -189,8 +189,11 @@
 }
 .motion-stage:focus-visible,
 .motion-lab button:focus-visible {
-  outline: 2px solid #26b69b;
+  outline: 3px solid var(--a);
   outline-offset: -3px;
+}
+.motion-view :is(.motion-stage, button):focus-visible {
+  outline-color: #57e5c0;
 }
 .motion-stage span {
   background: #071923df;

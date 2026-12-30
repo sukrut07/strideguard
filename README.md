@@ -1,127 +1,380 @@
 # StrideGuard
 
-Supervised Timed Up and Go video review for clinicians. Research software. Keep a trained person beside the participant throughout. Stop if unsafe. Use independent stopwatch timing and professional judgement. No automated measurement has been clinically validated.
+**Clinician-supervised mobility assessment research platform** combining on-device browser pose tracking (`MediaPipe Pose Landmarker`), asynchronous Timed Up and Go (TUG) video review (`FastAPI` + `PyAV`), owner-scoped `Supabase` persistence, and isolated experimental movement recognition research.
 
-## Start here
+> **Research & Clinical Safety Notice**
+> StrideGuard is a software **research prototype**. It does **not** hold regulatory clearance (FDA/CE/CDSCO), does **not** diagnose Parkinson's disease, stroke, frailty, or fall risk, and does **not** replace an independent physical stopwatch or qualified clinical judgment. Experimental ML models remain strictly isolated from clinical reporting ([Clinical Limitations](docs/CLINICAL-LIMITATIONS.md)).
 
-After starting both services, open [Live Detection](http://localhost:3000/live) for a temporary preview or [the clinician dashboard](http://localhost:3000/workspace) for consented recording and history. The default local installation requires no login or token. Use public test media and synthetic identifiers only. A hosted installation requires Supabase and clinical governance before accepting identifiable data.
+---
 
-See the [studio and workspace guide](docs/workbench.md) for camera controls, evidence replay, display preferences and implementation details. The [verification record](docs/verification.md) covers automated tests, recorded inputs and outstanding validation.
+## Quick Start (Local Loopback Demo)
 
-## Architecture and delivery plan
+1. **Fetch runtime pose assets** (optional `research` flag adds historical pose comparison test clips):
+   ```sh
+   sh scripts/assets.sh
+   ```
+2. **Backend (Python 3.11+ venv):**
+   ```sh
+   python3.11 -m venv .venv
+   .venv/bin/pip install -r backend/requirements.txt
+   STRIDEGUARD_ENV=development STRIDEGUARD_DEMO_MODE=true .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000
+   ```
+3. **Frontend (Node 24+):**
+   ```sh
+   npm ci --prefix web
+   npm run assets --prefix web
+   NEXT_PUBLIC_DEMO_MODE=true NEXT_PUBLIC_API=http://127.0.0.1:8000 npm run dev --prefix web
+   ```
+4. Open [http://localhost:3000](http://localhost:3000) for public educational guides or [http://localhost:3000/workspace](http://localhost:3000/workspace) for the loopback demo workspace (`STRIDEGUARD_DEMO_MODE=true` is opt-in and restricted to loopback clients; production builds fail closed by default).
 
-1. Define owner isolation and retention boundaries in [SQL](supabase/migrations/001_core.sql). One Supabase Auth account owns each patient and associated assessments. Use pseudonymous identifiers.
-2. Build the Python measurement engine. Decode video presentation timestamps with PyAV, inspect image quality with OpenCV, estimate 33 points with Pose Landmarker Full and reject incomplete phase sequences. Keep experimental ML separate from screening.
-3. Connect FastAPI to Supabase Auth, PostgreSQL and a private video bucket. Queue work outside the HTTP request. Test with a disposable local workspace.
-4. Ship the Next.js public library and authenticated clinician workspace with capture, evidence review, PDF printing and longitudinal review.
-5. Verify builds, inference and workflow. Before clinical use, validate timing against independent raters across cameras, mobility aids, lighting and populations. Measure rejection rates and subgroup errors as well as agreement.
+---
 
-See the [CDC protocol](https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf). The older-adult screening threshold requires a valid supervised test. A shorter time cannot rule out a fall.
+## Problem Statement & Objectives
 
-## Run locally
+Video-assisted mobility assessments often blur the line between unvalidated consumer pose overlays and repeatable clinical workflows. StrideGuard addresses this gap with clear engineering and safety separation:
 
-Requirements include Python 3.11, uv, Node 24, npm, curl and shasum. Start at the repository root. The tested machine used macOS on Apple Silicon. Download model weights before starting either service.
+- **Ephemeral vs. Stored Boundaries:** Real-time camera trials in Live Detection execute entirely in browser memory with zero video retention, while consented recorded TUG clips follow explicit upload validation, durable job processing, owner isolation, and clinician sign-off.
+- **Deterministic Biomechanical Guards:** TUG phase timing enforces timestamp monotonicity, rotation normalization, dark-frame rejection, single-person checks, and independently verified manual Go cue confirmation.
+- **Research Integrity Isolation:** Offline ML training pipelines (`backend/ml/`, `docs/mocap/`) document unmet generalization criteria transparently without influencing any patient score.
 
-```sh
-uv venv --python 3.11
-uv pip install -r backend/requirements.txt
-sh scripts/assets.sh
-npm ci --prefix web
-npm run assets --prefix web
+### Intended Users
+
+- Rehabilitation and mobility researchers prototyping standardized TUG video capture and error-analysis tooling.
+- Supervising clinicians and biomedical engineers inspecting 2D pose evidence alongside manual stopwatch timings.
+
+---
+
+## Feature Overview
+
+- **Public Educational Portal (`/` & `/[topic]` & `/testing`):** Explaining TUG protocols, CDC 30-second chair stand bands, projected pose kinematics, camera framing ergonomics, clinical boundaries, and verification evidence with dark/light/high-contrast theme support and reduced-motion respect.
+- **Live Camera Detection (`/workspace#Live-Detection`):** Real-time browser MediaPipe tracking across 33 landmarks, 6 timed modes (`Chair stand`, `Knee bend`, `Arm raise`, left/right `Seated march`, `CDC 30s chair stand`), in-tab printable `Session report`, display overlays (`Original`, `Skeleton`, `Skeleton only`, `Angles`, `Trails`), and quality monitors.
+- **Clinician Assessment Workspace (`/workspace`):** Patient directory, Search (`Ctrl/Cmd + K`), `New Assessment` guided 5-step consent & webcam/file capture, durable server processing status tracking (`queued` -> `processing` -> `complete`/`rejected`/`failed`/`cancelled`), synchronized video + chart evidence inspector (`206 Partial Content` range seeking), manual clinician confirmation, audit logs, consent withdrawal, and print-ready PDF exports.
+- **Optional Local AI Assistant (`/coach`):** Rule-filtered local Ollama (`qwen2.5:0.5b`) Q&A constrained to active browser measurements on loopback only; automatically disabled in hosted deployments (`404`).
+
+---
+
+## Verified Application Screenshots
+
+| Public Home (Desktop `1440px`) | Public Home (Mobile `375px`) |
+| :---: | :---: |
+| ![StrideGuard Public Home Desktop](docs/screenshots/home-desktop.png) | ![StrideGuard Public Home Mobile](docs/screenshots/home-mobile.png) |
+
+| Clinician Workspace Overview | Live Camera Detection |
+| :---: | :---: |
+| ![Clinician Workspace Overview](docs/screenshots/workspace-overview.png) | ![Live Camera Detection Studio](docs/screenshots/live-detection.png) |
+
+| Technical Documentation Guide |
+| :---: |
+| ![Technical Documentation Page](docs/screenshots/documentation.png) |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  Clinician["Clinician / Researcher"] -->|"HTTPS / Loopback Browser"| Web["Next.js Web Application"]
+  Supervisor["Trained Supervisor + Participant"] -->|"Live Camera / Recorded Video"| Web
+  Web -->|"Public Guides & Metadata"| Crawlers["Search & AI Crawlers"]
+  Web -->|"Auth Session (JWT)"| SupaAuth["Supabase Auth"]
+  Web -->|"Authenticated REST & Range Video"| Api["FastAPI Backend & Job Worker"]
+  Api -->|"Service-Role Queries & Jobs"| SupaDb["Supabase PostgreSQL (RLS)"]
+  Api -->|"Private Video Stream"| SupaStore["Supabase Storage (recordings bucket)"]
+  Api -->|"Local Demo Intent Routing Only"| Ollama["Local Ollama (qwen2.5:0.5b)"]
+  Researcher["ML Researcher (Offline)"] -->|"Training & Parity Scripts"| Research["Offline ML Lab (PyTorch / ONNX / sklearn)"]
 ```
 
-For an isolated demo use two terminals. Keep both services on loopback. Use synthetic IDs and only public or appropriately authorised recordings. The local doctor dashboard opens without credentials when Supabase variables are absent. Files under data/open-demo are unencrypted. No demo records are prepopulated.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the full suite of 15 Mermaid diagrams under [docs/architecture/](docs/architecture/).
 
-```sh
-# Terminal A
-umask 077
-.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --no-access-log
+---
+
+## End-to-End Assessment Workflow
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued : "POST /patients/{id}/visits (202)"
+  queued --> processing : "Worker claims job lease"
+  queued --> cancelled : "POST /visits/{id}/cancel"
+  processing --> queued : "Stale lease reclaimed or transient error (attempts < max)"
+  processing --> complete : "Pose + 6-phase TUG checks pass"
+  processing --> rejected : "Quality gate or TUG phase check fails"
+  processing --> failed : "Validation error, timeout, or retries exhausted"
+  processing --> cancelled : "POST /visits/{id}/cancel"
+  complete --> complete : "PATCH /visits/{id} (reviewed=true/false + notes)"
+  rejected --> rejected : "PATCH /visits/{id} (notes only, reviewed=false)"
+  cancelled --> [*] : "DELETE /visits/{id} or withdraw-consent"
+  failed --> [*] : "DELETE /visits/{id} or withdraw-consent"
+  complete --> [*] : "DELETE /visits/{id} or DELETE /patients/{id}"
+  rejected --> [*] : "DELETE /visits/{id} or DELETE /patients/{id}"
 ```
 
-```sh
-# Terminal B
-npm run dev --prefix web -- -H 127.0.0.1
-```
+1. **Consent & Setup:** Operator confirms informed participant consent, physical `3 m` distance markers (`>= 30%` image width), and supervision readiness before capture or MP4/WebM/MOV upload (`<= 100 MiB`, `<= 90 s`, `<= 9 MP`).
+2. **Queued Validation & Processing:** FastAPI validates the media container via PyAV, logs consent (`consent_records`), persists an `assessment_jobs` item, and dispatches `JobManager` (`ThreadPoolExecutor`, 15s heartbeats, stale lease recovery on restarts).
+3. **Biomechanics & Clinical Sign-Off:** `Pose` + `TUG` compute phases (`Standing`, `Walking out`, `Turn`, `Returning`, `Sitting`) and step heuristics. Only `complete` assessments reviewed by a verified clinician under the older-adult flag surface the STEADI `>= 12 s` notice.
 
-Open [the local workspace](http://localhost:3000/workspace). Use localhost in the browser to match the API origin policy. When finished, delete test patients from Patient history, stop both processes. Any local user can access the demo while it runs.
+---
 
-## Supabase and deployment
+## Technology Stack
 
-1. Use a dedicated development project. Apply both SQL files from supabase/migrations in numeric order through the SQL editor or your migration runner. Leave supabase/tests out of the hosted database. Confirm that recordings is private, upload size meets the intended limit and email confirmation redirects to your origin.
-2. Copy .env.example to .env. Set SUPABASE_URL and the server-only SUPABASE_SERVICE_ROLE_KEY. Copy just the NEXT_PUBLIC entries into web/.env.local for native Next.js. Use the same project URL and its public key. Set NEXT_PUBLIC_SITE_URL to the canonical origin without a trailing slash, WEB_ORIGIN to the browser origin and NEXT_PUBLIC_API to the browser-accessible HTTPS API origin.
-3. Start the API with the command below. Build after changing public settings. Confirm a new user can register, confirm email and sign in. For a restricted deployment provision clinician accounts externally and disable open sign-ups at the provider.
-4. Use separate test accounts to exercise access denial for patients, clips, review notes and exports before any deployment. See [operations](docs/operations.md) for remaining controls.
-
-```sh
-set -a
-. ./.env
-set +a
-.venv/bin/uvicorn backend.main:app --no-access-log
-# In a separate terminal
-npm run build --prefix web
-npm start --prefix web
-```
-
-Alternatively use `docker compose up --build` after downloading the model and configuring .env. Compose reads the public Supabase URL from SUPABASE_URL. It binds both exposed ports to loopback for a local reverse proxy. The containers have not been executed on this machine.
-
-## Repository guide
-
-| Area | Responsibility |
+| Layer | Technologies |
 |---|---|
-| web/src/app | Public metadata, responsive home, guides and theme |
-| web/src/app/workspace | Session boundary, overview, directory, review queue, capture, timeline and report |
-| web/src/components | shadcn/ui button and React Bits BlurText with upstream licences in web |
-| backend/main.py and store.py | Authenticated API, storage operations and background analysis |
-| backend/vision and biomechanics | Video decoding, tracking, phase gates and measurements |
-| backend/ml | Optional offline analysis of paired timing error |
-| supabase | Migrations and disposable database isolation checks |
-| scripts and data | Asset acquisition and ignored local downloads |
+| **Frontend** | Next.js `16.5.3` (App Router, React `19.3`), TypeScript `6.0`, Tailwind CSS v4, custom CSS tokens |
+| **Browser Vision** | `@mediapipe/tasks-vision` `1.5.0`, Web Canvas API, dynamic chart imports (`recharts` `3.11`) |
+| **Backend API & Worker** | FastAPI `0.170`, Uvicorn, Python `3.11+`, PyAV (`av` `18.1`), MediaPipe `1.5.0`, OpenCV `5.1`, NumPy/SciPy |
+| **Database & Auth** | Supabase (`Auth`, PostgreSQL with RLS & composite FK isolation, private Storage bucket `recordings`) |
+| **Local AI Assistant** | Optional loopback Ollama client (`qwen2.5:0.5b` default) with deterministic rule fallback (`backend/coach.py`) |
+| **Offline ML Lab** | scikit-learn, PyTorch, XGBoost, ONNX Runtime (`backend/ml/`, `docs/mocap/`) |
+| **Quality & Testing** | `pytest`, `ruff`, embedded `PGlite` (`supabase/tests`), Node assertions, Playwright + `@axe-core/playwright` |
 
-Read the [protocol and interpretation guide](docs/measurements.md), [verification record](docs/verification.md) and [operations guide](docs/operations.md) before evaluating the product.
+---
 
-## Run the MediaPipe demonstration
+## Computer Vision Pipeline
 
-With the local environment configured and no Supabase settings, run the following from the project root. The clip is a public TensorFlow.js test recording. Each run saves a fresh local observation.
-
-```sh
-curl -fLsS https://raw.githubusercontent.com/tensorflow/tfjs-models/master/pose-detection/test_data/pose_squats.mp4 -o data/pose_squats.mp4
-.venv/bin/python -m backend.demo
+```mermaid
+flowchart TD
+  Start["User Clicks Enable Camera"] --> Perm["navigator.mediaDevices.getUserMedia"]
+  Perm -->|"Denied / Missing / Busy"| Err["Stage: ERROR + Alert + Cleanup"]
+  Perm -->|"Stream Active"| Track["Bind track.onended & devicechange"]
+  Track --> InitModel["Load WASM & PoseLandmarker (GPU -> CPU Fallback, 30s Timeout)"]
+  InitModel -->|"Timeout / Missing /vision"| Err
+  InitModel -->|"Ready"| Loop["rVFC / rAF Frame Loop (Throttled 10–30 FPS)"]
+  Loop --> Light{"Mean RGB >= 35?"}
+  Light -->|"No"| Degraded["Status: Increase lighting"]
+  Light -->|"Yes"| Detect["model.detectForVideo"]
+  Detect --> Count{"poses.length == 1?"}
+  Count -->|"0"| NoPerson["Status: No participant detected"]
+  Count -->|"> 1"| Multi["Status: Multiple people visible (Latch Trial Conflict)"]
+  Count -->|"1"| Vis{"Key Landmarks >= 0.55 & Inside Frame?"}
+  Vis -->|"No"| FullBody["Status: Full body needed"]
+  Vis -->|"Yes"| Ready["Status: Full body visible + Projected Angles"]
+  Ready -->|"Trial Active"| Counter["Counter.feed (0.14s Dwell + Hip Displacement)"]
+  Degraded --> Render["Canvas Skeleton Overlay (Mirrored Text Correction)"]
+  NoPerson --> Render
+  Multi --> Render
+  FullBody --> Render
+  Counter --> Render
+  Render -->|"Tab Hidden / Stop / Unmount"| Cleanup["Stop Tracks, Cancel Loop, Close Model, Clear Canvas"]
 ```
 
-Open or refresh the doctor dashboard and choose **View MediaPipe results**. Inspect the measured angles and select a timestamp to seek to its source sample. Use Print / Save PDF to export the report. The demo cannot issue a TUG screen because the clip contains squats without a measured walking course or a Go cue.
+Live inference inspects luminance, landmark visibility (`>= 0.55`), single-person exclusivity, and dwell thresholds without storing video or interpolating invisible limbs ([Measurement Specification](docs/measurements.md)).
 
-## Live camera and local assistant
+---
 
-Open [Live detector](http://localhost:3000/live) from the local doctor dashboard. Click Start camera and grant video permission. No microphone is requested on this page. Switching tabs stops the preview. The separate consented TUG recorder uses the same detector with microphone access for cue review.
+## Clinical Assessment Methodology & AI Assistant Architecture
 
-For free-text questions run Ollama on the same computer as FastAPI and install its small local model once.
+- **Biomechanics methodology:** Monocular 2D knee flexion/extension, trunk vertical tilt, normalized hip route traversal `(hip_x - chair_x) / (line_x - chair_x)`, tentative step asymmetry/cadence, CDC STEADI TUG (`>= 12 s` review gate), and CDC 30-Second Chair Stand sex/age reference comparisons triggered strictly on verified manual counts ([Measurements](docs/measurements.md)).
+- **AI assistant architecture:** `POST /coach` operates solely in explicit loopback demo mode (`404` when hosted), filters prompt injection, constrains routing to 4 fixed tool intents (`summary`, `angles`, `tracking`, `safety`), tags answers (`source`), and falls back to deterministic rules when Ollama is offline ([Diagram 10](docs/architecture/ai-assistant.md)).
 
-```sh
-ollama pull qwen2.5:0.5b
+---
+
+## Database & Security Architecture
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--o| CLINICIANS : "provisioned as"
+  AUTH_USERS ||--o{ PATIENTS : "owns"
+  AUTH_USERS ||--o{ AUDIT_LOGS : "generates"
+  AUTH_USERS ||--o{ ASSESSMENT_JOBS : "owns"
+  PATIENTS ||--o{ ASSESSMENTS : "has (owner, patient)"
+  PATIENTS ||--o{ CONSENT_RECORDS : "scoped to (owner, patient)"
+  ASSESSMENTS ||--o{ CONSENT_RECORDS : "attested by"
+  ASSESSMENTS ||--|| ASSESSMENT_JOBS : "processed by"
+
+  AUTH_USERS {
+    uuid id PK
+  }
+  CLINICIANS {
+    uuid user_id PK
+    text role
+    timestamptz verified_at
+    timestamptz created_at
+  }
+  PATIENTS {
+    uuid id PK
+    uuid owner FK
+    text label
+    text history
+    timestamptz created_at
+  }
+  ASSESSMENTS {
+    uuid id PK
+    uuid owner FK
+    uuid patient FK
+    timestamptz created_at
+    timestamptz consent_at
+    jsonb setup
+    text status
+    jsonb result
+    text notes
+    boolean reviewed
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    timestamptz cancelled_at
+    timestamptz retention_until
+  }
+  CONSENT_RECORDS {
+    uuid id PK
+    uuid owner
+    uuid patient FK
+    uuid assessment FK
+    text consent_version
+    boolean granted
+    timestamptz granted_at
+    timestamptz withdrawn_at
+  }
+  AUDIT_LOGS {
+    uuid id PK
+    uuid owner FK
+    text action
+    text resource_type
+    uuid resource_id
+    jsonb detail
+    timestamptz created_at
+  }
+  ASSESSMENT_JOBS {
+    uuid id PK
+    uuid assessment_id UK
+    uuid owner FK
+    jsonb setup
+    text status
+    integer attempts
+    integer max_attempts
+    text lease_owner
+    timestamptz lease_expires_at
+    timestamptz next_run_at
+    text idempotency_key
+    text last_error
+    timestamptz created_at
+    timestamptz updated_at
+  }
 ```
 
-The camera assistant provides continuous framing feedback. Try “How well am I being tracked?” or “What are my knee angles?”. Local rules handle common setup, privacy and safety questions. Other questions go through FastAPI to the loopback Ollama endpoint. Qwen selects a measurement or guidance tool from a fixed list. The browser computes responses from the current camera readings. Model output cannot supply angle values or trigger recording. Selection can be incorrect. Use the manual check buttons if necessary. Do not enter patient details. Questions go to the local service, while camera images stay in the browser on this page.
+- **Fail-closed defaults:** Hosted servers reject requests without valid Supabase JWTs; optional `REQUIRE_CLINICIAN_ROLE=true` gates workspace endpoints on active `public.clinicians` rows.
+- **Explicit owner & FK scoping:** Composite foreign keys `(owner, patient)` block cross-account linking even across service-role writes.
+- **Streaming & token security:** Chunks (`256 KiB`) enforce container/PyAV bounds prior to persistence; replay uses short-lived signed HMAC `playback_token` URLs with HTTP `206` ranges. Full controls documented in [docs/SECURITY.md](docs/SECURITY.md) & [docs/PRIVACY.md](docs/PRIVACY.md).
 
-Coverage means the proportion of analysed frames with one visible body, adequate lighting and key joints in view. Visibility uses a 0.55 threshold. The detector measures projected angles from image coordinates, so camera perspective matters. The page cannot determine clinical validity or whether walking is safe.
+---
 
-## Timed action plans
+## Repository Structure
 
-Open [Live assessment](http://localhost:3000/live) in local mode. Use test identifiers only. Open Timed actions, choose the movement and verify the participant in the camera panel. On narrow screens the controls appear below the camera. Start with the requested resting posture. Set the duration and target, confirm consent and supervision, then select Start timed action. The tone follows a three-second countdown. Maintain supervision and stop the trial if necessary. A stopped trial is unscored.
+```text
+strideguard/
+├── README.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── compose.yaml                  # Hardened local/proxy Docker Compose stack (non-root, 127.0.0.1 bind)
+├── .env.example                  # Explicit fail-closed environment template
+├── pyproject.toml                # Ruff & pytest configuration
+├── backend/
+│   ├── main.py                   # FastAPI app, streaming uploads, range playback, boundary checks
+│   ├── store.py                  # Supabase Postgres/Storage + loopback local store, audit & job SQL
+│   ├── jobs.py                   # Durable JobManager (leases, heartbeats, retries, cancellation)
+│   ├── coach.py                  # Prompt-injection-resistant local Ollama / deterministic tool router
+│   ├── demo.py                   # CLI squat demo generator (requires explicit demo env)
+│   ├── vision/pose.py            # PyAV decoding, rotation handling, luminance & MediaPipe quality gates
+│   ├── biomechanics/tug.py       # Timed Up and Go phase segmentation & step interval metrics
+│   ├── ml/                       # Isolated offline model training, optical mocap & tuning scripts
+│   └── tests/                    # 34 backend unit, API, security, job recovery & TUG tests
+├── web/
+│   ├── next.config.mjs           # CSP headers, X-Robots-Tag noindex boundaries, tracing root
+│   ├── src/app/                  # Public pages, /testing, /[topic], /workspace, /live redirect, SEO routes
+│   ├── src/components/           # Camera stage, joint geometry, optical ONNX adapter, shared UI
+│   └── tests/                    # Unit specs & Playwright E2E/accessibility/regression scripts
+├── supabase/
+│   ├── migrations/               # 001_core.sql, 002_api_writes.sql, 003_security_jobs_audit.sql
+│   └── tests/                    # Embedded PGlite runner (check.mjs) & SQL RLS assertions (verify.sql)
+├── scripts/                      # assets.sh, research.sh, train-exercise.sh, validate-docs.mjs
+├── docs/                         # Architecture, API, Database, Security, Privacy, SEO & 15 Mermaid diagrams
+└── .github/workflows/            # ci.yml (app quality gates) & research-model.yml (parity/promotion gate)
+```
 
-- Mobility review offers chair stands, bilateral arm raises and knee bends. Set 5–120 seconds and an individual repetition target. This is not a population benchmark.
-- Parkinson’s follow-up offers left and right seated marches and bilateral arm raises. Select and start each task separately. Equal-duration left and right trials enable a descriptive comparison. The exercises have no validated severity score.
-- CDC chair stand fixes the timer at 30 seconds. The supervisor verifies the standard protocol and enters the observed count and appropriate age and sex reference category. See [measurement details](docs/measurements.md).
+---
 
-The live assistant can explain the latest trial with “How did I perform?” and compare sides with “Compare my seated marches.” Results come from the browser’s measured signals and review rules. The local model routes questions and never invents a score. Interrupted or low-quality trials withhold interpretation.
+## Installation & Configuration
 
-Use one participant per page session. The report contains measured traces, action markers, quality coverage, review text and printable clinician notes. Select Print / Save PDF before leaving or refreshing. Live trials remain in memory, separate from saved patient TUG recordings. The demonstration is intentionally open on loopback. Do not publish it with patient data.
+### Prerequisites
+- **Python:** `3.11+`
+- **Node.js:** `24+` and `npm`
+- **Optional Runtime Tools:** `ffmpeg` (re-encoding virtual-camera `.y4m` test fixtures), `Docker` + `Compose`, `Ollama` (loopback assistant)
 
-## Experimental pose research
+### Environment Variable Reference (`.env.example`)
+Copy `.env.example` to `.env` (and copy `NEXT_PUBLIC_*` entries to `web/.env.local` for standalone Next.js dev). Key settings (full table in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)):
+- `STRIDEGUARD_ENV`: `development` or `production` (production disables demo fallback).
+- `STRIDEGUARD_DEMO_MODE`: `"false"` by default; set `"true"` only in trusted local development.
+- `NEXT_PUBLIC_DEMO_MODE`: `"false"` by default; bake `"true"` only for loopback demo builds.
+- `NEXT_PUBLIC_API` / `NEXT_PUBLIC_SITE_URL` / `WEB_ORIGIN`: Explicit backend API URL, canonical public web origin, and allowed CORS origin.
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `REQUIRE_CLINICIAN_ROLE`, `MEDIA_TOKEN_SECRET`.
 
-See the [training guide and error analysis](docs/exercise-model.md) for dataset provenance, training commands, limitations and browser integration. The optional Movement preview has no role in clinical scoring.
+### Supabase Configuration
+Apply migrations sequentially (`001_core.sql` -> `002_api_writes.sql` -> `003_security_jobs_audit.sql`), create clinician rows in `public.clinicians` for authorized operators, and verify offline before pushing via:
+```sh
+npm ci --prefix supabase/tests
+node supabase/tests/check.mjs
+```
 
-The [v2 benchmark](docs/baseline-comparison.md) uses a 96-observation research model. Run `node web/tests/network.mjs` for saved parity probes and, after training, `node web/tests/benchmark.mjs` for live timing. The [release checks](docs/optimization-report.md) currently fail. No clinical use.
+### Docker Deployment
+`compose.yaml` runs `api` (`python:3.11-slim`, user `stride`, `mem_limit: 2g`) and `web` (`node:24-slim`, user `node`) bound to `127.0.0.1:8000` and `127.0.0.1:3000` behind a TLS reverse proxy enforcing HTTPS, HSTS, and `>= 100 MiB` upload caps. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Optical motion capture research
+---
 
-Run `./scripts/research.sh --profile research --live` after the [research setup](docs/research-report.md). The [audit](docs/dataset-audit.md) covers 297 recordings with separate internal and external participants. This offline ONNX model uses 3D markers and stays separate from the webcam and clinical workflows.
+## API Overview
+
+Core routes exposed by `backend/main.py` (full payloads and headers in [docs/API.md](docs/API.md)):
+
+- `GET /health`, `GET /ready`: Liveness and dependency readiness probes.
+- `GET`, `POST /patients`, `DELETE /patients/{patient}`: Owner-scoped patient management.
+- `GET /visits`, `POST /patients/{patient}/visits`, `GET /visits/{id}`: Paginated assessment history, streaming `202` upload with `Idempotency-Key`, and detailed TUG evidence.
+- `GET /visits/{id}/video`: Authenticated byte-range (`206 Partial Content`) playback via bearer JWT or short-lived HMAC `playback_token`.
+- `PATCH /visits/{id}`, `POST /visits/{id}/cancel`, `POST /visits/{id}/withdraw-consent`, `DELETE /visits/{id}`, `GET /audit`: Clinician review, job cancellation, consent purge, deletion, and PHI-scrubbed audit log queries.
+
+---
+
+## Testing & Verification
+
+Run the unified verification checks from the repository root:
+
+```sh
+.venv/bin/ruff check backend
+.venv/bin/pytest -v
+node supabase/tests/check.mjs
+npm run lint --prefix web
+npm run typecheck --prefix web
+npm run test:unit --prefix web
+npm run build --prefix web
+node scripts/validate-docs.mjs
+```
+
+Latest verified test outcomes (`34` Python tests, `7` PGlite database isolation assertions, `3` frontend unit specs, `6` E2E upgrade regression flows, and `0` `axe-core` / overflow defects across `7` routes) are recorded in [docs/TESTING.md](docs/TESTING.md) and [docs/verification.md](docs/verification.md).
+
+---
+
+## Research Findings & Performance Benchmarks
+
+- **Experimental Exercise & Optical Mocap Models (Research-Only):**
+  - Webcam v2 96-frame MLP ([docs/optimization-report.md](docs/optimization-report.md)): Scored `70.3%` F1 (`253` false positives — `251` Russian twists) on source-order held-out Kaggle rows; **fails** precision, recall, F1, specificity, accuracy, and balanced accuracy targets.
+  - Optical 3D Marker Extra Trees ([docs/research-report.md](docs/research-report.md)): Scored `84.43%` internal F1 (`UI-PRMD`) and `85.80%` external F1 (`Zenodo`, calibrated on 3D markers — incompatible with 2D MediaPipe); **fails** multiple precision/specificity/recall release gates (`node web/tests/benchmark.mjs --gate` exits non-zero intentionally).
+- **Local Production Web Lab Benchmarks ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)):** Measured locally with Playwright Chromium (`1440x900` desktop): `/` warm load measured `640 ms` FCP/LCP and `0` CLS; dynamically code-splitting workspace/chart chunks cut JS transfer payloads by `~33.4–33.5%` on public guide (`/documentation`, `/timed-up-and-go`), `/testing`, and initial `/workspace` loads (`~450 KB -> ~299 KB`).
+
+---
+
+## Known Limitations, Privacy & Security, Roadmap
+
+- **Limitations:** No clinical validation cohort, no real 3D metrology, browser camera tracking runs on the main thread, and voice/mobile hardware matrices require physical device QA ([docs/CLINICAL-LIMITATIONS.md](docs/CLINICAL-LIMITATIONS.md)).
+- **Privacy & Security:** Fail-closed authentication, loopback-only demo isolation, consent/withdrawal logs, and short-lived playback tokens ([docs/SECURITY.md](docs/SECURITY.md), [docs/PRIVACY.md](docs/PRIVACY.md), [SECURITY.md](SECURITY.md)).
+- **Roadmap:** Containerized out-of-process media sandbox, browser Web Worker pose loop, and prospective IRB-approved TUG validation ([docs/ROADMAP.md](docs/ROADMAP.md)).
+
+---
+
+## Contributing & License Information
+
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for pre-PR check requirements and synthetic fixture guidelines.
+- **License:** No root repository `LICENSE` file is currently committed (`web/package.json` is set to `UNLICENSED`, `"private": true`). Upstream open datasets and UI inspirations preserve their respective original licenses and attributions documented in [docs/dataset-card.md](docs/dataset-card.md), [docs/dataset-sources.md](docs/dataset-sources.md), and [docs/exercise-model.md](docs/exercise-model.md).
+
+---
+
+## Acknowledgments & References
+
+- **CDC STEADI Timed Up and Go & 30-Second Chair Stand Protocols:** [STEADI TUG](https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf), [STEADI 30-Sec Chair Stand](https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-30sec-508.pdf)
+- **Pose Landmarker & Runtimes:** [Google MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker), [ONNX Runtime Web](https://onnxruntime.ai/)
+- **Optical & Comparison Datasets:** [UI-PRMD](https://www.idahofallshighered.org/vakanski/ui-prmd.html) (`PDDL 1.0`), [Synchronized Marker-based & Markerless Motion Capture Dataset](https://zenodo.org/records/18377667) (`CC BY 4.0`), [TensorFlow.js Pose Detection Fixtures](https://github.com/tensorflow/tfjs-models/tree/master/pose-detection/test_data)
+- **UI & Design Attribution:** Palette and component inspirations referenced in [docs/exercise-model.md](docs/exercise-model.md).

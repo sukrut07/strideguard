@@ -5,6 +5,7 @@
 !backend/requirements.txt
 !web/
 !web/src/**
+!web/public/**
 !web/*.json
 !web/*.mjs
 !data/
@@ -12,7 +13,7 @@
 web/node_modules/
 web/.next/
 web/.env*
-web/public/
+web/public/vision/
 web/tests/
 data/**
 !data/pose.task

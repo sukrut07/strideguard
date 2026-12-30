@@ -1,17 +1,13 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useState, useRef, useEffect } from "react";
 import { Pause, Play } from "lucide-react";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Bar,
-  Line,
-} from "recharts";
 import OrbitImages from "../components/OrbitImages";
+
+const MetricsChart = dynamic(() => import("./metrics-chart"), {
+  ssr: false,
+  loading: () => <div style={{ height: 195 }} aria-hidden="true" />,
+});
 
 const metrics = [
   {
@@ -149,96 +145,14 @@ export default function Metrics() {
             </span>
           ))}
         </div>
-        <ResponsiveContainer
-          width="100%"
-          height={195}
-          initialDimension={{ width: 280, height: 195 }}
-        >
-          <ComposedChart
-            key={m.id + visible}
-            data={data}
-            margin={{ top: 14, right: 14, left: 0, bottom: 0 }}
-          >
-            <defs>
-              <pattern
-                id="visit-stripes"
-                width="6"
-                height="6"
-                patternUnits="userSpaceOnUse"
-                patternTransform="rotate(35)"
-              >
-                <path d="M1 0V6" stroke="var(--before)" strokeWidth="2" />
-              </pattern>
-              <pattern
-                id="visit-dots"
-                width="6"
-                height="6"
-                patternUnits="userSpaceOnUse"
-              >
-                <circle cx="3" cy="3" r="1.5" fill="var(--after)" />
-              </pattern>
-            </defs>
-            <CartesianGrid
-              vertical={false}
-              stroke="var(--border)"
-              strokeDasharray="4 5"
-            />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              fontSize={11}
-              stroke="currentColor"
-              minTickGap={3}
-            />
-            <YAxis
-              width={32}
-              fontSize={11}
-              tickLine={false}
-              axisLine={false}
-              stroke="currentColor"
-              domain={index === 1 ? [100, 180] : [0, "auto"]}
-            />
-            <Tooltip
-              cursor={{ fill: "var(--blue)", opacity: 0.09 }}
-              contentStyle={{
-                background: "var(--surface)",
-                borderRadius: 12,
-                borderColor: "var(--border)",
-              }}
-            />
-            {["Before", "After"].map((name, i) => {
-              const color = i ? "var(--after)" : "var(--before)";
-              const props = {
-                dataKey: name,
-                unit: m.unit,
-                animationDuration: 850,
-                animationBegin: i * 110,
-                isAnimationActive: animate,
-              };
-              return m.labels ? (
-                <Bar
-                  key={name}
-                  {...props}
-                  fill={i ? "url(#visit-dots)" : "url(#visit-stripes)"}
-                  stroke={color}
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={30}
-                />
-              ) : (
-                <Line
-                  key={name}
-                  {...props}
-                  type="monotone"
-                  stroke={color}
-                  strokeWidth={3}
-                  strokeDasharray={i ? "6 5" : undefined}
-                  dot={{ r: 3, fill: i ? "var(--surface)" : color }}
-                />
-              );
-            })}
-          </ComposedChart>
-        </ResponsiveContainer>
+        <MetricsChart
+          chartKey={m.id + visible}
+          data={data}
+          unit={m.unit}
+          hasLabels={!!m.labels}
+          isKnee={index === 1}
+          animate={animate}
+        />
         <p>
           Compare similar conditions.{" "}
           {index === 0

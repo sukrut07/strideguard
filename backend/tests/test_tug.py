@@ -67,3 +67,14 @@ def test_out_of_order_return():
         if 8.2 < f["t"] < 9.8:
             f["x"] = 0.2
     assert "reason" in analyse(frames, setup)
+
+
+def test_invalid_calibration_and_timestamps():
+    frames = trace()
+    assert "reason" in analyse(frames, {"cue": 1, "line": 0.5, "chair": 0.5})
+    assert "reason" in analyse(frames, {"cue": -1, "line": 0.8, "chair": 0.2})
+    shuffled = frames.copy()
+    shuffled[5], shuffled[4] = shuffled[4], shuffled[5]
+    assert "reason" in analyse(shuffled, setup)
+    later = [dict(f, t=f["t"] + 5.0) for f in frames]
+    assert "reason" in analyse(later, {"cue": 1, "line": 0.8, "chair": 0.2})

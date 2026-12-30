@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -11,8 +12,10 @@ from backend.main import app, store
 def client(monkeypatch, tmp_path):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.setenv("STRIDEGUARD_ENV", "development")
+    monkeypatch.setenv("STRIDEGUARD_DEMO_MODE", "true")
+    monkeypatch.setenv("STRIDEGUARD_LOCAL_DIR", str(tmp_path))
     store.cache_clear()
-    store().root = tmp_path
     with TestClient(app, base_url="http://localhost:8000") as c:
         assert c.get("/patients").status_code == 200
         assert (
@@ -23,6 +26,16 @@ def client(monkeypatch, tmp_path):
         )
         yield c
     store.cache_clear()
+
+
+def _wait_visit(client, visit_path: str, timeout: float = 15.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        data = client.get(visit_path).json()
+        if data["status"] not in {"queued", "processing"}:
+            return data
+        time.sleep(0.1)
+    raise AssertionError(f"Visit {visit_path} remained pending")
 
 
 def test_threshold(client):
@@ -59,9 +72,8 @@ def test_threshold(client):
 def test_upload(client):
     p = client.post("/patients", json={"label": "Test"}).json()
     path = "/patients/" + p["id"]
-    files = {
-        "file": ("clip.mp4", Path("data/pose_squats.mp4").read_bytes(), "video/mp4")
-    }
+    raw_bytes = Path("data/pose_squats.mp4").read_bytes()
+    files = {"file": ("clip.mp4", raw_bytes, "video/mp4")}
     config = {
         "measured": True,
         "older": True,
@@ -72,16 +84,45 @@ def test_upload(client):
         "line": 0.9,
     }
 
-    def submit():
+    def submit(headers=None):
         return client.post(
-            path + "/visits", files=files, data={"setup": json.dumps(config)}
+            path + "/visits",
+            files=files,
+            data={"setup": json.dumps(config)},
+            headers=headers or {},
         )
 
     assert submit().status_code == 422
     config["consent"] = True
-    visit = "/visits/" + submit().json()["id"]
-    assert client.get(visit).json()["status"] == "rejected"
-    assert client.get(visit + "/video").content == files["file"][1]
+    resp = submit(headers={"Idempotency-Key": "upload-1"})
+    assert resp.status_code == 202
+    created = resp.json()
+    # Duplicate request with same Idempotency-Key returns existing visit without creating a second one.
+    dup = submit(headers={"Idempotency-Key": "upload-1"})
+    assert dup.status_code == 200
+    assert dup.json()["id"] == created["id"]
+
+    visit = "/visits/" + created["id"]
+    final = _wait_visit(client, visit)
+    assert final["status"] == "rejected"
+    assert final.get("playback_token")
+
+    # Video range streaming + full download
+    full = client.get(visit + "/video")
+    assert full.status_code == 200
+    assert full.headers["accept-ranges"] == "bytes"
+    assert full.content == raw_bytes
+
+    part = client.get(visit + "/video", headers={"Range": "bytes=0-1023"})
+    assert part.status_code == 206
+    assert part.headers["content-range"] == f"bytes 0-1023/{len(raw_bytes)}"
+    assert part.content == raw_bytes[:1024]
+
+    # Signed playback token access works and invalid token is rejected
+    tok_resp = client.get(visit + f"/video?play={final['playback_token']}")
+    assert tok_resp.status_code == 200
+    assert client.get(visit + "/video?play=invalid.sig").status_code == 401
+
     assert client.patch(visit, json={"notes": "", "reviewed": True}).status_code == 409
     assert client.delete(path).is_success
     assert client.get(visit).status_code == 404
@@ -99,12 +140,9 @@ def test_coach(client, monkeypatch):
 
     monkeypatch.setattr(httpx.Client, "post", respond)
     # Use request() so the test client still dispatches through FastAPI.
-    assert (
-        client.request("POST", "/coach", json={"question": "Show knee angles"}).json()[
-            "tool"
-        ]
-        == "angles"
-    )
+    res = client.request("POST", "/coach", json={"question": "Show knee angles"}).json()
+    assert res["tool"] == "angles"
+    assert res["source"] == "local-llm"
     assert client.request("POST", "/coach", json={"question": ""}).status_code == 422
 
 
@@ -118,4 +156,6 @@ def test_coach(client, monkeypatch):
     ],
 )
 def test_coach_rules(client, question, expected):
-    assert client.post("/coach", json={"question": question}).json()["tool"] == expected
+    data = client.post("/coach", json={"question": question}).json()
+    assert data["tool"] == expected
+    assert data["source"] == "deterministic-rule"

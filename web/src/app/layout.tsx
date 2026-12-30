@@ -15,9 +15,23 @@ export const metadata = {
   metadataBase: new URL(site),
   title: { default: title, template: "%s | StrideGuard" },
   description,
-  openGraph: { title, description, type: "website" },
-  twitter: { card: "summary_large_image", title, description },
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    siteName: "StrideGuard",
+    images: ["/opengraph-image"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: ["/opengraph-image"],
+  },
 };
+
+const themeScript = `(function(){try{var d=document.documentElement;d.classList.toggle("light",localStorage.theme!=="dark");["large","contrast","reduce","plain"].forEach(function(k){d.classList.toggle(k,localStorage[k]==="on")})}catch(e){}})()`;
+
 const footerGroups = [
   [
     "StrideGuard",
@@ -53,7 +67,7 @@ const footerGroups = [
       ["/testing", "Testing and references"],
       ["/limitations", "Clinical limitations"],
       [
-        "https://www.cdc.gov/steadi/media/pdfs/STEADI-Assessment-TUG-508.pdf",
+        "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf",
         "CDC test protocol (PDF)",
       ],
     ],
@@ -62,9 +76,24 @@ const footerGroups = [
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    // Extensions can add attributes to these two nodes before hydration.
+    // Extensions and pre-paint theme bootstrap may set attributes on root nodes before hydration.
     <html lang="en" className="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body suppressHydrationWarning>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "StrideGuard",
+              url: site + "/",
+              description,
+            }),
+          }}
+        />
         <Link href="#main" className="sr-only focus:not-sr-only">
           Skip navigation
         </Link>
@@ -84,7 +113,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <MobileMenu />
           </div>
         </header>
-        <main className="wrap" id="main">
+        <main className="wrap" id="main" tabIndex={-1}>
           {children}
         </main>
         <footer>
@@ -106,7 +135,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <div className="wrap">
               <div>
                 <strong>
-                  © {new Date().getFullYear()} StrideGuard. All rights reserved.
+                  © {new Date().getFullYear()} StrideGuard. Research prototype.
                 </strong>
                 <p>
                   Research prototype · No documented clinical validation or

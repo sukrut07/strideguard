@@ -55,8 +55,11 @@ export default async function Page(p: Props) {
             "@context": "https://schema.org",
             "@type": "Article",
             headline: heading,
+            description: body[0] ?? heading,
             url: site + "/" + slug,
+            image: site + "/opengraph-image",
             author: { "@type": "Organization", name: "StrideGuard" },
+            publisher: { "@type": "Organization", name: "StrideGuard" },
           }),
         }}
       />
@@ -124,7 +127,7 @@ export default async function Page(p: Props) {
               className="ghost btn"
               href={
                 timed
-                  ? "https://www.cdc.gov/steadi/media/pdfs/STEADI-Assessment-TUG-508.pdf"
+                  ? "https://www.cdc.gov/steadi/media/pdfs/steadi-assessment-tug-508.pdf"
                   : "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker"
               }
             >

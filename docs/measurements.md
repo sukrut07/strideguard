@@ -8,35 +8,43 @@ Keep the camera fixed, level, perpendicular to the route and far enough away to 
 
 ## Measurement pipeline
 
-PyAV decodes presentation timestamps relative to the first video frame. The engine considers samples at least 49 ms apart, so frame controls navigate analysed samples. A source at 30 fps can yield roughly 15 samples per second. Unusual frame timing, audio offsets or rotation metadata require manual inspection. Coordinates are normalised to the displayed image. Preview mirroring only changes the display. Mark chair and line on the original frame. The signed coordinate (hip x minus chair x) divided by (line x minus chair x) supports either travel direction.
+PyAV decodes video presentation timestamps relative to the first frame (`backend/vision/pose.py`). Empty or zero-frame streams fail immediately. Container EXIF/display rotation metadata is inspected via `_stream_rotation` and rotated consistently with `cv2.rotate` prior to pose inference. Frames failing dark-luminance thresholds skip MediaPipe invocation early, and rejection summaries consistently include sampled `"frames"` diagnostics rather than discarding frame metadata.
 
-MediaPipe Full returns x, y, relative z and visibility for 33 points. Geometry uses pixel-scaled x and y. A minimum visibility of 0.55 on key joints, in-frame nose and ankles, brightness checks and single-person detection gate measurement. At least 90% of samples must have usable geometry. Gaps over 250 ms reject the trial. Short gaps are linearly interpolated for phase signals and a three-sample median filter reduces jitter. The replay retains raw detections. Phase correlation on downscaled grayscale images estimates camera shift. These heuristics can miss shake, subject swaps or partial occlusion.
+The engine considers samples at least 49 ms apart, so frame controls navigate analysed samples (~15 samples/second from a 30 fps source). Coordinates are normalized to the displayed image. Preview mirroring only changes display orientation; chair and line markers stay anchored to unmirrored scene coordinates. The signed progress coordinate `(hip_x - chair_x) / (line_x - chair_x)` supports left-to-right or right-to-left travel.
+
+MediaPipe Full returns `x`, `y`, relative `z`, and `visibility` for 33 points. Projected 2D geometry uses pixel-scaled `x` and `y`. Minimum visibility (`0.55` on key joints), in-frame nose and ankles, luminance bounds, and single-person checks gate measurement. At least 90% of samples must remain usable; gaps above 250 ms reject the trial. Phase detection (`backend/biomechanics/tug.py`) enforces timestamp monotonicity, non-zero path span, valid Go cue offsets (`0.4–90 s`), and sustained evidence (`>= 2` frames) across phase transitions.
 
 ## How to read results
 
-- The manually verified cue starts the trial. Mean projected knee angle over 150° estimates standing. Hip movement beyond 13% marks outbound travel. The 90% and 89% crossings bound the turn zone with a required excursion to 96%. The zone includes slowing and reacceleration.
-- Near the chair, knee angles under 145° and then 130° mark sitting and estimated seated return. Each transition requires about 120 ms of sustained evidence. Seat contact is inferred. The signed-off observer must check it against video and stopwatch.
-- Walking speed averages the two central segments when each covers enough distance. Linear pixel scaling assumes negligible depth change. A manually confirmed three-metre path cannot correct perspective or establish metrological accuracy.
-- Alternating peaks of ankle separation provide tentative step intervals. Intervals outside 0.25–1.6 seconds are excluded. At least three usable intervals per side are needed. Cadence equals 60 divided by mean interval. Variability is the population standard deviation divided by the mean, expressed as a percentage. Asymmetry is the absolute difference of side means relative to the pooled mean. Ankle extrema can differ from foot contacts.
-- Tilt uses the shoulder and hip midpoints relative to image vertical. Rise onset delay uses a ten-degree change from the seated baseline. Delay can reflect cue timing or posture and cannot diagnose freezing.
-- Screening is withheld unless the trial passes, the older-adult flag is set and a reviewer confirms validity. A time at or above 12 seconds prompts fall-risk review. No probability is inferred. A shorter time cannot exclude risk. Clear review confirmation if evidence is questionable.
+- The verified Go cue (`cue`) starts the trial timeline. Mean projected knee angle over `150°` estimates standing; hip progression beyond `13%` marks outbound walk (`backend/biomechanics/tug.py`). The `90%` and `89%` thresholds bound the turn zone with required excursion reaching `96%`.
+- Near the chair (`<= 145°` then `<= 130°`), sustained knee flexion (`>= 2` consecutive usable samples and minimum dwell duration) estimates sit-down completion. Seat contact is inferred visually and requires verification against video playback and stopwatch timing.
+- Walking speed averages central steady-state passes along the measured 3 m path assuming perpendicular framing. Linear pixel scaling cannot correct perspective skew or camera lens distortion.
+- Alternating peaks of ankle separation provide tentative step intervals (`0.25–1.6 s`, minimum three valid intervals per side) for descriptive cadence, variability, and asymmetry metrics.
+- Trunk tilt uses shoulder and hip midpoints relative to vertical. Rise delay reflects `10°` change from seated baseline and cannot independently diagnose freezing of gait.
+- Screening (`>= 12 s` STEADI threshold note) is withheld unless TUG status is `"complete"`, the older-adult protocol flag is set, and a verified clinician has confirmed review (`reviewed = true`). Failed or cancelled visits never expose screening notices or confirmation controls.
 
-Compare equivalent footwear, aids, assistance, chair, surface, route and camera placement. Record changes in the clinical note before interpreting a trend.
+Compare equivalent footwear, aids, assistance, chair height, surface, route, and camera placement before reviewing longitudinal trends.
 
 ## Live trials and decision rules
 
-Each action uses a monotonic clock, a three-second preparation interval and a start tone. The live browser detector checks a single body and key joints with at least 0.55 visibility. The timing window counts only post-cue samples. The initial and target posture must each persist for at least 140 ms. The engine requires a return to the starting posture before counting again.
+Each live action uses a monotonic clock, a three-second preparation countdown, and a start cue (`web/src/app/live/engine.ts`). Key joints must maintain visibility `>= 0.55` within a single-person scene, and target/start postures must hold cleanly before advancing.
 
-| Action | Required sequence |
+| Mode | Entry & rule summary |
 |---|---|
-| Chair stand | Mean knee angle at most 120° followed by at least 155° and upward hip travel of 4% of frame height |
-| Knee bend | Reverse angle transition with downward hip travel of at least 3.5% of frame height |
-| Arm raise | Both wrists below their shoulders by over 40% of projected torso height, then both above by over 8% |
-| Seated march | Selected knee starts below 6% of torso height above its hip, then rises above 19% |
+| Chair stand (`chair_stand`) | Mean knee angle `<= 120°` followed by `>= 155°` and `>= 4%` upward hip travel |
+| Knee bend (`knee_bend`) | Reverse knee transition (`>= 155°` to `<= 120°`) with `>= 3.5%` downward hip travel |
+| Arm raise (`arm_raise`) | Both wrists below shoulders (`> 40%` torso height) then above (`> 8%` torso height) |
+| Seated march (left / right) | Selected knee starts `< 6%` above hip, rises `> 19%` of torso height, returns before repeating |
+| CDC 30s chair stand (`cdc_chair_stand`) | Fixed 30-second countdown; requires independent stopwatch and manual verified count against published sex/age lower limits (`web/tests/engine.mjs`) |
+| Squat pattern research (`research_preview`) | Experimental v2 MLP research indicator only (`96`-frame window); isolated from counts, patients, and clinical reports (`model-card.md`) |
 
-These are engineering heuristics. Chair contact, force, medication effects and whether a person needed support cannot be inferred from them. Seated posture and the intended task require supervisor confirmation. The knees are averaged, so asymmetric movement can be obscured. Camera motion can mimic a displacement. The displayed plot samples the signal at most ten times per second. Detection runs independently of plot sampling.
+All live thresholds are engineering heuristics rather than diagnostic instruments. Multiple-person frames, tracking gaps (`> 600 ms`), low usable rates, or early stops suppress automatic scoring while preserving safety guidance.
 
-Any multiple-person frame, early stop, usable sample fraction below 85%, mean usable rate below four per second or tracking gap above 600 ms prevents scoring. Longer gaps than 400 ms reset the starting posture. Keep the supervisor in place even when the detector rejects the trial.
+## Related documentation
+
+- [Verification record](verification.md)
+- [Clinical limitations](CLINICAL-LIMITATIONS.md)
+- [Workbench guide](workbench.md)
 
 ### CDC 30-second chair stand
 

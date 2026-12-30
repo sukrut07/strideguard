@@ -100,3 +100,14 @@ node tests/studio.mjs
 | Indexing resources | Sitemap contained 12 public URLs. Both robots spellings, llms.txt, sitemap, web manifest and Open Graph image returned 200 after redirects. |
 
 The previous stretched camera fixture intermittently lost ankle visibility. The revised recording tests preserve aspect ratio with neutral padding. Software GPU inference also caused long gaps on the headless browser. The detector now prefers CPU on recognised software WebGL renderers. The quality gate was retained. The operating system permission dialog, actual device swaps, hardware acceleration, mobile Safari, hosted Supabase sessions, Docker deployment and a consented positive TUG with independent stopwatch labels remain unverified.
+
+## Audit and hardening verification · 30 December 2026
+
+Updated verification on branch `upgrade/strideguard-comprehensive-audit` across the hardened stack:
+
+- **Backend (`pytest` & `ruff`):** `34 passed` across `test_api.py`, `test_audit.py`, `test_exercise.py`, `test_inference.py`, `test_mocap.py`, `test_optical_export.py`, `test_security_and_jobs.py`, and `test_tug.py`; `.venv/bin/ruff check backend` passed cleanly.
+- **Database (`node supabase/tests/check.mjs`):** Embedded PGlite applied `001_core.sql`, `002_api_writes.sql`, and `003_security_jobs_audit.sql` and passed all 7 isolation, constraint, private-bucket, and cascade checks in `verify.sql`.
+- **Frontend unit suites (`npm run test:unit --prefix web`):** `engine.mjs`, `network.mjs` (98 parity probes), and `optical.mjs` all passed with `MODULE_TYPELESS_PACKAGE_JSON` eliminated (`"type": "module"`).
+- **Playwright post-audit (`post_audit.mjs` on isolated `localhost:3100` / `127.0.0.1:8100`):** Verified `0` console/page/HTTP errors, `0` horizontal overflow across `320`, `375`, `390`, `430`, `768`, `1024`, `1280`, `1440`, and `1920 px`, and `0` `axe-core` WCAG A/AA violations across all 7 tested routes and all 4 tested visual modes (`light`, `dark`, `light-contrast`, `mobile375`).
+- **E2E upgrade regression suite (`web/tests/upgrade-regression.mjs`):** Verified live camera `Session report` scroll keeping `#Live-Detection` and active camera stream, `Capture` `<30%` path and invalid Go cue validation, backend `415` container rejection, job cancellation and `failed`/`cancelled` review suppression + delete (`404`), theme `aria-pressed` + pre-paint dark bootstrap with zero hydration errors, `prefers-reduced-motion` pause in `StridePreview`, and SEO canonical/`JSON-LD`/`X-Robots-Tag`/sitemap/`404` checks.
+- **Research release gates (`node web/tests/benchmark.mjs --gate`):** Intentionally exit nonzero (`failed` targets preserved honestly in [optimization-report.md](optimization-report.md) and [research-report.md](research-report.md)); experimental models remain strictly isolated from clinical TUG scoring.

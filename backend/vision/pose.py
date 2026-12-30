@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import av
@@ -7,7 +8,54 @@ import numpy as np
 
 from backend.biomechanics.tug import analyse
 
-MODEL = Path("data/pose.task")
+
+def _resolve_model() -> Path:
+    configured = os.getenv("POSE_MODEL_PATH", "").strip()
+    if configured:
+        return Path(configured)
+    here = Path(__file__).resolve()
+    for candidate in (
+        Path("data/pose.task"),
+        here.parents[1] / "data/pose.task",
+        here.parents[2] / "data/pose.task",
+    ):
+        if candidate.is_file():
+            return candidate
+    return Path("data/pose.task")
+
+
+MODEL = _resolve_model()
+
+_ROTATE_CODES = {
+    90: cv2.ROTATE_90_CLOCKWISE,
+    180: cv2.ROTATE_180,
+    270: cv2.ROTATE_90_COUNTERCLOCKWISE,
+}
+
+
+def _stream_rotation(stream) -> int:
+    meta_rot = stream.metadata.get("rotate") if getattr(stream, "metadata", None) else None
+    if meta_rot is not None:
+        try:
+            return int(round(float(meta_rot))) % 360
+        except (TypeError, ValueError):
+            pass
+    for sd in getattr(stream, "side_data", ()) or ():
+        if "DISPLAYMATRIX" in str(getattr(sd, "type", "")).upper():
+            angle = getattr(sd, "angle", None)
+            if angle is not None:
+                try:
+                    return int(round(-float(angle))) % 360
+                except (TypeError, ValueError):
+                    pass
+    return 0
+
+
+def _apply_rotation(rgb: np.ndarray, degrees: int) -> np.ndarray:
+    code = _ROTATE_CODES.get(degrees % 360)
+    if code is None:
+        return rgb
+    return np.ascontiguousarray(cv2.rotate(rgb, code))
 
 
 def features(points, w, h):
@@ -59,12 +107,16 @@ def run(path, setup):
         ) as container,
         vision.PoseLandmarker.create_from_options(opts) as detector,
     ):
+        if not container.streams.video:
+            return {"reason": "No video stream found"}
         stream = container.streams.video[0]
         if stream.width * stream.height > 9000000:
             raise ValueError("Resolution")
+        stream_rot = _stream_rotation(stream)
         reference = None
+        origin = 0.0
         for number, f in enumerate(container.decode(stream)):
-            if number > 12000 or f.width * f.height > 9000000:
+            if number > 24000 or f.width * f.height > 9000000:
                 raise ValueError("Decode budget exceeded")
             if f.time is None:
                 raise ValueError("Missing timestamps")
@@ -72,32 +124,25 @@ def run(path, setup):
                 origin = f.time
             t = round(f.time - origin, 4)
             if frames and t < frames[-1]["t"]:
-                return {"reason": "Non-monotonic timestamps"}
+                return {"reason": "Non-monotonic timestamps", "frames": frames}
             if frames and t - frames[-1]["t"] < 0.049:
                 continue
             if t > 90:
-                return {"reason": "Limit recording to 90 seconds"}
+                return {"reason": "Limit recording to 90 seconds", "frames": frames}
             rgb = f.to_ndarray(format="rgb24")
-            rotation = getattr(f, "rotation", 0)
-            if rotation:
-                rgb = np.ascontiguousarray(np.rot90(rgb, int(rotation / 90)))
+            frame_rot = getattr(f, "rotation", 0) or stream_rot
+            if frame_rot:
+                rgb = _apply_rotation(rgb, int(round(frame_rot)))
             h, w = rgb.shape[:2]
             if w > 960:
                 rgb = cv2.resize(rgb, (960, round(960 * h / w)))
+                h, w = rgb.shape[:2]
             gray = cv2.cvtColor(cv2.resize(rgb, (240, 135)), cv2.COLOR_RGB2GRAY)
             if reference is None:
                 reference = gray.astype("float32")
             shift, response = cv2.phaseCorrelate(reference, gray.astype("float32"))
-            poses = detector.detect_for_video(
-                mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), round(t * 1000)
-            ).pose_landmarks
             frame = {"t": t}
             frames.append(frame)
-            if len(poses) > 1:
-                return {
-                    "reason": "Multiple people detected. Reframe while keeping supervision.",
-                    "frames": frames,
-                }
             if response > 0.25 and np.linalg.norm(shift) > 5:
                 return {
                     "reason": "Camera moved. Use a fixed support.",
@@ -105,7 +150,16 @@ def run(path, setup):
                 }
             if gray.mean() <= 35:
                 frame["dark"] = True
-            elif len(poses) == 1:
+                continue
+            poses = detector.detect_for_video(
+                mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), round(t * 1000)
+            ).pose_landmarks
+            if len(poses) > 1:
+                return {
+                    "reason": "Multiple people detected. Reframe while keeping supervision.",
+                    "frames": frames,
+                }
+            if len(poses) == 1:
                 points = [
                     [
                         round(v, 4)

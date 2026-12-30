@@ -1,10 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-export const cloud =
-  url && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    ? createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-    : null;
-export const demo = !url && !cloud;
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export const cloud = url && anonKey ? createClient(url, anonKey) : null;
+const demoOptIn = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+export const demo =
+  demoOptIn &&
+  !url &&
+  !cloud &&
+  (typeof window === "undefined" ||
+    ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname));
+
+export const apiBase = process.env.NEXT_PUBLIC_API || "/api";
+
 export type Patient = {
   created_at: string;
   id: string;
@@ -24,6 +32,11 @@ export type Visit = {
   status: string;
   notes?: string;
   reviewed: boolean;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  cancelled_at?: string | null;
+  retention_until?: string | null;
+  playback_token?: string;
   screen?: boolean;
   metrics?: Record<string, number>;
   result?: {
@@ -41,32 +54,40 @@ export type Visit = {
     events?: Record<string, number>;
   };
 };
+
+export class UnauthorizedError extends Error {
+  constructor(message = "Session expired. Sign in again.") {
+    super(message);
+    this.name = "UnauthorizedError";
+  }
+}
+
 export function client(token: string) {
   return async function request<T>(
     path: string,
     method = "GET",
     body?: object,
+    extraHeaders?: Record<string, string>,
   ): Promise<T> {
     const form = body instanceof FormData;
-    const response = await fetch(
-      (process.env.NEXT_PUBLIC_API || "http://localhost:8000") + path,
-      {
-        method,
-        cache: "no-store",
-        headers: {
-          ...(token ? { Authorization: "Bearer " + token } : {}),
-          ...(form ? {} : { "Content-Type": "application/json" }),
-        },
-        body: form ? body : JSON.stringify(body),
+    const response = await fetch(apiBase + path, {
+      method,
+      cache: "no-store",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(form ? {} : { "Content-Type": "application/json" }),
+        ...extraHeaders,
       },
-    );
+      body: form ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    });
     if (!response.ok) {
       const msg = await response.json().catch(() => ({}));
-      throw Error(
+      const detail =
         typeof msg.detail === "string"
           ? msg.detail
-          : "Request failed. Check the fields and try again.",
-      );
+          : "Request failed. Check the fields and try again.";
+      if (response.status === 401) throw new UnauthorizedError(detail);
+      throw Error(detail);
     }
     return path.endsWith("/video")
       ? (response.blob() as Promise<T>)

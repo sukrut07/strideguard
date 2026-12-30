@@ -102,11 +102,12 @@ export default function AnimatedSelect({
               listId={id}
               label={
                 props["aria-label"] ||
-                open.labels?.[0]?.firstChild?.textContent ||
+                open.labels?.[0]?.textContent?.trim() ||
                 "Options"
               }
               items={Array.from(open.options, (option) => ({
                 title: option.text,
+                disabled: option.disabled,
               }))}
               initialSelectedIndex={open.selectedIndex}
               frame={false}
@@ -117,13 +118,19 @@ export default function AnimatedSelect({
               stagger={0.025}
               maxHeight={280}
               style={{ width: "100%" }}
-              renderItem={(item: { title: string }, i: number) => (
+              renderItem={(
+                item: { title: string; disabled?: boolean },
+                i: number,
+              ) => (
                 <>
-                  <span>{item.title}</span>
+                  <span style={item.disabled ? { opacity: 0.45 } : undefined}>
+                    {item.title}
+                  </span>
                   {i === open.selectedIndex && <Check size={17} aria-hidden />}
                 </>
               )}
-              onItemSelect={(_: unknown, i: number) => {
+              onItemSelect={(item: { disabled?: boolean }, i: number) => {
+                if (item.disabled) return;
                 const select = field.current;
                 if (select && select.selectedIndex !== i) {
                   select.selectedIndex = i;

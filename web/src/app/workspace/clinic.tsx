@@ -28,26 +28,66 @@ import Theme from "../theme";
 import Brand from "../brand";
 import Overview from "./overview";
 import dynamic from "next/dynamic";
-import { cloud, client, demo, type Patient, type Visit } from "./api";
+import {
+  cloud,
+  client,
+  demo,
+  UnauthorizedError,
+  type Patient,
+  type Visit,
+} from "./api";
+
 const Capture = dynamic(() => import("./capture"), {
-  loading: () => <p>Preparing capture…</p>,
+  loading: () => <p role="status">Preparing capture…</p>,
 });
 const Report = dynamic(() => import("./report"), {
-  loading: () => <p>Opening evidence…</p>,
+  loading: () => <p role="status">Opening evidence…</p>,
 });
+const allowSignup = process.env.NEXT_PUBLIC_ALLOW_SIGNUP === "true";
+
 export default function Clinic() {
   const [account, accountChanged] = useState("demo"),
     [token, set] = useState(""),
+    [authReady, setAuthReady] = useState(!cloud),
     [message, msg] = useState(""),
     [busy, wait] = useState(false);
+
   useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, s) => {
+    if (!cloud) return;
+    let active = true;
+    void cloud.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        const s = data.session;
+        accountChanged(s?.user.id || "demo");
+        set(s?.access_token || "");
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
+    const listener = cloud.auth.onAuthStateChange((_, s) => {
       accountChanged(s?.user.id || "demo");
       set(s?.access_token || "");
+      setAuthReady(true);
     });
-    return () => listener?.data.subscription.unsubscribe();
+    return () => {
+      active = false;
+      listener.data.subscription.unsubscribe();
+    };
   }, []);
+
   if (demo) return <Workspace token="" />;
+  if (!authReady) {
+    return (
+      <section className="narrow">
+        <small>StrideGuard / Clinicians</small>
+        <h1>Clinical workspace</h1>
+        <p role="status">Checking session…</p>
+      </section>
+    );
+  }
   if (token)
     return (
       <Workspace
@@ -55,7 +95,7 @@ export default function Clinic() {
         token={token}
         logout={() => {
           set("");
-          msg("");
+          msg("Session ended. Sign in again.");
           void cloud?.auth.signOut();
         }}
       />
@@ -64,68 +104,82 @@ export default function Clinic() {
     <section className="narrow">
       <small>StrideGuard / Clinicians</small>
       <h1>Clinical workspace</h1>
-      {!cloud && !demo ? (
-        <p>
-          Authentication is unavailable. Configure the Supabase environment
-          before signing in.
+      {!cloud ? (
+        <p role="alert">
+          Authentication is unavailable. Configure Supabase environment variables
+          or enable explicit local demo mode before signing in.
         </p>
       ) : (
         <form
           className="panel"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!cloud) return;
             const data = new FormData(e.currentTarget),
               password = String(data.get("password")),
               email = String(data.get("email"));
             wait(true);
             msg("");
             try {
-              if (cloud) {
-                const create =
-                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
-                    "value",
-                  ) === "create";
-                const { error } = await (create
-                  ? cloud.auth.signUp({ email, password })
-                  : cloud.auth.signInWithPassword({ email, password }));
-                if (error) throw error;
-                if (create) msg("Check your inbox to confirm your account.");
-              }
+              const create =
+                allowSignup &&
+                (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                  "value",
+                ) === "create";
+              const { error } = await (create
+                ? cloud.auth.signUp({ email, password })
+                : cloud.auth.signInWithPassword({ email, password }));
+              if (error) throw error;
+              if (create)
+                msg(
+                  "Check your inbox to confirm your email. Clinician provisioning is still required for workspace access.",
+                );
             } catch (err) {
-              msg(String(err));
+              msg(err instanceof Error ? err.message : String(err));
             } finally {
               wait(false);
             }
           }}
         >
+          <p>
+            Access requires an email-confirmed, provisioned clinician account.
+          </p>
           <label>
             Work email
-            <input name="email" type="email" required />
+            <input name="email" type="email" required autoComplete="email" />
           </label>
           <label>
             Password
-            <input name="password" type="password" required />
+            <input
+              name="password"
+              type="password"
+              required
+              autoComplete="current-password"
+            />
           </label>
           <div className="row">
             <button disabled={busy}>Sign in</button>
-            {cloud && (
+            {allowSignup && (
               <button className="ghost" disabled={busy} value="create">
-                Create account
+                Request account
               </button>
             )}
           </div>
-          <p role="status">{message}</p>
+          {message && <p role="status">{message}</p>}
         </form>
       )}
     </section>
   );
 }
+
 const Live = dynamic(() => import("../live/live"), {
   loading: () => <p role="status">Loading live tools…</p>,
 });
+
 function destination(label: string, Icon: typeof ScanLine) {
   return { value: label, label, icon: <Icon size={16} strokeWidth={1.8} /> };
 }
+
 const branches = [
   {
     label: "Workspace",
@@ -164,6 +218,7 @@ const parentRoute: Record<string, string> = {
   Report: "Clinical Reports",
   Capture: "New Assessment",
 };
+
 function Workspace({ token, logout }: { token: string; logout?: () => void }) {
   const api = useMemo(() => client(token), [token]);
   const [people, P] = useState<Patient[]>([]),
@@ -173,10 +228,13 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     [mode, M] = useState("Overview"),
     [err, E] = useState(""),
     [rev, B] = useState(0),
-    [loading, L] = useState(true);
+    [loading, L] = useState(true),
+    [deleting, setDeleting] = useState(false);
+
   const pending = visits.some((v) =>
     ["queued", "processing"].includes(v.status),
   );
+
   useEffect(() => {
     let active = true;
     Promise.all([api<Patient[]>("/patients"), api<Visit[]>("/visits")])
@@ -188,7 +246,12 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
         }
       })
       .catch((e) => {
-        if (active) E(String(e));
+        if (!active) return;
+        if (e instanceof UnauthorizedError && logout) {
+          logout();
+          return;
+        }
+        E(e instanceof Error ? e.message : String(e));
       })
       .finally(() => {
         if (active) L(false);
@@ -198,32 +261,55 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [api, rev, pending]);
+  }, [api, rev, pending, logout]);
+
   const [query, search] = useState("");
+  const [paletteQuery, setPaletteQuery] = useState("");
   const live = mode === "Live Detection" || mode === "AI Assistant";
   const person = people.find((p) => p.id === selected);
+  const pendingForPerson =
+    !!person &&
+    visits.some(
+      (v) =>
+        v.patient === selected && ["queued", "processing"].includes(v.status),
+    );
   const router = useRouter();
   const activeRoute = parentRoute[mode] ?? mode;
   const [collapsed, toggle] = useState(false);
   const palette = useRef<HTMLDialogElement>(null);
+  const userMenu = useRef<HTMLDetailsElement>(null);
+
   useEffect(() => {
     function sync() {
       const [name, id = "", report = ""] = location.hash.slice(1).split("/");
-      const mode = name.replaceAll("-", " ");
-      const detail = ["Capture", "Patient", "Report"].includes(mode);
+      const modeName = name.replaceAll("-", " ");
+      const detail = ["Capture", "Patient", "Report"].includes(modeName);
       M(
-        detail || routes.includes(mode) || mode === "Register patient"
-          ? mode
+        detail || routes.includes(modeName) || modeName === "Register patient"
+          ? modeName
           : "Overview",
       );
       S(detail ? id : "");
-      R(mode === "Report" ? report : "");
+      R(modeName === "Report" ? report : "");
       search("");
     }
     function shortcut(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        palette.current?.showModal();
+        if (palette.current && !palette.current.open) {
+          setPaletteQuery("");
+          palette.current.showModal();
+        }
+      } else if (e.key === "Escape" && userMenu.current?.open) {
+        userMenu.current.open = false;
+      }
+    }
+    function closeUserMenu(e: PointerEvent) {
+      if (
+        userMenu.current?.open &&
+        !userMenu.current.contains(e.target as Node)
+      ) {
+        userMenu.current.open = false;
       }
     }
     const narrow = window.matchMedia("(max-width: 1000px)");
@@ -236,12 +322,15 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
     });
     window.addEventListener("hashchange", sync);
     window.addEventListener("keydown", shortcut);
+    document.addEventListener("pointerdown", closeUserMenu);
     return () => {
       narrow.removeEventListener("change", adapt);
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("keydown", shortcut);
+      document.removeEventListener("pointerdown", closeUserMenu);
     };
   }, []);
+
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
@@ -254,23 +343,28 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               ["complete", "pose only", "rejected"].includes(v.status),
             )
           : visits;
-  function go(mode: string, id = "", report = "") {
+
+  function go(nextMode: string, id = "", report = "") {
     if (window.matchMedia("(max-width: 1000px)").matches) toggle(true);
     palette.current?.close();
+    if (userMenu.current) userMenu.current.open = false;
     window.history.pushState(
       null,
       "",
-      "#" + [mode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
+      "#" + [nextMode.replaceAll(" ", "-"), id, report].filter(Boolean).join("/"),
     );
     search("");
-    M(mode);
+    setPaletteQuery("");
+    M(nextMode);
     S(id);
     R(report);
     E("");
   }
+
   function open(v: Visit) {
     go("Report", v.patient, v.id);
   }
+
   return (
     <section className={"clinic spark" + (collapsed ? " collapsed" : "")}>
       <aside id="workspace-rail" className="rail no-print">
@@ -344,7 +438,12 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
           <button
             className="ghost"
             aria-label="Command palette"
-            onClick={() => palette.current?.showModal()}
+            onClick={() => {
+              if (palette.current && !palette.current.open) {
+                setPaletteQuery("");
+                palette.current.showModal();
+              }
+            }}
           >
             ⌘ K
           </button>
@@ -364,11 +463,14 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
             ))}
             <label>
               Find a patient
-              <input value={query} onChange={(e) => search(e.target.value)} />
+              <input
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+              />
             </label>
             {people
               .filter((p) =>
-                p.label.toLowerCase().includes(query.toLowerCase()),
+                p.label.toLowerCase().includes(paletteQuery.toLowerCase()),
               )
               .slice(0, 8)
               .map((p) => (
@@ -382,23 +484,46 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               ))}
           </dialog>
           <Theme />
-          <details>
+          <details ref={userMenu}>
             <summary>
               <UserRound size={17} />
               {demo ? "Doctor · Local demo" : "Clinician"}
             </summary>
             <button onClick={() => go("Settings")}>Preferences</button>
-            {logout && <button onClick={logout}>Sign out</button>}
+            {logout && (
+              <button
+                onClick={() => {
+                  if (userMenu.current) userMenu.current.open = false;
+                  logout();
+                }}
+              >
+                Sign out
+              </button>
+            )}
           </details>
         </div>
         <nav className="no-print" aria-label="Breadcrumb">
           <a href="#Overview">Workspace</a> / {mode}
         </nav>
-        {err && <p role="alert">{err}</p>}
+        {err && (
+          <div className="row" role="alert">
+            <span>{err}</span>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                L(true);
+                B((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {live ? (
           <Live assistant={mode === "AI Assistant"} />
         ) : loading ? (
-          <p>Loading records…</p>
+          <p role="status">Loading records…</p>
         ) : person ? (
           <>
             <div className="row">
@@ -426,6 +551,10 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                 api={api}
                 previous={list}
                 changed={() => B((n) => n + 1)}
+                deleted={() => {
+                  go("Patient", selected);
+                  B((n) => n + 1);
+                }}
               />
             ) : mode === "Capture" ? (
               <Capture
@@ -508,7 +637,7 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
                     P([patient, ...people]);
                     go("Patient", patient.id);
                   } catch (error) {
-                    E(String(error));
+                    E(error instanceof Error ? error.message : String(error));
                   } finally {
                     b.disabled = false;
                   }
@@ -601,24 +730,37 @@ function Workspace({ token, logout }: { token: string; logout?: () => void }) {
               {person && (
                 <>
                   <hr />
+                  {pendingForPerson && (
+                    <p role="status">
+                      Cancel or wait for queued/processing visits before deleting
+                      this patient.
+                    </p>
+                  )}
                   <button
                     className="ghost"
+                    disabled={deleting || pendingForPerson}
                     onClick={async () => {
                       if (
                         confirm(
                           "Permanently delete this patient, all recordings and reports?",
                         )
-                      )
+                      ) {
+                        setDeleting(true);
                         try {
                           await api("/patients/" + selected, "DELETE");
                           go("Patients");
                           B((n) => n + 1);
                         } catch (e) {
-                          E(String(e));
+                          E(e instanceof Error ? e.message : String(e));
+                        } finally {
+                          setDeleting(false);
                         }
+                      }
                     }}
                   >
-                    Delete patient and recordings
+                    {deleting
+                      ? "Deleting patient…"
+                      : "Delete patient and recordings"}
                   </button>
                 </>
               )}

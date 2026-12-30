@@ -52,8 +52,10 @@ def test_demo_summary(tmp_path, monkeypatch):
 
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.setenv("STRIDEGUARD_ENV", "development")
+    monkeypatch.setenv("STRIDEGUARD_DEMO_MODE", "true")
+    monkeypatch.setenv("STRIDEGUARD_LOCAL_DIR", str(tmp_path))
     db = Store()
-    db.root = tmp_path
     visit = sample(db)
     result = visit["result"]
     summary = result["summary"]

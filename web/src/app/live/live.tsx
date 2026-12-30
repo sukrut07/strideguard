@@ -77,7 +77,7 @@ function explain(
     return (
       "Choose an action and confirm supervision. " +
       tasks[task][1] +
-      " Begin at the tone. For the separate three-metre TUG use New assessment in the doctor dashboard."
+      " Begin at the tone. For the separate three-metre TUG use New assessment in the clinical workspace."
     );
   if (tool === "privacy")
     return "This preview uses video only. No camera frames are saved or sent to the assistant. Questions go to local Ollama. Stop the camera before leaving.";
@@ -122,7 +122,12 @@ export default function Studio({ assistant }: { assistant: boolean }) {
     [consent, confirm] = useState(false),
     [rows, change] = useState<Trial[]>([]),
     [remaining, tick] = useState<number>(),
-    [count, tally] = useState(0);
+    [count, tally] = useState(0),
+    [audioMuted, setAudioMuted] = useState(false);
+  const rowsRef = useRef<Trial[]>([]);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
   const run = useRef<{
     counter: Counter;
     begin: number;
@@ -155,9 +160,11 @@ export default function Studio({ assistant }: { assistant: boolean }) {
       trial.target,
       interrupted,
     );
-    change((old) => [row, ...old]);
+    const nextRows = [row, ...rowsRef.current];
+    rowsRef.current = nextRows;
+    change(nextRows);
     if (achieved(row)) {
-      const { next } = progress(row.mode, row.task, rows);
+      const { next } = progress(row.mode, row.task, nextRows);
       if (next) pick(next);
       confirm(false);
       visit("Actions");
@@ -306,12 +313,27 @@ export default function Studio({ assistant }: { assistant: boolean }) {
       sound.current = null;
     };
   }, [active, device, speed, generation]);
+  function scrollToReport() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    const reduce =
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.classList.contains("reduce");
+    document
+      .getElementById("results")
+      ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+  }
   function begin() {
     try {
       const ctx = sound.current ?? new AudioContext();
       sound.current = ctx;
-      void ctx.resume();
-      tone(ctx.currentTime + 3);
+      setAudioMuted(false);
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === "running") tone(ctx.currentTime + 3);
+          else setAudioMuted(true);
+        })
+        .catch(() => setAudioMuted(true));
       run.current = {
         counter: new Counter(task, !cdc),
         begin: performance.now() + 3000,
@@ -324,7 +346,15 @@ export default function Studio({ assistant }: { assistant: boolean }) {
         video.current?.scrollIntoView({ block: "center" });
       fail("");
     } catch {
-      fail("Audio unavailable. Enable browser audio before starting.");
+      setAudioMuted(true);
+      run.current = {
+        counter: new Counter(task, !cdc),
+        begin: performance.now() + 3000,
+        mode,
+        seconds,
+        target,
+      };
+      tick(seconds + 3);
     }
   }
   const ready = reading && signal(task, reading) !== undefined;
@@ -480,9 +510,13 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 clinician. Checks show detected activity, not a diagnosis.
               </p>
               {rows.length > 0 && (
-                <a className="accent" href="#results">
+                <button
+                  type="button"
+                  className="ghost report-jump"
+                  onClick={scrollToReport}
+                >
                   Session report ({rows.length})
-                </a>
+                </button>
               )}
             </aside>
           )}
@@ -504,14 +538,13 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                     : "Local preview"}
               </span>
               {rows.length > 0 && (
-                <a
-                  href="#results"
-                  onClick={() => {
-                    if (full) void document.exitFullscreen();
-                  }}
+                <button
+                  type="button"
+                  className="ghost report-jump"
+                  onClick={scrollToReport}
                 >
                   Report ({rows.length}) ↓
-                </a>
+                </button>
               )}
             </div>
             <CameraStage
@@ -529,7 +562,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 visit("Joints");
               }}
             />
-            <div className="guidance">
+            <div className="guidance" aria-live="polite">
               {r ? (
                 <>
                   <strong>{r.status}</strong> ·{" "}
@@ -577,18 +610,16 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 aria-label="Switch camera"
                 title="Switch camera"
                 onClick={() => {
+                  const usable = devices.filter((d) => d.deviceId);
                   const current = (
                     video.current?.srcObject as MediaStream | null
                   )
                     ?.getVideoTracks()[0]
                     ?.getSettings().deviceId;
+                  const idx = usable.findIndex((d) => d.deviceId === current);
                   const next =
-                    devices.length > 1
-                      ? devices[
-                          (devices.findIndex((d) => d.deviceId === current) +
-                            1) %
-                            devices.length
-                        ].deviceId
+                    usable.length > 1
+                      ? usable[(idx + 1) % usable.length].deviceId
                       : device === "user"
                         ? "environment"
                         : "user";
@@ -725,6 +756,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                       r={r}
                       connected={
                         !!r ||
+                        state === "INITIALISING_CAMERA" ||
                         state === "LOADING_MODEL" ||
                         state === "CALIBRATING"
                       }
@@ -768,7 +800,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                 )}
                 {tab === "Actions" && (
                   <div className="controls">
-                    <div className="action-title" aria-live="polite">
+                    <div className="action-title">
                       <small>
                         {completed.size === plan.length
                           ? "Plan complete"
@@ -811,6 +843,11 @@ export default function Studio({ assistant }: { assistant: boolean }) {
                         </span>
                       </div>
                     </div>
+                    {audioMuted && (
+                      <p role="status" className="trial-feedback">
+                        Audio cue unavailable or muted; follow the visual countdown.
+                      </p>
+                    )}
                     <fieldset disabled={timed}>
                       {mode === "Parkinson’s follow-up" && (
                         <p>
@@ -1048,6 +1085,7 @@ export default function Studio({ assistant }: { assistant: boolean }) {
           change={change}
           clear={() => {
             if (!run.current) {
+              rowsRef.current = [];
               change([]);
               pick(modes[mode][0]);
               confirm(false);

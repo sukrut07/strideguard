@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend lint & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+      - name: Check dependency consistency
+        run: python -m pip check
+      - name: Lint with Ruff
+        run: ruff check backend
+      - name: Run pytest suite
+        run: python -m pytest -v
+
+  database:
+    name: Supabase SQL isolation checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: supabase/tests/package-lock.json
+      - name: Install PGlite harness
+        run: npm ci --prefix supabase/tests
+      - name: Run SQL migration & RLS checks
+        run: node supabase/tests/check.mjs
+
+  frontend:
+    name: Frontend lint, typecheck, unit tests & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci --prefix web
+      - name: Lint TypeScript & React
+        run: npm run lint --prefix web
+      - name: Typecheck
+        run: npm run typecheck --prefix web
+      - name: Run offline unit tests
+        run: npm run test:unit --prefix web
+      - name: Production build (fail-closed defaults)
+        run: npm run build --prefix web
+
+  docs:
+    name: Documentation & Mermaid validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate markdown links & Mermaid syntax
+        run: node scripts/validate-docs.mjs

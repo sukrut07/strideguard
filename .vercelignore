@@ -1,0 +1,13 @@
+.git/
+.venv/
+.pytest_cache/
+__pycache__/
+node_modules/
+.next/
+data/
+docs/
+supabase/tests/
+web/tests/
+web/public/vision/
+backend/ml/
+backend/tests/

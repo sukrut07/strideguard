@@ -64,7 +64,9 @@ export default function AccordionGallery({ items }: { items: Topic[] }) {
               if (next >= 0) {
                 e.preventDefault();
                 select(next);
-                root.current?.querySelectorAll("button")[next].focus();
+                root.current
+                  ?.querySelectorAll<HTMLButtonElement>(".ag-panel > button")
+                  [next]?.focus();
               }
             }}
           >

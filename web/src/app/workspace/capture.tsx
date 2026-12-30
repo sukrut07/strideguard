@@ -2,6 +2,9 @@
 import { useRef, useEffect, useState } from "react";
 import type { Requester, Visit } from "./api";
 import { monitor } from "./detector";
+
+const MAX_FILE_BYTES = 104_857_600;
+
 type Props = { api: Requester; patient: string; done: (v: Visit) => void };
 export default function Capture(props: Props) {
   const [consent, set] = useState(false);
@@ -20,8 +23,8 @@ export default function Capture(props: Props) {
       <p>
         Explain video and audio capture, pose processing, server storage and
         clinical review. Records remain until deleted. Use the patient history
-        screen to erase the record. Use only test recordings in the open local
-        demo. Stop if consent is withdrawn.
+        screen or visit report to erase the record. Use only test recordings in
+        the open local demo. Stop if consent is withdrawn.
       </p>
       <label>
         <input type="checkbox" required />
@@ -31,6 +34,7 @@ export default function Capture(props: Props) {
     </form>
   );
 }
+
 function Recorder({ api, patient, done }: Props) {
   const [choice, C] = useState(false),
     [file, F] = useState<File>(),
@@ -44,17 +48,21 @@ function Recorder({ api, patient, done }: Props) {
     [chair, A] = useState(0.2),
     [line, D] = useState(0.8),
     [cue, Q] = useState(""),
-    [mirror, M] = useState(false);
+    [mirror, M] = useState(false),
+    [idemKey, setIdemKey] = useState("");
   const video = useRef<HTMLVideoElement>(null),
     overlay = useRef<HTMLCanvasElement>(null),
     rec = useRef<MediaRecorder | null>(null),
-    timer = useRef(0);
+    timer = useRef(0),
+    cueFallbackTimer = useRef(0);
+
   useEffect(() => {
     if (!file) return;
     const url = URL.createObjectURL(file);
     queueMicrotask(() => U(url));
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
   useEffect(() => {
     if (!live) return;
     const stop = monitor(
@@ -72,11 +80,14 @@ function Recorder({ api, patient, done }: Props) {
       },
     );
     const timeout = timer;
+    const cueTimer = cueFallbackTimer;
     return () => {
       clearTimeout(timeout.current);
+      clearTimeout(cueTimer.current);
       stop();
     };
   }, [live]);
+
   function record() {
     try {
       if (!window.MediaRecorder || !window.speechSynthesis)
@@ -90,31 +101,42 @@ function Recorder({ api, patient, done }: Props) {
         L(false);
         R(false);
         M(false);
-        F(
-          new File(
-            parts,
-            "assessment." + (r.mimeType.includes("mp4") ? "mp4" : "webm"),
-            { type: r.mimeType.split(";")[0] },
-          ),
+        const f = new File(
+          parts,
+          "assessment." + (r.mimeType.includes("mp4") ? "mp4" : "webm"),
+          { type: r.mimeType.split(";")[0] },
         );
+        F(f);
+        setIdemKey(crypto.randomUUID());
       };
       r.start();
       R(true);
       const start = performance.now();
       timer.current = window.setTimeout(() => {
+        let marked = false;
+        const markCue = () => {
+          if (marked) return;
+          marked = true;
+          Q(((performance.now() - start) / 1000).toFixed(2));
+        };
         const word = new SpeechSynthesisUtterance("Go");
         word.lang = "en-US";
-        word.onstart = () => Q(((performance.now() - start) / 1000).toFixed(2));
-        word.onerror = () => E("Cue unavailable. Repeat with a spoken Go.");
+        word.onstart = markCue;
+        word.onerror = () => {
+          markCue();
+          E("Audio cue unavailable; verify Go timestamp from playback.");
+        };
         speechSynthesis.speak(word);
+        cueFallbackTimer.current = window.setTimeout(markCue, 750);
         timer.current = window.setTimeout(() => {
           if (r.state === "recording") r.stop();
         }, 87000);
       }, 1800);
     } catch (e) {
-      E(String(e));
+      E(e instanceof Error ? e.message : String(e));
     }
   }
+
   if (!choice)
     return (
       <div className="panel">
@@ -126,11 +148,25 @@ function Recorder({ api, patient, done }: Props) {
         <button onClick={() => C(true)}>Set up TUG</button>
       </div>
     );
+
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!file) return;
+        if (!file || busy) return;
+        if (file.size > MAX_FILE_BYTES) {
+          E("Maximum 100 MiB upload size exceeded.");
+          return;
+        }
+        if (Math.abs(chair - line) < 0.3) {
+          E("Path must span at least 30% of image width.");
+          return;
+        }
+        const cueNum = Number(cue);
+        if (!Number.isFinite(cueNum) || cueNum < 0.4 || cueNum >= 90) {
+          E("Go timestamp must be between 0.4 and 90 seconds.");
+          return;
+        }
         B(true);
         E("");
         const data = new FormData(e.currentTarget),
@@ -145,15 +181,22 @@ function Recorder({ api, patient, done }: Props) {
             supervised: data.has("supervised"),
             chair,
             line,
-            cue: Number(cue),
+            cue: cueNum,
           }),
         );
+        const key = idemKey || crypto.randomUUID();
+        if (!idemKey) setIdemKey(key);
         try {
           done(
-            await api<Visit>("/patients/" + patient + "/visits", "POST", body),
+            await api<Visit>(
+              "/patients/" + patient + "/visits",
+              "POST",
+              body,
+              { "Idempotency-Key": key },
+            ),
           );
-        } catch (e) {
-          E(String(e));
+        } catch (err) {
+          E(err instanceof Error ? err.message : String(err));
         } finally {
           B(false);
         }
@@ -195,6 +238,7 @@ function Recorder({ api, patient, done }: Props) {
                   U("");
                   Q("");
                   E("");
+                  setIdemKey("");
                   S("Loading camera and model…");
                   L(true);
                 }}
@@ -207,9 +251,15 @@ function Recorder({ api, patient, done }: Props) {
                   type="file"
                   accept="video/mp4,video/webm,video/quicktime"
                   onChange={(e) => {
-                    F(e.target.files?.[0]);
+                    const selectedFile = e.target.files?.[0];
+                    F(selectedFile);
                     Q("");
-                    E("");
+                    setIdemKey(crypto.randomUUID());
+                    if (selectedFile && selectedFile.size > MAX_FILE_BYTES) {
+                      E("Maximum 100 MiB upload size exceeded.");
+                    } else {
+                      E("");
+                    }
                   }}
                 />
               </label>
@@ -232,6 +282,7 @@ function Recorder({ api, patient, done }: Props) {
                   type="button"
                   onClick={() => {
                     clearTimeout(timer.current);
+                    clearTimeout(cueFallbackTimer.current);
                     rec.current?.stop();
                   }}
                 >
@@ -324,6 +375,7 @@ function Recorder({ api, patient, done }: Props) {
               required
               type="number"
               min=".4"
+              max="89.99"
               step=".001"
               value={cue}
               onChange={(e) => Q(e.target.value)}
@@ -355,7 +407,7 @@ function Recorder({ api, patient, done }: Props) {
           </button>
         </div>
       </div>
-      <p role="alert">{error}</p>
+      {error && <p role="alert">{error}</p>}
     </form>
   );
 }

@@ -1,68 +1,277 @@
+import hashlib
+import hmac
+import importlib.util
+import json
+import logging
 import os
+import secrets
+import sys
+import time
+import types
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from tempfile import NamedTemporaryFile
-from threading import Lock
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import av
 from fastapi import (
-    BackgroundTasks,
     Depends,
     FastAPI,
     Form,
     Header,
     HTTPException,
+    Query,
     Request,
     Response,
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from backend.coach import Question, choose_tool
-from backend.store import Store
-from backend.vision.pose import run
+# Allow Vercel / standalone execution inside backend/ (`entrypoint: main:app`)
+if importlib.util.find_spec("backend") is None:
+    _backend_pkg = types.ModuleType("backend")
+    _backend_pkg.__path__ = [str(Path(__file__).resolve().parent)]
+    sys.modules.setdefault("backend", _backend_pkg)
 
-app = FastAPI(title="StrideGuard")
+from backend.coach import Question, choose_tool  # noqa: E402
+from backend.jobs import JobManager  # noqa: E402
+from backend.store import TRUTHY, Store  # noqa: E402
+from backend.vision.pose import MODEL  # noqa: E402
+
+MAX_UPLOAD_BYTES = 104_857_600  # 100 MiB
+CHUNK_BYTES = 262_144
+PLAYBACK_TTL_SECONDS = 600
+_PROCESS_SECRET = secrets.token_bytes(32)
+_FORBIDDEN_BRANDS = {
+    b"M4A ",
+    b"M4B ",
+    b"M4P ",
+    b"heic",
+    b"heix",
+    b"mif1",
+    b"msf1",
+    b"avif",
+}
+_LOCAL_ORIGINS = {
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://[::1]:3000",
+}
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(message)s")
+logger = logging.getLogger("strideguard.api")
+
+store = lru_cache(maxsize=1)(Store)
+job_manager = JobManager(store)
+
+
+def _hosted_mode() -> bool:
+    return bool(
+        os.getenv("SUPABASE_URL", "").strip()
+        or os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    )
+
+
+def _enable_openapi() -> bool:
+    if os.getenv("ENABLE_OPENAPI", "").strip().lower() in TRUTHY:
+        return True
+    return not _hosted_mode()
+
+
+def _media_secret() -> bytes:
+    configured = os.getenv("MEDIA_TOKEN_SECRET", "").strip()
+    return configured.encode("utf-8") if configured else _PROCESS_SECRET
+
+
+def make_playback_token(owner: str, visit_id: str, ttl: int = PLAYBACK_TTL_SECONDS) -> str:
+    exp = int(time.time()) + ttl
+    msg = f"{owner}:{visit_id}:{exp}"
+    sig = hmac.new(_media_secret(), msg.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def verify_playback_token(owner: str, visit_id: str, token: str) -> bool:
+    try:
+        exp_str, sig = token.split(".", 1)
+        exp = int(exp_str)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    expected = hmac.new(
+        _media_secret(), f"{owner}:{visit_id}:{exp}".encode(), hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def _allowed_cors_origins() -> list[str]:
+    web_origin = os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()
+    origins = [web_origin]
+    if not _hosted_mode():
+        for origin in sorted(_LOCAL_ORIGINS):
+            if origin not in origins:
+                origins.append(origin)
+    return origins
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    job_manager.start()
+    try:
+        yield
+    finally:
+        job_manager.stop()
+
+
+openapi_enabled = _enable_openapi()
+app = FastAPI(
+    title="StrideGuard",
+    lifespan=lifespan,
+    openapi_url="/openapi.json" if openapi_enabled else None,
+    docs_url="/docs" if openapi_enabled else None,
+    redoc_url="/redoc" if openapi_enabled else None,
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:3000")],
+    allow_origins=_allowed_cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Range"],
+    expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "X-Total-Count", "X-Request-Id"],
 )
-store = lru_cache(maxsize=1)(Store)
-lock = Lock()
 
 
-@app.middleware("http")
-async def private(request, call_next):
-    response = await call_next(request)
+def _apply_security_headers(response: Response, request_id: str) -> Response:
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["X-Request-Id"] = request_id
+    if _hosted_mode():
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
     return response
 
 
+@app.middleware("http")
+async def security_and_logging(request: Request, call_next):
+    req_id = request.headers.get("x-request-id") or uuid4().hex[:12]
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        duration_ms = round((time.perf_counter() - started) * 1000, 1)
+        logger.error(
+            json.dumps(
+                {
+                    "event": "unhandled_error",
+                    "request_id": req_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "error": type(exc).__name__,
+                    "duration_ms": duration_ms,
+                }
+            )
+        )
+        response = JSONResponse({"detail": "Internal server error"}, status_code=500)
+    duration_ms = round((time.perf_counter() - started) * 1000, 1)
+    logger.info(
+        json.dumps(
+            {
+                "event": "http_request",
+                "request_id": req_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+            }
+        )
+    )
+    return _apply_security_headers(response, req_id)
+
+
+def _get_store() -> Store:
+    try:
+        return store()
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+def _check_local_boundary(request: Request) -> None:
+    client_host = request.client.host if request.client else ""
+    allowed_clients = {"127.0.0.1", "::1", "testclient", "localhost"}
+    allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+    allowed_origins = _LOCAL_ORIGINS | {os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()}
+    origin = request.headers.get("origin")
+    if (
+        client_host not in allowed_clients
+        or request.url.hostname not in allowed_hosts
+        or (origin is not None and origin not in allowed_origins)
+    ):
+        raise HTTPException(403, "Local demo only")
+
+
 def auth(request: Request, authorization: str = Header("")):
-    db = store()
+    db = _get_store()
     if db.local:
-        if request.url.hostname not in {
-            "localhost",
-            "127.0.0.1",
-            "::1",
-        } or request.headers.get("origin") not in {
-            None,
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-        }:
-            raise HTTPException(403, "Local demo only")
+        _check_local_boundary(request)
         return "demo"
-    if authorization.startswith("Bearer "):
-        try:
-            return db.db.auth.get_user(authorization[7:]).user.id
-        except Exception:
-            pass
-    raise HTTPException(401, "Sign in again")
+    if not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "Sign in again")
+    token = authorization[7:].strip()
+    if not token:
+        raise HTTPException(401, "Sign in again")
+    try:
+        user_resp = db.db.auth.get_user(token)
+        user = getattr(user_resp, "user", None)
+    except Exception as exc:
+        name = type(exc).__name__.lower()
+        if "timeout" in name or "connect" in name or "network" in name:
+            raise HTTPException(503, "Authentication service unavailable") from exc
+        raise HTTPException(401, "Sign in again") from exc
+    if not user or not getattr(user, "id", None):
+        raise HTTPException(401, "Sign in again")
+    if not db.is_verified_clinician(user):
+        raise HTTPException(403, "Verified clinician account required")
+    return str(user.id)
+
+
+def video_auth(
+    id: UUID,
+    request: Request,
+    play: str | None = Query(None),
+    authorization: str = Header(""),
+):
+    db = _get_store()
+    if play:
+        if db.local:
+            _check_local_boundary(request)
+            if verify_playback_token("demo", str(id), play):
+                return "demo"
+            raise HTTPException(401, "Playback link expired")
+        # For hosted playback tokens, resolve visit owner via signed token embedded owner.
+        visit_rows = (
+            db.db.table("assessments")
+            .select("owner")
+            .eq("id", str(id))
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not visit_rows:
+            raise HTTPException(404, "Record unavailable")
+        owner = str(visit_rows[0]["owner"])
+        if verify_playback_token(owner, str(id), play):
+            return owner
+        raise HTTPException(401, "Playback link expired")
+    return auth(request, authorization)
 
 
 class Patient(BaseModel):
@@ -85,132 +294,357 @@ class Review(BaseModel):
     reviewed: bool
 
 
+def _probe_video(path: Path, mime: str) -> None:
+    with path.open("rb") as f:
+        header = f.read(64)
+    if len(header) < 12:
+        raise HTTPException(415, "Invalid video container")
+    if mime in {"video/mp4", "video/quicktime"}:
+        if header[4:8] != b"ftyp" or header[8:12] in _FORBIDDEN_BRANDS:
+            raise HTTPException(415, "Invalid MP4 or MOV video container")
+        av_format = "mov"
+    elif mime == "video/webm":
+        if not header.startswith(bytes.fromhex("1a45dfa3")):
+            raise HTTPException(415, "Invalid WebM video container")
+        av_format = "matroska"
+    else:
+        raise HTTPException(415, "Use MP4, MOV or WebM")
+
+    try:
+        with av.open(
+            str(path), format=av_format, options={"protocol_whitelist": "file"}
+        ) as container:
+            if not container.streams.video:
+                raise HTTPException(415, "Container has no video stream")
+            stream = container.streams.video[0]
+            if stream.width and stream.height and stream.width * stream.height > 9_000_000:
+                raise HTTPException(422, "Video resolution exceeds 9 MP limit")
+            if container.duration and container.duration > 90.5 * 1_000_000:
+                raise HTTPException(422, "Limit recording to 90 seconds")
+            first = next(container.decode(stream), None)
+            if first is None:
+                raise HTTPException(415, "Video stream contains no decodable frames")
+            if first.width * first.height > 9_000_000:
+                raise HTTPException(422, "Video resolution exceeds 9 MP limit")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(415, "Unreadable video container") from exc
+
+
+def _parse_range(range_header: str, size: int) -> tuple[int, int]:
+    if not range_header.startswith("bytes="):
+        raise HTTPException(
+            416, "Invalid byte range", headers={"Content-Range": f"bytes */{size}"}
+        )
+    spec = range_header[6:].strip()
+    if "," in spec or "-" not in spec:
+        raise HTTPException(
+            416, "Invalid byte range", headers={"Content-Range": f"bytes */{size}"}
+        )
+    start_s, end_s = spec.split("-", 1)
+    try:
+        if start_s == "":
+            suffix = int(end_s)
+            if suffix <= 0:
+                raise ValueError
+            start = max(0, size - suffix)
+            end = size - 1
+        else:
+            start = int(start_s)
+            end = size - 1 if end_s == "" else min(size - 1, int(end_s))
+    except ValueError as exc:
+        raise HTTPException(
+            416, "Invalid byte range", headers={"Content-Range": f"bytes */{size}"}
+        ) from exc
+    if start < 0 or start >= size or end < start:
+        raise HTTPException(
+            416,
+            "Requested range not satisfiable",
+            headers={"Content-Range": f"bytes */{size}"},
+        )
+    return start, end
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    _get_store()
+    if not MODEL.is_file():
+        raise HTTPException(503, "Pose model file missing")
+    return {"status": "ready"}
+
+
 @app.get("/patients")
-def patients(owner=Depends(auth)):
-    return store().rows("patients", owner)
+def patients(
+    response: Response,
+    limit: int = Query(default=250, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    owner=Depends(auth),
+):
+    rows = _get_store().rows("patients", owner)
+    response.headers["X-Total-Count"] = str(len(rows))
+    return rows[offset : offset + limit]
 
 
 @app.post("/patients")
 def register(patient: Patient, owner=Depends(auth)):
-    return store().save("patients", owner, patient.model_dump())
+    db = _get_store()
+    row = db.save("patients", owner, patient.model_dump())
+    db.audit(owner, "patient.create", "patient", row["id"])
+    return row
 
 
 @app.get("/visits")
-def visits(owner=Depends(auth)):
-    rows = store().rows("assessments", owner)
+def visits(
+    response: Response,
+    status: str | None = Query(default=None),
+    patient: UUID | None = Query(default=None),
+    limit: int = Query(default=250, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    owner=Depends(auth),
+):
+    filters = {}
+    if patient is not None:
+        filters["patient"] = str(patient)
+    if status is not None:
+        filters["status"] = status
+    rows = _get_store().rows("assessments", owner, **filters)
     for row in rows:
         if "result" in row:
             row["metrics"] = (row.pop("result") or {}).get("metrics")
-    return rows
-
-
-def process(owner, id, setup):
-    db = store()
-    with lock:
-        db.save("assessments", owner, {"status": "processing"}, id)
-        try:
-            with NamedTemporaryFile() as f:
-                f.write(db.video(owner, id))
-                f.flush()
-                result = run(f.name, setup)
-            state = "rejected" if "reason" in result else "complete"
-            db.save("assessments", owner, {"result": result, "status": state}, id)
-        except Exception:
-            db.save(
-                "assessments",
-                owner,
-                {
-                    "status": "failed",
-                    "result": {
-                        "reason": "Processing failed. Verify model installation and video encoding."
-                    },
-                },
-                id,
-            )
+    response.headers["X-Total-Count"] = str(len(rows))
+    return rows[offset : offset + limit]
 
 
 @app.post("/patients/{patient}/visits", status_code=202)
 def upload(
     patient: UUID,
     file: UploadFile,
-    tasks: BackgroundTasks,
+    response: Response,
     setup: str = Form(),
+    idempotency_key: str | None = Header(default=None),
     owner=Depends(auth),
 ):
-    db = store()
+    db = _get_store()
     db.get("patients", owner, str(patient))
+    if idempotency_key:
+        existing = db.find_by_idempotency(owner, idempotency_key.strip()[:128])
+        if existing:
+            response.status_code = 200
+            return existing
     try:
         config = Setup.model_validate_json(setup)
-    except ValidationError:
-        raise HTTPException(422, "Check consent, supervision, distance and cue")
+    except ValidationError as exc:
+        raise HTTPException(
+            422, "Check consent, supervision, distance and cue"
+        ) from exc
     if abs(config.chair - config.line) < 0.3:
         raise HTTPException(422, "Path must span at least 30% of image width")
-    if file.content_type not in ["video/mp4", "video/webm", "video/quicktime"]:
+    if file.content_type not in {"video/mp4", "video/webm", "video/quicktime"}:
         raise HTTPException(415, "Use MP4, MOV or WebM")
-    data = file.file.read(104857601)
-    if len(data) > 104857600:
-        raise HTTPException(413, "Maximum 100 MiB")
-    if not (data[4:8] == b"ftyp" or data.startswith(bytes.fromhex("1a45dfa3"))):
-        raise HTTPException(415, "Invalid video container")
-    settings = {**config.model_dump(), "mime": file.content_type}
-    row = db.save(
-        "assessments",
-        owner,
-        {
-            "patient": str(patient),
-            "setup": settings,
-            "status": "queued",
-            "reviewed": False,
-        },
-    )
+
+    tmp_path: Path | None = None
     try:
-        db.video(owner, row["id"], "write", data)
-    except Exception:
-        db.remove("assessments", owner, row["id"])
-        raise HTTPException(503, "Private storage unavailable")
-    tasks.add_task(process, owner, row["id"], settings)
-    return row
+        with NamedTemporaryFile(delete=False, suffix=".upload") as tmp:
+            tmp_path = Path(tmp.name)
+            total = 0
+            while True:
+                chunk = file.file.read(CHUNK_BYTES)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "Maximum 100 MiB")
+                tmp.write(chunk)
+
+        _probe_video(tmp_path, file.content_type)
+        settings = {**config.model_dump(), "mime": file.content_type}
+        retention_days = int(os.getenv("RETENTION_DAYS", "0") or "0")
+        retention_until = (
+            (datetime.now(UTC) + timedelta(days=retention_days)).isoformat()
+            if retention_days > 0
+            else None
+        )
+        row = db.save(
+            "assessments",
+            owner,
+            {
+                "patient": str(patient),
+                "setup": settings,
+                "status": "queued",
+                "reviewed": False,
+                "retention_until": retention_until,
+            },
+        )
+        try:
+            db.record_consent(owner, str(patient), row["id"], version="tug-v1")
+            db.save_video_file(owner, row["id"], tmp_path)
+            db.enqueue_job(
+                owner,
+                row["id"],
+                settings,
+                idempotency_key=idempotency_key.strip()[:128]
+                if idempotency_key
+                else None,
+            )
+        except Exception as exc:
+            db.delete_video(owner, row["id"])
+            db.remove("assessments", owner, row["id"])
+            raise HTTPException(503, "Private storage unavailable") from exc
+        db.audit(owner, "assessment.upload", "assessment", row["id"])
+        job_manager.notify()
+        return row
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 @app.get("/visits/{id}")
 def detail(id: UUID, owner=Depends(auth)):
-    visit = store().get("assessments", owner, str(id))
+    db = _get_store()
+    visit = db.get("assessments", owner, str(id))
     if visit["status"] == "complete" and visit["reviewed"] and visit["setup"]["older"]:
         events = visit["result"]["events"]
         visit["screen"] = events["Seated again"] - events["Seated"] >= 12
+    visit["playback_token"] = make_playback_token(owner, str(id))
     return visit
 
 
 @app.get("/visits/{id}/video")
-def video(id: UUID, owner=Depends(auth)):
-    row = store().get("assessments", owner, str(id))
-    return Response(store().video(owner, str(id)), media_type=row["setup"]["mime"])
+def video(
+    id: UUID,
+    request: Request,
+    range_header: str | None = Header(default=None, alias="Range"),
+    owner=Depends(video_auth),
+):
+    db = _get_store()
+    row = db.get("assessments", owner, str(id))
+    size = db.video_size(owner, str(id))
+    if size is None or size <= 0:
+        raise HTTPException(404, "Recording unavailable")
+    mime = row["setup"]["mime"]
+    db.audit(owner, "video.access", "video", str(id))
+    common = {
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": "inline",
+    }
+    if range_header:
+        start, end = _parse_range(range_header, size)
+        return StreamingResponse(
+            db.iter_video_range(owner, str(id), start, end, CHUNK_BYTES),
+            status_code=206,
+            media_type=mime,
+            headers={
+                **common,
+                "Content-Range": f"bytes {start}-{end}/{size}",
+                "Content-Length": str(end - start + 1),
+            },
+        )
+    return StreamingResponse(
+        db.iter_video_range(owner, str(id), 0, size - 1, CHUNK_BYTES),
+        status_code=200,
+        media_type=mime,
+        headers={**common, "Content-Length": str(size)},
+    )
 
 
 @app.patch("/visits/{id}")
 def review(id: UUID, body: Review, owner=Depends(auth)):
-    if detail(id, owner)["status"] != "complete" and body.reviewed:
+    db = _get_store()
+    current = db.get("assessments", owner, str(id))
+    if current["status"] != "complete" and body.reviewed:
         raise HTTPException(409, "Cannot validate an incomplete assessment")
-    store().save("assessments", owner, body.model_dump(), str(id))
+    if current["status"] == "failed":
+        raise HTTPException(409, "Cannot review a failed assessment")
+    fields = {
+        **body.model_dump(),
+        "reviewed_by": owner if body.reviewed and not db.local else None,
+        "reviewed_at": datetime.now(UTC).isoformat() if body.reviewed else None,
+    }
+    db.save("assessments", owner, fields, str(id))
+    db.audit(
+        owner,
+        "assessment.review",
+        "assessment",
+        str(id),
+        {"reviewed": body.reviewed},
+    )
     return detail(id, owner)
+
+
+@app.post("/visits/{id}/cancel")
+def cancel_visit(id: UUID, owner=Depends(auth)):
+    db = _get_store()
+    updated = db.cancel_job(owner, str(id))
+    db.audit(owner, "assessment.cancel", "assessment", str(id))
+    return updated
+
+
+@app.post("/visits/{id}/withdraw-consent")
+def withdraw_consent(id: UUID, owner=Depends(auth)):
+    db = _get_store()
+    visit = db.get("assessments", owner, str(id))
+    if visit["status"] in {"queued", "processing"}:
+        db.cancel_job(owner, str(id))
+    db.withdraw_consent(owner, str(id))
+    db.delete_video(owner, str(id))
+    db.remove_job_for_assessment(owner, str(id))
+    db.remove("assessments", owner, str(id))
+    db.audit(owner, "consent.withdraw_delete", "consent", str(id))
+    return {"withdrawn": True, "deleted": True}
+
+
+@app.delete("/visits/{id}")
+def erase_visit(id: UUID, owner=Depends(auth)):
+    db = _get_store()
+    visit = db.get("assessments", owner, str(id))
+    if visit["status"] in {"queued", "processing"}:
+        raise HTTPException(409, "Wait for processing or cancel first")
+    db.delete_video(owner, str(id))
+    db.remove_job_for_assessment(owner, str(id))
+    db.remove("assessments", owner, str(id))
+    db.audit(owner, "assessment.delete", "assessment", str(id))
+    return {"deleted": True}
 
 
 @app.delete("/patients/{patient}")
 def erase(patient: UUID, owner=Depends(auth)):
-    db = store()
+    db = _get_store()
     db.get("patients", owner, str(patient))
     records = db.rows("assessments", owner, patient=str(patient))
     if any(r["status"] in ("queued", "processing") for r in records):
         raise HTTPException(409, "Wait for processing")
     for row in records:
-        db.video(owner, row["id"], "delete")
+        db.delete_video(owner, row["id"])
+        db.remove_job_for_assessment(owner, row["id"])
         db.remove("assessments", owner, row["id"])
     db.remove("patients", owner, str(patient))
+    db.audit(
+        owner,
+        "patient.delete",
+        "patient",
+        str(patient),
+        {"assessments_removed": len(records)},
+    )
     return {"deleted": True}
+
+
+@app.get("/audit")
+def audit_logs(
+    limit: int = Query(default=100, ge=1, le=200),
+    owner=Depends(auth),
+):
+    rows = _get_store().rows("audit_logs", owner)
+    return rows[:limit]
 
 
 @app.post("/coach")
 def coach(body: Question, owner=Depends(auth)):
-    if not store().local:
+    if not _get_store().local:
         raise HTTPException(404, "Local assistant only")
     return choose_tool(body.question)

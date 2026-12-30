@@ -57,7 +57,8 @@ export async function opticalPredictor(ort, bytes, normalization) {
       const result = await session.run({
         [session.inputNames[0]]: new ort.Tensor("float32", x, [1, x.length]),
       });
-      const score = result[session.outputNames.at(-1)].data[1];
+      const output = result[session.outputNames.at(-1)].data;
+      const score = output.at(-1);
       if (!Number.isFinite(score)) throw new Error("Invalid model result");
       return { score, match: score >= threshold };
     },

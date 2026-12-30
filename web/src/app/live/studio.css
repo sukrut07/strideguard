@@ -187,14 +187,18 @@ main.wrap:has(.desk) {
 .desk .tabstrip button {
   padding: 6px;
   font-size: 14px;
-  color: var(--muted);
+  color: var(--text);
   background: var(--card);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 .desk .tabstrip button[aria-pressed="true"] {
-  color: var(--a);
-  border-color: var(--a);
+  color: #082b25;
+  background: var(--cta);
+  border-color: transparent;
+}
+.light .desk .tabstrip button[aria-pressed="true"] {
+  color: #ffffff;
 }
 .metrics > div,
 .checkline {
@@ -608,11 +612,25 @@ main.wrap:has(.desk) {
   color: #082b25;
   border-color: transparent;
 }
+.light .desk .tabstrip button[aria-pressed="true"] {
+  color: #ffffff;
+}
 .guided .plan-rail {
   align-content: start;
 }
+.desk .plan-item[aria-pressed="true"],
 .guided .plan-item[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--a) 10%, var(--card));
+  color: var(--text);
+  border-color: var(--a);
   box-shadow: inset 3px 0 var(--a);
+}
+.desk .report-jump {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--a);
+  border-color: color-mix(in srgb, var(--a) 40%, var(--border));
 }
 @media (min-width: 961px) {
   .guided {
@@ -713,6 +731,7 @@ main.wrap:has(.desk) {
     padding-bottom:12px;
     height:calc(100dvh - 1px);
     min-height:660px;
+    overflow:auto;
   }
   .live-records > :is(.dash-toolbar,nav,[role=alert]) {flex:none}
   .spark .live-records nav[aria-label="Breadcrumb"] {display:none}

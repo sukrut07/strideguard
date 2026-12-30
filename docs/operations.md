@@ -1,32 +1,44 @@
 # Service boundaries and operations
 
-## Identity and records
+## Purpose and scope
 
-The local demo opens directly in the doctor dashboard and stores test data separately under data/open-demo. Keep the demo bound to loopback. Never proxy it publicly.
+This document defines operational responsibilities, authentication modes, durable upload/job processing, storage streaming, and release requirements for running StrideGuard locally and in hosted deployments.
 
-In hosted mode the browser obtains a Supabase Auth session and sends its bearer token to FastAPI. The API resolves the user with Supabase Auth. A service-role connection performs explicit owner-filtered reads and writes. The service role bypasses RLS, so review every new endpoint for ownership checks. Authenticated database clients have owner-only SELECT policies. Composite foreign keys prevent cross-owner patient links. No shared clinic roles, patient portal or credential verification are implemented. A registered account is not proof of professional status.
+## Identity, clinician access, and consent
 
-A patient has a code and history. Each assessment stores consent timestamp, setup confirmations, camera markers, cue, result, review state and notes. Video is stored under an owner and assessment UUID in the private recordings bucket. The browser fetches bytes through the authenticated API and revokes its temporary object URL on cleanup. The public workspace route renders only the login shell before session resolution. API responses set no-store and noindex. Metadata and robots exclusions are supplemental controls.
+Local demo mode is opt-in and fails closed: `STRIDEGUARD_ENV=development` **and** `STRIDEGUARD_DEMO_MODE=true` must both be set on the backend (`backend/store.py`) while the request boundary (`_check_local_boundary` in `backend/main.py`) validates loopback peer IPs alongside host/origin allowlists. Production/hosted environments (`STRIDEGUARD_ENV=production` or partial/missing Supabase configuration) refuse unauthenticated access.
 
-Save notes before using Print / Save PDF. Choose Save as PDF in the browser dialog and check the destination. A downloaded file leaves application control. The PDF uses the latest saved notes and review state. The app does not upload PDFs to a third party.
+In hosted mode, the browser obtains a Supabase Auth JWT bearer token and passes it to FastAPI. FastAPI verifies the token against Supabase Auth, confirms active verified status in the `clinicians` table (`is_verified_clinician`), and applies explicit `owner_id` filtering on every service-role query (`supabase/migrations/003_security_jobs_audit.sql`). Account self-registration does not grant clinician privileges automatically; operators provision verified rows in `clinicians`.
 
-## API and recovery
+Each assessment captures an immutable `consent_records` entry alongside `retention_until`, and `audit_logs` stores PHI-scrubbed request and action events (`GET /audit`). Withdrawing consent (`POST /visits/{id}/withdraw-consent`) or deleting a visit/patient (`DELETE /visits/{id}`, `DELETE /patients/{id}`) removes derived records and storage media cleanly. Note that exported PDFs, backups created outside PostgreSQL/Storage, and downstream copies remain under organizational retention controls.
 
-| Request | Outcome |
+## API, uploads, durable jobs, and streaming
+
+| Endpoint | Behavior |
 |---|---|
-| GET or POST /patients | Directory or new patient |
-| POST /patients/{id}/visits | Multipart file and JSON setup field, returns 202 |
-| GET /visits | Owner history with summary metrics |
-| GET /visits/{id} | Status, evidence and eligible screening |
-| GET /visits/{id}/video | Original clip after owner check |
-| PATCH /visits/{id} | Save notes and review confirmation |
-| DELETE /patients/{id} | Remove clips, visits and patient after processing |
+| `GET /health`, `GET /ready` | Process liveness and storage/worker readiness |
+| `GET`, `POST /patients`, `DELETE /patients/{id}` | Paginated owner-scoped directory (`X-Total-Count`), creation, cascade deletion |
+| `POST /patients/{id}/visits` | Streaming chunked (`256 KiB`) upload up to `100 MiB`, media container + PyAV probe (`9 MP` max frame, `90 s` max duration), `Idempotency-Key`, returns `202` |
+| `GET /visits`, `GET /visits/{id}` | Owner-scoped summaries, full evidence, signed short-lived `playback_token` |
+| `POST /visits/{id}/cancel` | Cancels queued/active processing job cleanly |
+| `GET /visits/{id}/video` | Authenticated streaming with HTTP `206 Partial Content` range requests via bearer header or signed HMAC `playback_token` |
+| `PATCH /visits/{id}` | Updates notes and review confirmation (`reviewed` disallowed on `failed` / `cancelled`) |
+| `POST /visits/{id}/withdraw-consent`, `DELETE /visits/{id}` | Consent withdrawal / permanent assessment deletion |
+| `GET /audit` | Owner-scoped audit log retrieval |
+| `POST /coach` | Bounded loopback Ollama/Qwen routing (`<= 2500 ms` fallback) with deterministic prompt-injection-resistant responses |
 
-Use one API process for initial evaluation. FastAPI schedules background work in-process with a single inference lock. A restart can strand queued or processing records. Stop intake, verify the worker has stopped and inspect affected rows and corresponding objects by UUID. An authorised administrator can mark abandoned jobs failed and request a new submission. Do not manually set complete or fabricate evidence. Verify partial deletions against bucket contents and the database. Remove patient records through the API before retiring an Auth account to avoid orphaned objects.
+Video uploads stream to temporary storage with media container inspection (`_probe_upload`) before creating a persistent `assessment_jobs` record. `backend/jobs.py` (`JobManager`) runs a bounded `ThreadPoolExecutor`, emits 15-second worker heartbeats, reclaims stale leases on startup, enforces configurable processing timeouts (`JOB_TIMEOUT_SECONDS`), retries transient errors up to configurable limits with backoff, and transitions corrupt media or timed-out jobs directly to `failed` with temporary-file cleanup.
 
-## Release gates
+## Hosted release prerequisites
 
-- Configure TLS, restricted account provisioning, MFA, network limits, backups, incident response and monitoring without patient payloads. Run cross-account and session-expiry tests on a dedicated hosted project. Test storage size limits and failure recovery.
-- Install a reverse-proxy body limit before multipart parsing. Requests currently buffer up to 100 MiB of video, and full landmark traces live in JSONB. Benchmark concurrency, database response sizes and timeouts. Isolate untrusted media decoding with strict process limits. Replace the local lock with a durable queue, leasing, retry limits and idempotent cleanup for multi-worker deployments.
-- Define deletion schedules for primary data, backups, exported reports and logs. Add immutable access and review history, retention enforcement and withdrawal procedures. Obtain applicable privacy, security and clinical governance approvals before handling identifiable patient information.
-- Verify supported browsers, real phones, camera and microphone denial, spoken cue audibility, replay seeking and dark/light accessibility with keyboard and assistive technologies. Measure Core Web Vitals in the deployment environment. Dynamic imports defer capture and chart dependencies until needed.
+- Terminate TLS at a reverse proxy with matching upload size ceilings (`100 MiB`) and security headers (`CSP`, `Permissions-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`). Keep OpenAPI disabled in production (`ENABLE_OPENAPI=false`, default).
+- Provision verified clinician credentials intentionally (`clinicians`), configure database/storage backup schedules and retention purge jobs, and run isolation checks against a staging Supabase project before pilot evaluation.
+- Isolate untrusted video decoding in dedicated worker containers/cgroups and capture external clinical validation metrics before making any clinical performance claims.
+
+## Related documentation
+
+- [Architecture overview](ARCHITECTURE.md)
+- [API reference](API.md)
+- [Security model](SECURITY.md)
+- [Privacy & retention](PRIVACY.md)
+- [Deployment guide](DEPLOYMENT.md)

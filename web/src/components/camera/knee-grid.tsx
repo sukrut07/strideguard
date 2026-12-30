@@ -36,7 +36,11 @@ export function KneeGrid({
             <strong>{value == null ? "—" : value + "°"}</strong>
             {values.length ? (
               <>
-                <ResponsiveContainer width="100%" height={78}>
+                <ResponsiveContainer
+                  width="100%"
+                  height={78}
+                  initialDimension={{ width: 220, height: 78 }}
+                >
                   <AreaChart
                     data={data}
                     margin={{ top: 6, left: 5, right: 5, bottom: 4 }}

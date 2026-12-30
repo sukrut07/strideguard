@@ -109,11 +109,9 @@
 }
 @keyframes tug-enter {
   from {
-    opacity: 0.45;
-    translate: 0 25px;
+    translate: 0 18px;
   }
   to {
-    opacity: 1;
     translate: 0;
   }
 }

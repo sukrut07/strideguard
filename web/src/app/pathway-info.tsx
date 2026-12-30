@@ -36,9 +36,7 @@ export default function PathwayInfo({
         }}
         onClick={(e) => {
           e.currentTarget.focus();
-          if (e.detail === 0 || !window.matchMedia("(hover: hover)").matches)
-            setOpen((value) => !value);
-          else setOpen(true);
+          setOpen((value) => !value);
         }}
       >
         <Info size={20} aria-hidden="true" />

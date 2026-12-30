@@ -669,7 +669,7 @@ export default function OrbitImages({
   const rootRef = useRef(null);
   const engineRef = useRef(null);
   const clipId = useId().replace(/:/g, '');
-  const [introPending] = useState(intro);
+  const [introPending] = useState(false);
   const [measuredAspect, setAspect] = useState(null);
 
   const center = baseWidth / 2;
@@ -833,22 +833,52 @@ export default function OrbitImages({
           </g>
         </svg>
       )}
-      {items.map((item, index) => (
-        <div
-          key={index}
-          className="orbit-item"
-          data-orbit-item={index}
-          data-clickable={clickToFront || interactive ? '' : undefined}
-          role={interactive ? 'button' : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-pressed={selectedIndex >= 0 ? selectedIndex === index : undefined}
-          aria-label={interactive ? item.alt : undefined}
-        >
-          <div className="orbit-item-inner">
-            <Image width={128} height={128} unoptimized src={item.src} alt={item.alt} draggable={false} decoding="async" className="orbit-image" />
+      {items.map((item, index) =>
+        interactive ? (
+          <button
+            type="button"
+            key={index}
+            className="orbit-item"
+            data-orbit-item={index}
+            data-clickable={clickToFront || interactive ? '' : undefined}
+            aria-pressed={selectedIndex >= 0 ? selectedIndex === index : undefined}
+            aria-label={item.alt}
+          >
+            <div className="orbit-item-inner">
+              <Image
+                width={128}
+                height={128}
+                unoptimized
+                src={item.src}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="orbit-image"
+              />
+            </div>
+          </button>
+        ) : (
+          <div
+            key={index}
+            className="orbit-item"
+            data-orbit-item={index}
+            data-clickable={clickToFront ? '' : undefined}
+          >
+            <div className="orbit-item-inner">
+              <Image
+                width={128}
+                height={128}
+                unoptimized
+                src={item.src}
+                alt={item.alt}
+                draggable={false}
+                decoding="async"
+                className="orbit-image"
+              />
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      )}
       {centerContent && (
         <div className="orbit-center-content" data-orbit-center="">
           {centerContent}

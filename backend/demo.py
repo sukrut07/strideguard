@@ -1,5 +1,6 @@
 """Run a local MediaPipe demonstration without assuming a TUG protocol."""
 
+import os
 from pathlib import Path
 
 from backend.store import Store
@@ -38,9 +39,10 @@ def sample(db: Store):
             "result": result,
         },
     )
-    db.video("demo", row["id"], "write", clip.read_bytes())
+    db.save_video_file("demo", row["id"], clip)
     return row
 
 
 if __name__ == "__main__":
+    os.environ.setdefault("STRIDEGUARD_DEMO_MODE", "true")
     print(sample(Store())["result"]["summary"])
