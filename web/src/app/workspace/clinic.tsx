@@ -341,6 +341,26 @@ function Workspace({
     };
   }, []);
 
+  const directory = useMemo(() => {
+    if (mode !== "Patients") return [];
+    const activity = new Map<string, { count: number; latest: number }>();
+    for (const visit of visits) {
+      if (!visit.patient) continue;
+      const previous = activity.get(visit.patient);
+      activity.set(visit.patient, {
+        count: (previous?.count ?? 0) + 1,
+        latest: Math.max(
+          previous?.latest ?? 0,
+          Date.parse(visit.created_at) || 0,
+        ),
+      });
+    }
+    return people
+      .filter((p) => p.label.toLowerCase().includes(query.trim().toLowerCase()))
+      .map((p) => ({ ...p, ...activity.get(p.id) }))
+      .sort((a, b) => (b.latest ?? 0) - (a.latest ?? 0));
+  }, [mode, people, visits, query]);
+
   const queue = visits.filter((v) => v.status === "complete" && !v.reviewed);
   const list = person
     ? visits.filter((v) => v.patient === selected)
@@ -749,7 +769,7 @@ function Workspace({
             {mode === "Clinical Reports" && (
               <p>Reviewed assessments ready to print.</p>
             )}
-            {mode !== "Overview" && mode !== "New Assessment" && (
+            {!["Overview", "Patients", "New Assessment"].includes(mode) && (
               <h2>{mode}</h2>
             )}
             {mode === "Settings" && <Appearance />}
@@ -779,9 +799,96 @@ function Workspace({
                 <Inbox api={api} />
               </>
             )}
-            {mode === "Patients" && <Examples api={api} />}
-            {((overview && query) ||
-              ["Patients", "New Assessment"].includes(mode)) && (
+            {mode === "Patients" && (
+              <>
+                <div className="assessment-intro roster-banner">
+                  <div>
+                    <h1>Patients</h1>
+                    <p>Open a record or start a supervised assessment.</p>
+                    <div className="assessment-links">
+                      <button onClick={() => go("Register patient")}>
+                        <Plus size={18} />
+                        Add patient
+                      </button>
+                      <button onClick={() => go("Assessment History")}>
+                        <History size={18} />
+                        Assessment logs ({visits.length})
+                      </button>
+                    </div>
+                  </div>
+                  <Image
+                    src="/guide/team.png"
+                    width={340}
+                    height={200}
+                    alt=""
+                  />
+                </div>
+                <section className="patient-directory roster">
+                  <h3>
+                    <Users size={20} aria-hidden />
+                    Patient directory{" "}
+                    <span aria-live="polite">{directory.length}</span>
+                  </h3>
+                  {directory.map((p) => (
+                    <div className="roster-line" key={p.id}>
+                      <button
+                        className="ghost roster-person"
+                        onClick={() => go("Patient", p.id)}
+                      >
+                        <UserRound size={19} />
+                        <span>{p.label}</span>
+                        <ChevronRight size={16} />
+                      </button>
+                      <small>
+                        {p.count
+                          ? p.count +
+                            (p.count === 1 ? " assessment" : " assessments")
+                          : "No assessments yet"}
+                        {!!p.latest &&
+                          " · Last on " +
+                            new Date(p.latest).toLocaleDateString()}
+                      </small>
+                      <button
+                        className="ghost"
+                        aria-label={"Start assessment for " + p.label}
+                        onClick={() => go("Guided", p.id)}
+                      >
+                        <Plus size={16} />
+                        Start assessment
+                      </button>
+                    </div>
+                  ))}
+                  {!directory.length && (
+                    <div className="roster-empty">
+                      <Users size={32} aria-hidden />
+                      {people.length ? (
+                        <>
+                          <strong>No matching patient codes</strong>
+                          <button className="ghost" onClick={() => search("")}>
+                            Clear search
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <strong>No patients yet</strong>
+                          <p>
+                            Add your first patient to keep their assessments and
+                            reports together.
+                          </p>
+                          <button onClick={() => go("Register and assess")}>
+                            Register and start assessment
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+                <div className="roster-demo">
+                  <Examples api={api} />
+                </div>
+              </>
+            )}
+            {((overview && query) || mode === "New Assessment") && (
               <div className="patient-directory">
                 <h3>
                   <Users size={20} aria-hidden />
@@ -833,6 +940,7 @@ function Workspace({
           !visit &&
           ![
             "Settings",
+            "Patients",
             "New Assessment",
             "Guided",
             "Capture",

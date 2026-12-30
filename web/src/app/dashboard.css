@@ -926,3 +926,28 @@
   .assessment-links button {width:100%}
   .spark .patient-directory button.ghost:has(.start-existing) {flex-wrap:wrap}
 }
+
+.spark .roster-banner img {width:min(32%,320px);align-self:center}
+.spark .roster-empty {
+  display:grid;justify-items:center;text-align:center;gap:12px;
+  border-top:1px solid var(--border);padding:32px 0 16px;
+}
+.roster-empty svg {color:var(--a)}
+.spark .roster-empty p {margin:0 0 6px;font-size:14px}
+.spark .roster .roster-line {
+  display:grid;grid-template-columns:minmax(0,1fr) 1fr auto;
+  align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border);
+}
+.spark .roster .roster-line button.ghost {padding:10px;font-size:14px;justify-content:center}
+.spark .roster .roster-line button.roster-person {background:transparent;border-color:transparent;justify-content:flex-start}
+.spark .roster .roster-line button.ghost:hover {border-color:var(--a)}
+.spark .roster-demo details:not([open]) {padding:14px 20px;margin:0;min-height:0}
+.spark .roster-demo details:not([open]) summary {margin:0;font-size:14px}
+@media(max-width:800px){
+  .spark .roster .roster-line {grid-template-columns:minmax(0,1fr);gap:6px}
+  .roster-line small {padding:0 10px 8px}
+}
+@media(max-width:600px){
+  .spark .roster-banner img {width:80px}
+  .roster-banner .assessment-links button {width:100%}
+}
