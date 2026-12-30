@@ -15,7 +15,7 @@ export default function Theme() {
   const dark = useSyncExternalStore(
     subscribe,
     () => !document.documentElement.classList.contains("light"),
-    () => false,
+    () => true,
   );
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Theme() {
       );
     document.documentElement.classList.toggle(
       "light",
-      localStorage.theme !== "dark",
+      localStorage.theme === "light",
     );
     window.dispatchEvent(new Event("sg-theme"));
   }, []);

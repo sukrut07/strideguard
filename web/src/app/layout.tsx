@@ -30,7 +30,7 @@ export const metadata = {
   },
 };
 
-const themeScript = `(function(){try{var d=document.documentElement;d.classList.toggle("light",localStorage.theme!=="dark");["large","contrast","reduce","plain"].forEach(function(k){d.classList.toggle(k,localStorage[k]==="on")})}catch(e){}})()`;
+const themeScript = `(function(){try{var d=document.documentElement;d.classList.toggle("light",localStorage.theme==="light");["large","contrast","reduce","plain"].forEach(function(k){d.classList.toggle(k,localStorage[k]==="on")})}catch(e){}})()`;
 
 const footerGroups = [
   [
@@ -77,7 +77,7 @@ const footerGroups = [
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     // Extensions and pre-paint theme bootstrap may set attributes on root nodes before hydration.
-    <html lang="en" className="light" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
