@@ -170,6 +170,7 @@ const routes = destinations
 const parentRoute: Record<string, string> = {
   Patient: "Patients",
   "Register patient": "Patients",
+  "Register and assess": "New Assessment",
   Report: "Clinical Reports",
   Guided: "New Assessment",
   Capture: "New Assessment",
@@ -291,7 +292,10 @@ function Workspace({
         modeName,
       );
       M(
-        detail || routes.includes(modeName) || modeName === "Register patient"
+        detail ||
+          routes.includes(modeName) ||
+          modeName === "Register patient" ||
+          modeName === "Register and assess"
           ? modeName
           : "Overview",
       );
@@ -458,8 +462,16 @@ function Workspace({
               {collapsed ? "Show sidebar" : "Hide sidebar"}
             </span>
           </button>
-          {mode !== "Register patient" && (
-            <button onClick={() => go("Register patient")}>
+          {!["Register patient", "Register and assess"].includes(mode) && (
+            <button
+              onClick={() =>
+                go(
+                  mode === "New Assessment"
+                    ? "Register and assess"
+                    : "Register patient",
+                )
+              }
+            >
               Register patient
             </button>
           )}
@@ -703,20 +715,17 @@ function Workspace({
               <div className="assessment-intro">
                 <div>
                   <h1>New Assessment</h1>
-                  <p>Choose a patient or register someone new to begin.</p>
-                  <ol aria-label="Assessment workflow">
-                    {["Patient", "Consent", "Recording", "Review"].map(
-                      (step, i) => (
-                        <li
-                          key={step}
-                          aria-current={i === 0 ? "step" : undefined}
-                        >
-                          <span>{i + 1}</span>
-                          {step}
-                        </li>
-                      ),
-                    )}
-                  </ol>
+                  <p>Choose a patient below or start with a new patient.</p>
+                  <div className="assessment-links">
+                    <button onClick={() => go("Register and assess")}>
+                      <Plus size={18} />
+                      Start new assessment
+                    </button>
+                    <button onClick={() => go("Assessment History")}>
+                      <History size={18} />
+                      Assessment logs ({visits.length})
+                    </button>
+                  </div>
                 </div>
                 <Image
                   src="/guide/setup-illustration.png"
@@ -725,6 +734,12 @@ function Workspace({
                   alt=""
                 />
               </div>
+            )}
+            {mode === "Assessment History" && (
+              <button onClick={() => go("New Assessment")}>
+                <Plus size={18} />
+                New assessment
+              </button>
             )}
             {mode === "Movement Analysis" && (
               <p>
@@ -738,12 +753,15 @@ function Workspace({
               <h2>{mode}</h2>
             )}
             {mode === "Settings" && <Appearance />}
-            {mode === "Register patient" && (
+            {["Register patient", "Register and assess"].includes(mode) && (
               <Intake
                 api={api}
                 save={(p) => {
                   P([p, ...people]);
-                  go("Patient", p.id);
+                  go(
+                    mode === "Register and assess" ? "Guided" : "Patient",
+                    p.id,
+                  );
                 }}
               />
             )}
@@ -792,11 +810,18 @@ function Workspace({
                       >
                         <UserRound size={18} aria-hidden />
                         <span>{p.label}</span>
+                        {mode === "New Assessment" && (
+                          <b className="start-existing">Start assessment</b>
+                        )}
                         <ChevronRight size={17} aria-hidden />
                       </button>
                     ))}
                   {!people.length && (
-                    <p>Register a patient to start a supervised assessment.</p>
+                    <p>
+                      {mode === "New Assessment"
+                        ? "Start a new assessment to register your first patient. Confirm and save the report to add it to Assessment logs."
+                        : "Register a patient to start a supervised assessment."}
+                    </p>
                   )}
                 </div>
               </div>
@@ -812,6 +837,7 @@ function Workspace({
             "Guided",
             "Capture",
             "Register patient",
+            "Register and assess",
           ].includes(mode) && (
             <>
               <hr />

@@ -348,7 +348,7 @@ def test_mobility_quality_and_compatibility():
     assert not interpret(video)["camera_estimates"]
 
 
-def test_guided(client):
+def test_guided(client, monkeypatch):
     item = dict(
         role="personal",
         label="Self",
@@ -398,6 +398,25 @@ def test_guided(client):
         client.post("/guided", json=body).json()["setup"]["guided"]["intake"]["label"]
         == "Demo"
     )
+
+    from postgrest.exceptions import APIError
+
+    db = store()
+    original = db.rows
+
+    def legacy_rows(table, owner, **filters):
+        if table == "assessments" and "guided_key" in filters:
+            raise APIError(dict(code="42703", message="column assessments.guided_key does not exist"))
+        return original(table, owner, **filters)
+
+    body["steps"][0]["attempt"] = str(uuid4())
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "rows", legacy_rows)
+        saved = client.post("/guided", json=body).json()
+        assert "guided_key" not in saved
+        assert client.post("/guided", json=body).json()["id"] == saved["id"]
+        assert sum(v["id"] == saved["id"] for v in client.get("/visits").json()) == 1
+    assert client.post("/guided", json=body).json()["id"] == saved["id"]
 
 
 def test_pairing(client):

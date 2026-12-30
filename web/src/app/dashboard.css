@@ -911,3 +911,18 @@
 @media (max-width: 1149px) {
   .spark .dash-toolbar .rail-toggle-label { display: none }
 }
+
+.assessment-links {display:flex;flex-wrap:wrap;gap:10px}
+.spark .records .assessment-links button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:#102e34;color:white;border:1px solid #102e34;padding:11px 16px;
+}
+.spark .records .assessment-links button+button {background:transparent;color:#102e34}
+.spark .records .assessment-links button:hover {background:#225158;color:white}
+.spark .records .assessment-links button:focus-visible {outline:3px solid #102e34}
+.start-existing {margin-left:auto;color:var(--a);font-size:13px;flex:none}
+.spark .patient-directory .start-existing+svg {margin-left:0}
+@media(max-width:600px){
+  .assessment-links button {width:100%}
+  .spark .patient-directory button.ghost:has(.start-existing) {flex-wrap:wrap}
+}

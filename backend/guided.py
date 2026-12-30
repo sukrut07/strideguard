@@ -1,7 +1,7 @@
 """Guided session contracts. Client observations never confer clinical authority."""
 
 from typing import Literal
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, HTTPException, Request
 from postgrest.exceptions import APIError
@@ -284,7 +284,19 @@ def install_guided(app, identity, auth, store):
         access(request, owner, i.role)
         key = str(body.steps[0].attempt)
         table = "assessments" if i.patient else "movement_logs"
-        prior = db.rows(table, owner, guided_key=key)
+        # Before migration 005, use the existing primary key for retry safety.
+        # Include the owner so a shared attempt ID cannot collide across accounts.
+        legacy_id = str(uuid5(NAMESPACE_URL, f"strideguard:guided:{owner}:{key}"))
+        legacy = False
+        try:
+            prior = db.rows(table, owner, guided_key=key)
+        except APIError as exc:
+            if not i.patient or exc.code not in {"42703", "PGRST204"} or "guided_key" not in str(exc.message):
+                raise
+            legacy = True
+            prior = []
+        if i.patient and not prior:
+            prior = db.rows(table, owner, id=legacy_id)
         if prior:
             if (
                 i.patient
@@ -306,7 +318,7 @@ def install_guided(app, identity, auth, store):
                 "assessments",
                 owner,
                 dict(
-                    guided_key=key,
+                    **({"id": legacy_id} if legacy else {"guided_key": key}),
                     patient=str(i.patient),
                     setup=setup,
                     status="complete",
