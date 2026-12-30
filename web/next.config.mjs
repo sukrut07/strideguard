@@ -38,6 +38,8 @@ const csp = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The Services router serves public assets but returns 404 for /_next/image.
+  images: { unoptimized: true },
   outputFileTracingRoot: path.resolve(__dirname, ".."),
   async headers() {
     return [
