@@ -487,3 +487,112 @@ def test_vercel_deployment_fail_closed_and_backend_root_entrypoint(monkeypatch):
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_direct_storage_upload_serverless_process_and_range_cap(monkeypatch, tmp_path):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.setenv("STRIDEGUARD_ENV", "development")
+    monkeypatch.setenv("STRIDEGUARD_DEMO_MODE", "true")
+    monkeypatch.setenv("STRIDEGUARD_LOCAL_DIR", str(tmp_path))
+    store.cache_clear()
+
+    clip = tmp_path / "valid.mp4"
+    _make_mp4(clip, frames=20)
+    valid_bytes = clip.read_bytes()
+    setup_obj = {
+        "consent": True,
+        "supervised": True,
+        "context": {
+            "test": "TUG",
+            "consent": True,
+            "supervised": True,
+            "suitable": True,
+            "confirmed": True,
+            "standard": True,
+            "verified": True,
+            "quality": "Visible",
+            "camera": "Side",
+            "pain": "Unknown",
+            "fatigue": "Unknown",
+            "aid": "None",
+            "footwear": "Shoes",
+            "changes": "None",
+            "seconds": 12,
+            "processing": True,
+            "retention": True,
+        },
+        "measured": True,
+        "older": False,
+        "chair": 0.2,
+        "line": 0.8,
+        "cue": 1.0,
+    }
+
+    with TestClient(app, base_url="http://localhost:8000") as c:
+        p = c.post("/patients", json={"label": "Signed-P1"}).json()
+        pid = p["id"]
+
+        # 1. Prepare upload returns ticket
+        prep = c.post(f"/patients/{pid}/upload-url").json()
+        uid = prep["upload_id"]
+        assert prep["mode"] == "multipart"
+        assert prep["max_bytes"] == 104_857_600
+
+        # 2. Missing pending object returns 404 cleanly
+        r_missing = c.post(
+            f"/patients/{pid}/visits/from-storage",
+            json={"upload_id": uid, "mime": "video/mp4", "setup": setup_obj},
+        )
+        assert r_missing.status_code == 404
+
+        # 3. Corrupt pending object returns 415 and cleans up pending file
+        (tmp_path / f"pending-{uid}").write_bytes(b"\x00\x00\x00\x18ftypisomcorrupt")
+        r_corrupt = c.post(
+            f"/patients/{pid}/visits/from-storage",
+            json={"upload_id": uid, "mime": "video/mp4", "setup": setup_obj},
+        )
+        assert r_corrupt.status_code == 415
+        assert not (tmp_path / f"pending-{uid}").exists()
+
+        # 4. Valid pending object promotes to assessment, processes via /process cleanly
+        # Pause background dispatcher to prove POST /visits/{id}/process claims and runs it
+        from backend.main import job_manager
+
+        job_manager.stop()
+        prep2 = c.post(f"/patients/{pid}/upload-url").json()
+        uid2 = prep2["upload_id"]
+        (tmp_path / f"pending-{uid2}").write_bytes(valid_bytes)
+        r_ok = c.post(
+            f"/patients/{pid}/visits/from-storage",
+            json={"upload_id": uid2, "mime": "video/mp4", "setup": setup_obj},
+            headers={"Idempotency-Key": "signed-key-1"},
+        )
+        assert r_ok.status_code == 202
+        visit = r_ok.json()
+        vid = visit["id"]
+        assert not (tmp_path / f"pending-{uid2}").exists()
+        assert (tmp_path / vid).is_file()
+
+        # Idempotent retry returns 200 with identical visit ID
+        r_dup = c.post(
+            f"/patients/{pid}/visits/from-storage",
+            json={"upload_id": uid2, "mime": "video/mp4", "setup": setup_obj},
+            headers={"Idempotency-Key": "signed-key-1"},
+        )
+        assert r_dup.status_code == 200 and r_dup.json()["id"] == vid
+
+        # Explicit serverless /process runs and transitions out of queued
+        r_proc = c.post(f"/visits/{vid}/process")
+        assert r_proc.status_code == 200
+        assert r_proc.json()["status"] in {"complete", "rejected"}
+
+        # 5. Range clamping under VERCEL=1 protects against >4.5MB response payload
+        big_bytes = b"0" * 3_000_000
+        (tmp_path / vid).write_bytes(big_bytes)
+        monkeypatch.setenv("VERCEL", "1")
+        r_range = c.get(f"/visits/{vid}/video", headers={"Range": "bytes=0-"})
+        assert r_range.status_code == 206
+        assert int(r_range.headers["Content-Length"]) == 2_097_152
+        assert r_range.headers["Content-Range"] == "bytes 0-2097151/3000000"
+    store.cache_clear()

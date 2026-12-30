@@ -324,6 +324,78 @@ class Store:
             "apikey": self._supa_key,
         }
 
+    def _object_size(self, path: str) -> int | None:
+        if self.local:
+            file = self.root / path
+            return file.stat().st_size if file.is_file() else None
+        url = f"{self._supa_url}/storage/v1/object/recordings/{path}"
+        with httpx.Client(trust_env=False, timeout=15) as client:
+            resp = client.head(url, headers=self._storage_headers())
+            if resp.status_code in (400, 404):
+                return None
+            resp.raise_for_status()
+            length = resp.headers.get("content-length")
+            return int(length) if length is not None else None
+
+    def _object_to_file(self, path: str, dst_path: Path) -> None:
+        if self.local:
+            src = self.root / path
+            if not src.is_file():
+                raise FileNotFoundError(f"Missing local video {path}")
+            with src.open("rb") as r, dst_path.open("wb") as w:
+                shutil.copyfileobj(r, w, length=262144)
+            return
+
+        url = f"{self._supa_url}/storage/v1/object/recordings/{path}"
+        with httpx.Client(trust_env=False, timeout=60) as client:
+            with client.stream("GET", url, headers=self._storage_headers()) as resp:
+                resp.raise_for_status()
+                with dst_path.open("wb") as w:
+                    for chunk in resp.iter_bytes(chunk_size=262144):
+                        if chunk:
+                            w.write(chunk)
+
+    def create_signed_upload(self, owner: str, upload_id: str) -> dict:
+        if self.local:
+            return {"mode": "multipart", "upload_id": upload_id}
+        pending_path = f"{owner}/pending/{upload_id}"
+        signed = self.bucket.create_signed_upload_url(pending_path)
+        return {
+            "mode": "signed",
+            "upload_id": upload_id,
+            "path": signed["path"],
+            "token": signed["token"],
+            "signed_url": signed["signed_url"],
+        }
+
+    def pending_video_size(self, owner: str, upload_id: str) -> int | None:
+        rel = f"pending-{upload_id}" if self.local else f"{owner}/pending/{upload_id}"
+        return self._object_size(rel)
+
+    def pending_video_to_file(self, owner: str, upload_id: str, dst_path: Path) -> None:
+        rel = f"pending-{upload_id}" if self.local else f"{owner}/pending/{upload_id}"
+        self._object_to_file(rel, dst_path)
+
+    def promote_pending_video(self, owner: str, upload_id: str, visit_id: str) -> None:
+        if self.local:
+            self.root.mkdir(parents=True, exist_ok=True)
+            src = self.root / f"pending-{upload_id}"
+            dst = self.root / visit_id
+            if not src.is_file():
+                raise FileNotFoundError(f"Missing pending video {upload_id}")
+            src.replace(dst)
+            return
+        self.bucket.move(f"{owner}/pending/{upload_id}", f"{owner}/{visit_id}")
+
+    def delete_pending_video(self, owner: str, upload_id: str) -> None:
+        if self.local:
+            (self.root / f"pending-{upload_id}").unlink(missing_ok=True)
+            return
+        try:
+            self.bucket.remove([f"{owner}/pending/{upload_id}"])
+        except Exception:
+            pass
+
     def save_video_file(self, owner: str, id: str, src_path: Path) -> None:
         path = f"{owner}/{id}"
         if self.local:
@@ -337,17 +409,8 @@ class Store:
         self.bucket.upload(path, src_path, {"content-type": "application/octet-stream"})
 
     def video_size(self, owner: str, id: str) -> int | None:
-        if self.local:
-            file = self.root / id
-            return file.stat().st_size if file.is_file() else None
-        url = f"{self._supa_url}/storage/v1/object/recordings/{owner}/{id}"
-        with httpx.Client(trust_env=False, timeout=15) as client:
-            resp = client.head(url, headers=self._storage_headers())
-            if resp.status_code == 404:
-                return None
-            resp.raise_for_status()
-            length = resp.headers.get("content-length")
-            return int(length) if length is not None else None
+        rel = id if self.local else f"{owner}/{id}"
+        return self._object_size(rel)
 
     def iter_video_range(
         self, owner: str, id: str, start: int, end: int, chunk_size: int = 262144
@@ -380,22 +443,8 @@ class Store:
                     yield chunk
 
     def video_to_file(self, owner: str, id: str, dst_path: Path) -> None:
-        if self.local:
-            src = self.root / id
-            if not src.is_file():
-                raise FileNotFoundError(f"Missing local video {id}")
-            with src.open("rb") as r, dst_path.open("wb") as w:
-                shutil.copyfileobj(r, w, length=262144)
-            return
-
-        url = f"{self._supa_url}/storage/v1/object/recordings/{owner}/{id}"
-        with httpx.Client(trust_env=False, timeout=60) as client:
-            with client.stream("GET", url, headers=self._storage_headers()) as resp:
-                resp.raise_for_status()
-                with dst_path.open("wb") as w:
-                    for chunk in resp.iter_bytes(chunk_size=262144):
-                        if chunk:
-                            w.write(chunk)
+        rel = id if self.local else f"{owner}/{id}"
+        self._object_to_file(rel, dst_path)
 
     def delete_video(self, owner: str, id: str) -> None:
         path = f"{owner}/{id}"
@@ -685,6 +734,71 @@ class Store:
                 )
                 return job
         return None
+
+    def claim_job_by_assessment(
+        self, owner: str, assessment_id: str, worker_id: str, lease_seconds: int = 120
+    ) -> dict | None:
+        now = _utc_now()
+        now_iso = now.isoformat()
+        lease_until = (now + timedelta(seconds=lease_seconds)).isoformat()
+        self.reclaim_stale_jobs(startup=False)
+        if self.local:
+            with self._lock:
+                due = [
+                    j
+                    for j in self._read_local_jobs()
+                    if j.get("owner") == owner
+                    and j.get("assessment_id") == assessment_id
+                    and j.get("status") == "queued"
+                ]
+                if not due:
+                    return None
+                job = due[0]
+                job.update(
+                    status="processing",
+                    attempts=job["attempts"] + 1,
+                    lease_owner=worker_id,
+                    lease_expires_at=lease_until,
+                    updated_at=now_iso,
+                )
+                self._write_local_job(job)
+                try:
+                    self.save("assessments", owner, {"status": "processing"}, assessment_id)
+                except HTTPException:
+                    pass
+                return job
+
+        rows = (
+            self.db.table("assessment_jobs")
+            .select("*")
+            .match({"owner": owner, "assessment_id": assessment_id, "status": "queued"})
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not rows:
+            return None
+        cand = rows[0]
+        claimed = (
+            self.db.table("assessment_jobs")
+            .update(
+                {
+                    "status": "processing",
+                    "attempts": cand["attempts"] + 1,
+                    "lease_owner": worker_id,
+                    "lease_expires_at": lease_until,
+                    "updated_at": now_iso,
+                }
+            )
+            .match({"id": cand["id"], "status": "queued"})
+            .execute()
+            .data
+        )
+        if not claimed:
+            return None
+        job = claimed[0]
+        self.save("assessments", owner, {"status": "processing"}, assessment_id)
+        return job
 
     def heartbeat_job(
         self, job_id: str, worker_id: str, lease_seconds: int = 120

@@ -1,10 +1,11 @@
 "use client";
 import { Manual, Conditions, context } from "./mobility";
 import { useRef, useEffect, useState } from "react";
-import type { Requester, Visit } from "./api";
+import { cloud, type Requester, type Visit } from "./api";
 import { monitor } from "./detector";
 
 const MAX_FILE_BYTES = 104_857_600;
+const DIRECT_STORAGE_THRESHOLD_BYTES = 3_500_000;
 
 type Props = { api: Requester; patient: string; done: (v: Visit) => void };
 export default function Capture(props: Props) {
@@ -184,11 +185,7 @@ function Recorder({ api, patient, done }: Props) {
         B(true);
         E("");
         const data = new FormData(e.currentTarget),
-          body = new FormData();
-        body.set("file", file);
-        body.set(
-          "setup",
-          JSON.stringify({
+          setupPayload = {
             consent: true,
             older: Number(data.get("age")) >= 65,
             context: { ...context(data), consent: true },
@@ -197,11 +194,56 @@ function Recorder({ api, patient, done }: Props) {
             chair,
             line,
             cue: cueNum,
-          }),
-        );
+          };
         const key = idemKey || crypto.randomUUID();
         if (!idemKey) setIdemKey(key);
         try {
+          if (file.size > DIRECT_STORAGE_THRESHOLD_BYTES) {
+            const ticket = await api<{
+              mode: "signed" | "multipart";
+              upload_id: string;
+              path?: string;
+              token?: string;
+              signed_url?: string;
+            }>("/patients/" + patient + "/upload-url", "POST");
+            if (ticket.mode === "signed" && ticket.path && ticket.token) {
+              if (cloud) {
+                const uploaded = await cloud.storage
+                  .from("recordings")
+                  .uploadToSignedUrl(ticket.path, ticket.token, file, {
+                    contentType: file.type || "application/octet-stream",
+                  });
+                if (uploaded.error) {
+                  throw new Error("Direct recording upload failed. Check connection and retry.");
+                }
+              } else if (ticket.signed_url) {
+                const put = await fetch(ticket.signed_url, {
+                  method: "PUT",
+                  headers: {
+                    "content-type": file.type || "application/octet-stream",
+                  },
+                  body: file,
+                });
+                if (!put.ok) throw new Error("Recording upload failed.");
+              }
+              done(
+                await api<Visit>(
+                  "/patients/" + patient + "/visits/from-storage",
+                  "POST",
+                  {
+                    upload_id: ticket.upload_id,
+                    mime: file.type || "video/mp4",
+                    setup: setupPayload,
+                  },
+                  { "Idempotency-Key": key },
+                ),
+              );
+              return;
+            }
+          }
+          const body = new FormData();
+          body.set("file", file);
+          body.set("setup", JSON.stringify(setupPayload));
           done(
             await api<Visit>("/patients/" + patient + "/visits", "POST", body, {
               "Idempotency-Key": key,

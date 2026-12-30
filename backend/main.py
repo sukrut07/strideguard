@@ -125,7 +125,9 @@ def _allowed_cors_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    job_manager.start()
+    # On Vercel serverless functions, background daemon threads freeze after HTTP return;
+    # queued visits run via idempotent POST /visits/{id}/process instead.
+    job_manager.start(dispatch=not bool(os.getenv("VERCEL")))
     try:
         yield
     finally:
@@ -144,7 +146,14 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Range"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Idempotency-Key",
+        "Range",
+        "X-Request-Id",
+        "X-Confirm-Delete",
+    ],
     expose_headers=[
         "Accept-Ranges",
         "Content-Range",
@@ -333,6 +342,12 @@ class Setup(BaseModel):
     chair: float = Field(ge=0, le=1)
     line: float = Field(ge=0, le=1)
     cue: float = Field(ge=0.4, lt=90)
+
+
+class FromStorageUpload(BaseModel):
+    upload_id: UUID
+    mime: Literal["video/mp4", "video/webm", "video/quicktime"]
+    setup: Setup
 
 
 class Review(BaseModel):
@@ -589,6 +604,127 @@ def visits(
     return rows[offset : offset + limit]
 
 
+def _validate_upload_setup(config: Setup) -> None:
+    c = config.context
+    if (
+        c.test != "TUG"
+        or not (c.processing and c.retention and c.suitable)
+        or c.quality == "Manual only"
+    ):
+        raise HTTPException(422, "Confirm video consent and suitability")
+    if abs(config.chair - config.line) < 0.3:
+        raise HTTPException(422, "Path must span at least 30% of image width")
+
+
+def _commit_uploaded_visit(
+    db: Store,
+    owner: str,
+    person: dict,
+    config: Setup,
+    mime: str,
+    idempotency_key: str | None,
+    save_fn,
+    cleanup_fn,
+) -> dict:
+    settings = {**config.model_dump(), "mime": mime}
+    retention_days = int(os.getenv("RETENTION_DAYS", "0") or "0")
+    retention_until = (
+        (datetime.now(UTC) + timedelta(days=retention_days)).isoformat()
+        if retention_days > 0
+        else None
+    )
+    row = db.save(
+        "assessments",
+        owner,
+        {
+            "patient": person["id"],
+            "setup": {**settings, **snapshot(person, config.context)},
+            "status": "queued",
+            "reviewed": False,
+            "retention_until": retention_until,
+        },
+    )
+    try:
+        db.record_consent(owner, person["id"], row["id"], version="tug-v1")
+        save_fn(row["id"])
+        db.enqueue_job(
+            owner,
+            row["id"],
+            {**config.model_dump(exclude={"context"}), "mime": mime},
+            idempotency_key=idempotency_key.strip()[:128] if idempotency_key else None,
+        )
+    except Exception as exc:
+        cleanup_fn(row["id"])
+        db.delete_video(owner, row["id"])
+        db.remove("assessments", owner, row["id"])
+        raise HTTPException(503, "Private storage unavailable") from exc
+    db.audit(owner, "assessment.upload", "assessment", row["id"])
+    job_manager.notify()
+    return row
+
+
+@app.post("/patients/{patient}/upload-url")
+def prepare_upload(patient: UUID, owner=Depends(auth)):
+    db = _get_store()
+    db.get("patients", owner, str(patient))
+    upload_id = str(uuid4())
+    return {
+        **db.create_signed_upload(owner, upload_id),
+        "max_bytes": MAX_UPLOAD_BYTES,
+    }
+
+
+@app.post("/patients/{patient}/visits/from-storage", status_code=202)
+def register_storage_upload(
+    patient: UUID,
+    body: FromStorageUpload,
+    response: Response,
+    idempotency_key: str | None = Header(default=None),
+    owner=Depends(auth),
+):
+    db = _get_store()
+    person = db.get("patients", owner, str(patient))
+    if idempotency_key:
+        existing = db.find_by_idempotency(owner, idempotency_key.strip()[:128])
+        if existing:
+            response.status_code = 200
+            return existing
+    _validate_upload_setup(body.setup)
+
+    upload_id = str(body.upload_id)
+    size = db.pending_video_size(owner, upload_id)
+    if size is None or size <= 0:
+        raise HTTPException(404, "Uploaded recording not found")
+    if size > MAX_UPLOAD_BYTES:
+        db.delete_pending_video(owner, upload_id)
+        raise HTTPException(413, "Maximum 100 MiB")
+
+    tmp_path: Path | None = None
+    promoted = False
+    try:
+        with NamedTemporaryFile(delete=False, suffix=".upload") as tmp:
+            tmp_path = Path(tmp.name)
+        db.pending_video_to_file(owner, upload_id, tmp_path)
+        _probe_video(tmp_path, body.mime)
+        row = _commit_uploaded_visit(
+            db,
+            owner,
+            person,
+            body.setup,
+            body.mime,
+            idempotency_key,
+            save_fn=lambda vid: db.promote_pending_video(owner, upload_id, vid),
+            cleanup_fn=lambda _vid: None,
+        )
+        promoted = True
+        return row
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        if not promoted:
+            db.delete_pending_video(owner, upload_id)
+
+
 @app.post("/patients/{patient}/visits", status_code=202)
 def upload(
     patient: UUID,
@@ -611,15 +747,7 @@ def upload(
         raise HTTPException(
             422, "Check consent, supervision, distance and cue"
         ) from exc
-    c = config.context
-    if (
-        c.test != "TUG"
-        or not (c.processing and c.retention and c.suitable)
-        or c.quality == "Manual only"
-    ):
-        raise HTTPException(422, "Confirm video consent and suitability")
-    if abs(config.chair - config.line) < 0.3:
-        raise HTTPException(422, "Path must span at least 30% of image width")
+    _validate_upload_setup(config)
     if file.content_type not in {"video/mp4", "video/webm", "video/quicktime"}:
         raise HTTPException(415, "Use MP4, MOV or WebM")
 
@@ -638,45 +766,28 @@ def upload(
                 tmp.write(chunk)
 
         _probe_video(tmp_path, file.content_type)
-        settings = {**config.model_dump(), "mime": file.content_type}
-        retention_days = int(os.getenv("RETENTION_DAYS", "0") or "0")
-        retention_until = (
-            (datetime.now(UTC) + timedelta(days=retention_days)).isoformat()
-            if retention_days > 0
-            else None
-        )
-        row = db.save(
-            "assessments",
+        return _commit_uploaded_visit(
+            db,
             owner,
-            {
-                "patient": str(patient),
-                "setup": {**settings, **snapshot(person, c)},
-                "status": "queued",
-                "reviewed": False,
-                "retention_until": retention_until,
-            },
+            person,
+            config,
+            file.content_type,
+            idempotency_key,
+            save_fn=lambda vid: db.save_video_file(owner, vid, tmp_path),
+            cleanup_fn=lambda _vid: None,
         )
-        try:
-            db.record_consent(owner, str(patient), row["id"], version="tug-v1")
-            db.save_video_file(owner, row["id"], tmp_path)
-            db.enqueue_job(
-                owner,
-                row["id"],
-                {**config.model_dump(exclude={"context"}), "mime": file.content_type},
-                idempotency_key=idempotency_key.strip()[:128]
-                if idempotency_key
-                else None,
-            )
-        except Exception as exc:
-            db.delete_video(owner, row["id"])
-            db.remove("assessments", owner, row["id"])
-            raise HTTPException(503, "Private storage unavailable") from exc
-        db.audit(owner, "assessment.upload", "assessment", row["id"])
-        job_manager.notify()
-        return row
     finally:
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
+
+
+@app.post("/visits/{id}/process")
+def process_visit(id: UUID, owner=Depends(auth)):
+    db = _get_store()
+    visit = db.get("assessments", owner, str(id))
+    if visit["status"] in {"queued", "processing"}:
+        job_manager.process_assessment(owner, str(id))
+    return detail(id, owner)
 
 
 @app.get("/visits/{id}")
@@ -722,6 +833,8 @@ def video(
     }
     if range_header:
         start, end = _parse_range(range_header, size)
+        if os.getenv("VERCEL") == "1":
+            end = min(end, start + 2_097_151)
         return StreamingResponse(
             db.iter_video_range(owner, str(id), start, end, CHUNK_BYTES),
             status_code=206,

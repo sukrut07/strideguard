@@ -29,13 +29,14 @@ class JobManager:
         self._timeout_s = max(15, int(os.getenv("JOB_TIMEOUT_SECONDS", "180")))
         self._lease_s = max(60, self._timeout_s + 30)
 
-    def start(self) -> None:
+    def start(self, dispatch: bool = True) -> None:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
-        self._pool = ThreadPoolExecutor(
-            max_workers=self._max_workers, thread_name_prefix="sg-worker"
-        )
+        if dispatch and self._pool is None:
+            self._pool = ThreadPoolExecutor(
+                max_workers=self._max_workers, thread_name_prefix="sg-worker"
+            )
         try:
             db = self._get_store()
             recovered = db.reclaim_stale_jobs(startup=True)
@@ -43,10 +44,24 @@ class JobManager:
                 logger.info("Reclaimed %s stale assessment job(s) on startup", recovered)
         except Exception as exc:
             logger.warning("Startup job recovery skipped: %s", type(exc).__name__)
+        if not dispatch:
+            return
         self._thread = threading.Thread(
             target=self._dispatch_loop, name="sg-dispatcher", daemon=True
         )
         self._thread.start()
+
+    def process_assessment(self, owner: str, assessment_id: str) -> bool:
+        """Synchronously claim and process one queued assessment (used in serverless runtimes)."""
+        db = self._get_store()
+        worker_id = f"{self._worker_prefix}-sync-{uuid4().hex[:6]}"
+        job = db.claim_job_by_assessment(
+            owner, assessment_id, worker_id, lease_seconds=self._lease_s
+        )
+        if not job:
+            return False
+        self._execute(job, worker_id)
+        return True
 
     def stop(self) -> None:
         self._stop.set()

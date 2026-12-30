@@ -36,6 +36,7 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
     [actionBusy, setActionBusy] = useState(false),
     [retryCount, setRetryCount] = useState(0);
   const path = "/visits/" + id;
+  const triggeredProcess = useRef("");
 
   useEffect(() => {
     let active = true,
@@ -46,6 +47,16 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
         if (!active) return;
         V(v);
         E("");
+        if (v.status === "queued" && triggeredProcess.current !== v.id) {
+          triggeredProcess.current = v.id;
+          void api<Visit>(path + "/process", "POST")
+            .then((processed) => {
+              if (active) V(processed);
+            })
+            .catch(() => {
+              triggeredProcess.current = "";
+            });
+        }
         if (["queued", "processing"].includes(v.status)) {
           timer = window.setTimeout(load, 2000);
         }

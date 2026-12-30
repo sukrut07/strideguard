@@ -29,9 +29,12 @@ Documents the FastAPI REST endpoints, authentication boundaries, streaming media
 | `POST /patients` | `auth` | Creates a patient record (`label`, optional `history`), logs `patient.create` (`200`). |
 | `DELETE /patients/{patient}` | `auth` | Deletes patient, visits, and stored video clips if no job is actively queued/processing (`200` / `409`). |
 | `GET /visits` | `auth` | Paginated owned assessment summaries (`status`, `patient`, `limit`, `offset`), omitting dense frame arrays; emits `X-Total-Count`. |
+| `POST /patients/{patient}/upload-url` | `auth` | Returns `{mode, upload_id, signed_url?, max_bytes}` for direct-to-Supabase Storage uploads bypassing serverless proxy body caps (`200`). |
+| `POST /patients/{patient}/visits/from-storage` | `auth` | Finalizes a signed direct upload (`upload_id`, `mime`, `setup`), verifies `<= 100 MiB` + PyAV probe, moves pending object into private storage, and queues job (`202` / `413` / `415`). |
 | `POST /patients/{patient}/visits` | `auth` | Streams multipart video upload in `256 KiB` chunks (`<= 100 MiB`), validates container + PyAV probe (`<= 9 MP`, `<= 90 s`), honors optional `Idempotency-Key`, creates consent record, enqueues durable job (`202 Accepted`). |
+| `POST /visits/{id}/process` | `auth` | Idempotently claims and runs a queued assessment under DB lease lock (`200`), supporting serverless environments without persistent worker threads. |
 | `GET /visits/{id}` | `auth` | Returns full owned assessment evidence, computed eligibility flag for STEADI screening notice, and a short-lived signed `playback_token`. |
-| `GET /visits/{id}/video` | `auth` or `playback_token` | Streams private clip with `Accept-Ranges: bytes` and HTTP `206 Partial Content` byte-range support (`200` / `206` / `416`). |
+| `GET /visits/{id}/video` | `auth` or `playback_token` | Streams private clip with `Accept-Ranges: bytes` and HTTP `206 Partial Content` byte-range support (`200` / `206` / `416`; caps Vercel serverless `206` chunks at `2 MiB`). |
 | `PATCH /visits/{id}` | `auth` | Updates `notes` and `reviewed` flag; refuses `reviewed = true` on `failed`, `cancelled`, `rejected`, or non-complete assessments. |
 | `POST /visits/{id}/cancel` | `auth` | Cancels queued/processing job and transitions assessment status to `cancelled`. |
 | `POST /visits/{id}/withdraw-consent` | `auth` | Marks consent withdrawn, cancels queued jobs if stopped safely, deletes assessment & media, audits withdrawal. |
