@@ -87,7 +87,7 @@ export default function AccordionGallery({ items }: { items: Topic[] }) {
                     illustration
                       ? illustration === "team"
                         ? "/guide/team-680.webp"
-                        : `/guide/${illustration}.png`
+                        : `/guide/${illustration}.webp`
                       : `/faq/${label.toLowerCase()}-720.webp`
                   }
                   width={1254}

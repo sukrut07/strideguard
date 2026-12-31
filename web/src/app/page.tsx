@@ -84,6 +84,7 @@ export default function Home() {
           mainEntity: faqEntities,
         }}
       />
+      <link rel="preload" as="image" href="/medical-lines.svg" fetchPriority="high" media="screen and (forced-colors: none)" />
       <div className="hero-grid">
         <section className="hero" id="product">
           <div className="portrait">

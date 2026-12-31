@@ -141,7 +141,7 @@ export default function Walkthrough() {
                 </div>
                 {image ? (
                   <Image
-                    src={`/guide/${image}-illustration.png`}
+                    src={`/guide/${image}-illustration.webp`}
                     width={240}
                     height={240}
                     alt=""

@@ -21,7 +21,7 @@ try {
     assert.equal(await gallery.locator("details").count(), 48);
     await p.selectOption("#condition-topic", "1");
     assert.match(await p.locator("#conditions .reminder").innerText(), /2.0 s/);
-    await p.locator("video").evaluate((el) => el.play());
+    await p.locator(".stride-player video").scrollIntoViewIfNeeded();
     await p.waitForFunction(
       () => document.querySelector("video").currentTime > 0,
     );

@@ -116,7 +116,7 @@ export default function Workflow() {
                 {photo ? (
                   <div className="walk-photo">
                     <Image
-                      src={`/guide/${photo}-illustration.png`}
+                      src={`/guide/${photo}-illustration.webp`}
                       alt={
                         photo === "setup"
                           ? "A clinician adjusts a phone on a tripod"
