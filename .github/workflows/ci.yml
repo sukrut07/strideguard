@@ -128,7 +128,7 @@ jobs:
           npm run test:e2e
           npm run test:a11y
           SYNTHETIC_POSE=1 node tests/workspace-live.mjs
-          for test in google-login.mjs registration.cjs reset-session.mjs private-pages.mjs clinician-access.cjs profile.mjs dashboard.mjs patients.mjs assessment-entry.mjs movement-summary.mjs report-directory.mjs route-audit.mjs deferred-media.mjs mobility.cjs paired-session.mjs vercel-proxy.mjs api-recovery.mjs axe-journeys.mjs browser-zoom.mjs mobile-camera.mjs mobile-pwa.mjs camera-endurance.mjs synthetic-demo.mjs viewport-matrix.mjs; do
+          for test in google-login.mjs registration.cjs reset-session.mjs private-pages.mjs clinician-access.cjs profile.mjs dashboard.mjs patients.mjs assessment-entry.mjs movement-summary.mjs report-directory.mjs route-audit.mjs deferred-media.mjs mobility.cjs paired-session.mjs vercel-proxy.mjs api-recovery.mjs axe-journeys.mjs browser-zoom.mjs mobile-camera.mjs mobile-pwa.mjs camera-endurance.mjs synthetic-demo.mjs viewport-matrix.mjs capture-switch-and-qa.mjs; do
             node "tests/$test"
           done
           PAIR_LIVE=1 node tests/paired-session.mjs

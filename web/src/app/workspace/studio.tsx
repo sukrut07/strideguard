@@ -1,9 +1,17 @@
 "use client";
+import { SwitchCamera } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { Counter, SingleArmCounter, type Task } from "../live/engine";
 import { monitor, type Reading } from "./detector";
 import type { Requester } from "./api";
 import { library, type Action } from "./movements";
+import {
+  formatTrackSummary,
+  inferFacingFromLabel,
+  isMobileDevice,
+  nextCameraDevice,
+  useCameraDevices,
+} from "./devices";
 import dynamic from "next/dynamic";
 const Pair = dynamic(() => import("./pair").then((m) => m.Pair));
 export type Step = {
@@ -88,6 +96,8 @@ export function Studio({
   const [camera, choose] = useState<Camera>(
       steps[0] === "observe" ? "manual" : "user",
     ),
+    [deviceId, setDeviceId] = useState(""),
+    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>(),
     [stream, connect] = useState<MediaStream>(),
     [rows, save] = useState<Step[]>([]),
     [active, start] = useState(false),
@@ -96,9 +106,11 @@ export function Studio({
     [phase, show] = useState("Waiting"),
     [note, write] = useState(""),
     [retry, reset] = useState(0);
+  const { mobile, devices, setDevices } = useCameraDevices();
+  const activeTrack = useRef<MediaStreamTrack | undefined>(undefined);
   const firstTask = steps[0];
   useEffect(() => {
-    if (firstTask !== "observe" && matchMedia("(pointer: coarse)").matches)
+    if (firstTask !== "observe" && isMobileDevice())
       queueMicrotask(() => choose("environment"));
   }, [firstTask]);
   const task = steps[rows.length];
@@ -228,6 +240,8 @@ export function Studio({
         }
       },
       (err) => {
+        activeTrack.current = undefined;
+        setTrackSettings(undefined);
         say(err);
         start(false);
       },
@@ -237,18 +251,48 @@ export function Studio({
           maxJump: 0.18,
           maxShoulderSpan: key === "arms" ? 1 : 0.14,
         },
-        device: camera,
+        device: camera === "phone" ? undefined : deviceId || camera,
         stream: camera === "phone" ? stream : undefined,
+        onDevices: setDevices,
+        onTrack(track) {
+          activeTrack.current = track;
+          setTrackSettings(track.getSettings?.());
+        },
       },
     );
-  }, [active, task, camera, stream, retry, paused, complete]);
+  }, [active, task, camera, deviceId, stream, retry, paused, complete, setDevices]);
   function change(value: Camera) {
     choose(value);
+    setDeviceId("");
+    setTrackSettings(undefined);
     start(false);
     pause(false);
     connect(undefined);
     show("Waiting");
     say("Check framing before starting.");
+  }
+  function switchLocalCamera() {
+    if (camera === "manual" || camera === "phone" || complete) return;
+    const current = activeTrack.current?.getSettings?.() ?? trackSettings;
+    const next = nextCameraDevice({
+      active,
+      selected: deviceId || camera,
+      currentFacing: current?.facingMode,
+      currentDeviceId: current?.deviceId,
+      devices,
+    });
+    if (next === "user" || next === "environment") {
+      setDeviceId("");
+      choose(next);
+    } else {
+      setDeviceId(next);
+      const label = devices.find((d) => d.deviceId === next)?.label || "";
+      choose(
+        inferFacingFromLabel(label) ??
+          (camera === "user" ? "environment" : "user"),
+      );
+    }
+    say(active ? "Switching camera…" : "Check framing before starting.");
   }
   return (
     <div className="sg-studio" data-source={camera}>
@@ -264,6 +308,13 @@ export function Studio({
                 </span>
               )}
             </div>
+            <small>
+              {mobile ? "Mobile device detected" : "Desktop browser"}
+              {devices.length
+                ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
+                : ""}
+              {active ? ` · ${formatTrackSummary(trackSettings, camera)}` : ""}
+            </small>
             <p role="status">{message}</p>
           </>
         )}
@@ -282,6 +333,39 @@ export function Studio({
             </select>
           </label>
         )}
+        {camera !== "manual" &&
+          camera !== "phone" &&
+          devices.some((d) => d.deviceId) && (
+            <label>
+              Detected camera
+              <select
+                disabled={complete}
+                value={deviceId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setDeviceId(id);
+                  if (id) {
+                    const label =
+                      devices.find((d) => d.deviceId === id)?.label || "";
+                    const inferred = inferFacingFromLabel(label);
+                    if (inferred) choose(inferred);
+                  }
+                  if (active) say("Switching camera…");
+                }}
+              >
+                <option value="">
+                  Auto ({camera === "environment" ? "rear" : "front"} preferred)
+                </option>
+                {devices
+                  .filter((d) => d.deviceId)
+                  .map((d, i) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label || `Camera ${i + 1}`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
         {camera === "phone" && (
           <Pair
             api={api}
@@ -299,6 +383,15 @@ export function Studio({
         )}
         {camera !== "manual" && (
           <div className="row">
+            {camera !== "phone" && !complete && (
+              <button
+                type="button"
+                className="ghost"
+                onClick={switchLocalCamera}
+              >
+                <SwitchCamera size={17} aria-hidden /> Switch camera
+              </button>
+            )}
             {!active && camera === "phone" && stream && (
               <button
                 onClick={() => {

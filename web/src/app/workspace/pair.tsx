@@ -1,7 +1,14 @@
 "use client";
+import { SwitchCamera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { client, type Requester } from "./api";
+import {
+  formatTrackSummary,
+  inferFacingFromLabel,
+  nextCameraDevice,
+  useCameraDevices,
+} from "./devices";
 type Link = {
   id: string;
   secret: string;
@@ -11,14 +18,16 @@ type Link = {
 };
 const guest = client("");
 
-function requestVideo(rear: boolean) {
+function requestVideo(rear: boolean, deviceId?: string) {
   return navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
-      facingMode: { ideal: rear ? "environment" : "user" },
       width: { ideal: 1280 },
       height: { ideal: 720 },
       frameRate: { ideal: 30 },
+      ...(deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: { ideal: rear ? "environment" : "user" } }),
     },
   });
 }
@@ -139,7 +148,10 @@ export function Pair({
     [busy, setBusy] = useState(false),
     [approved, setApproved] = useState(false),
     [quality, report] = useState(""),
-    [rear, flip] = useState(true);
+    [rear, flip] = useState(true),
+    [deviceId, setDeviceId] = useState(""),
+    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>();
+  const { mobile, devices, refresh } = useCameraDevices();
   const deadline = useRef<number>(undefined),
     reconnect = useRef<number>(undefined);
   const peer = useRef<RTCPeerConnection | null>(null),
@@ -186,6 +198,7 @@ export function Pair({
     setLink(undefined);
     setCode("");
     setBusy(false);
+    setTrackSettings(undefined);
     status(message);
   }
   useEffect(() => {
@@ -342,12 +355,35 @@ export function Pair({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link]);
-  async function switchLens() {
+  async function switchLens(targetDevice?: string) {
     const pc = peer.current;
     const sender = pc?.getSenders().find((s) => s.track?.kind === "video");
     if (!sender || !pc || busy) return;
     setBusy(true);
     try {
+      const nextChoice =
+        targetDevice !== undefined
+          ? targetDevice
+          : nextCameraDevice({
+              active: true,
+              selected: deviceId || (rear ? "environment" : "user"),
+              currentFacing:
+                trackSettings?.facingMode ?? (rear ? "environment" : "user"),
+              currentDeviceId: trackSettings?.deviceId,
+              devices,
+            });
+      const nextDeviceId =
+        nextChoice && nextChoice !== "user" && nextChoice !== "environment"
+          ? nextChoice
+          : "";
+      const nextRear =
+        nextChoice === "environment"
+          ? true
+          : nextChoice === "user"
+            ? false
+            : (inferFacingFromLabel(
+                devices.find((d) => d.deviceId === nextDeviceId)?.label || "",
+              ) ?? (rear ? "user" : "environment")) === "environment";
       const channel = control.current;
       if (!channel || channel.readyState !== "open")
         throw Error("No control channel");
@@ -370,7 +406,7 @@ export function Pair({
         if (peer.current === pc)
           close("Camera permission timed out. Pair again.");
       }, 45000);
-      const next = await requestVideo(!rear);
+      const next = await requestVideo(nextRear, nextDeviceId || undefined);
       if (peer.current !== pc) {
         next.getTracks().forEach((track) => track.stop());
         return;
@@ -385,8 +421,12 @@ export function Pair({
       await sender.replaceTrack(nextTrack);
       if (peer.current !== pc) return;
       if (video.current) video.current.srcObject = next;
-      const facing = nextTrack.getSettings().facingMode;
-      flip(facing ? facing === "environment" : !rear);
+      const settings = nextTrack.getSettings?.();
+      setTrackSettings(settings);
+      setDeviceId(nextDeviceId);
+      const facing = settings?.facingMode;
+      flip(facing ? facing === "environment" : nextRear);
+      refresh();
       control.current?.send("ready");
     } catch {
       if (peer.current === pc) close("Camera switch failed. Pair again.");
@@ -402,7 +442,7 @@ export function Pair({
     try {
       if (ticket) {
         const pc = peer.current!;
-        const media = await requestVideo(rear);
+        const media = await requestVideo(rear, deviceId || undefined);
         if (peer.current !== pc) {
           media.getTracks().forEach((t) => t.stop());
           return;
@@ -412,8 +452,11 @@ export function Pair({
         track.onmute = track.onended = () => {
           if (peer.current === pc) close("Camera disconnected");
         };
-        const facing = track.getSettings().facingMode;
+        const settings = track.getSettings?.();
+        setTrackSettings(settings);
+        const facing = settings?.facingMode;
         if (facing) flip(facing === "environment");
+        refresh();
         if (video.current) {
           video.current.srcObject = media;
           await video.current.play();
@@ -461,10 +504,49 @@ export function Pair({
           )}
           {ticket && (
             <>
+              <small>
+                {mobile ? "Mobile device detected" : "Desktop browser"}
+                {devices.length
+                  ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
+                  : ""}
+                {trackSettings
+                  ? ` · ${formatTrackSummary(trackSettings, rear ? "environment" : "user")}`
+                  : ""}
+              </small>
               {msg === "Camera active" && (
-                <button type="button" onClick={switchLens}>
-                  Flip camera
+                <button type="button" onClick={() => void switchLens()}>
+                  <SwitchCamera size={17} aria-hidden /> Flip camera
                 </button>
+              )}
+              {devices.filter((d) => d.deviceId).length > 1 && (
+                <label>
+                  Detected camera
+                  <select
+                    disabled={busy}
+                    value={deviceId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      if (msg === "Camera active") {
+                        void switchLens(
+                          nextId || (rear ? "environment" : "user"),
+                        );
+                      } else {
+                        setDeviceId(nextId);
+                      }
+                    }}
+                  >
+                    <option value="">
+                      Auto ({rear ? "rear" : "front"} preferred)
+                    </option>
+                    {devices
+                      .filter((d) => d.deviceId)
+                      .map((d, i) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {d.label || `Camera ${i + 1}`}
+                        </option>
+                      ))}
+                  </select>
+                </label>
               )}
               <video
                 ref={video}
@@ -478,7 +560,7 @@ export function Pair({
               <label>
                 <input
                   type="checkbox"
-                  disabled={busy || approved}
+                  disabled={busy || approved || !!deviceId}
                   checked={rear}
                   onChange={(e) => flip(e.target.checked)}
                 />{" "}

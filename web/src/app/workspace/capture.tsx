@@ -1,8 +1,16 @@
 "use client";
+import { SwitchCamera } from "lucide-react";
 import { Manual, Conditions, context } from "./mobility";
 import { useRef, useEffect, useState } from "react";
 import { cloud, type Requester, type Visit } from "./api";
 import { monitor } from "./detector";
+import {
+  formatTrackSummary,
+  inferFacingFromLabel,
+  isMobileDevice,
+  nextCameraDevice,
+  useCameraDevices,
+} from "./devices";
 
 const MAX_FILE_BYTES = 104_857_600;
 const DIRECT_STORAGE_THRESHOLD_BYTES = 3_500_000;
@@ -62,12 +70,24 @@ function Recorder({ api, patient, done }: Props) {
     [line, D] = useState(0.8),
     [cue, Q] = useState(""),
     [mirror, M] = useState(false),
-    [idemKey, setIdemKey] = useState("");
+    [idemKey, setIdemKey] = useState(""),
+    [device, setDevice] = useState("user"),
+    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>();
+  const { mobile, devices, setDevices } = useCameraDevices();
   const video = useRef<HTMLVideoElement>(null),
     overlay = useRef<HTMLCanvasElement>(null),
     rec = useRef<MediaRecorder | null>(null),
+    activeTrack = useRef<MediaStreamTrack | undefined>(undefined),
+    manualDevice = useRef(false),
+    manualMirror = useRef(false),
     timer = useRef(0),
     cueFallbackTimer = useRef(0);
+
+  useEffect(() => {
+    if (isMobileDevice() && !manualDevice.current) {
+      queueMicrotask(() => setDevice("environment"));
+    }
+  }, []);
 
   useEffect(() => {
     if (!file) return;
@@ -94,20 +114,68 @@ function Recorder({ api, patient, done }: Props) {
           if (recorder.state !== "inactive") recorder.stop();
           window.speechSynthesis?.cancel();
         }
+        activeTrack.current = undefined;
+        setTrackSettings(undefined);
         E(message);
         L(false);
         R(false);
       },
-      { quality: { maxGapMs: 500, maxJump: 0.18, maxShoulderSpan: 0.14 } },
+      {
+        device,
+        onDevices: setDevices,
+        onTrack(track) {
+          activeTrack.current = track;
+          const settings = track.getSettings?.();
+          setTrackSettings(settings);
+          if (!manualMirror.current) {
+            const facing =
+              settings?.facingMode ??
+              (device === "user" || device === "environment"
+                ? device
+                : inferFacingFromLabel(track.label || ""));
+            if (facing) M(facing === "user");
+          }
+        },
+        quality: { maxGapMs: 500, maxJump: 0.18, maxShoulderSpan: 0.14 },
+      },
     );
     const timeout = timer;
     const cueTimer = cueFallbackTimer;
     return () => {
+      activeTrack.current = undefined;
       clearTimeout(timeout.current);
       clearTimeout(cueTimer.current);
       stop();
     };
-  }, [live]);
+  }, [live, device, setDevices]);
+
+  function applyDevice(next: string) {
+    manualDevice.current = true;
+    setDevice(next);
+    if (!manualMirror.current) {
+      const label = devices.find((d) => d.deviceId === next)?.label || "";
+      const facing =
+        next === "user" || next === "environment"
+          ? next
+          : inferFacingFromLabel(label);
+      if (facing) M(facing === "user");
+    }
+    if (live) S("Switching camera…");
+  }
+
+  function switchCamera() {
+    if (recording || busy) return;
+    const current = activeTrack.current?.getSettings?.() ?? trackSettings;
+    applyDevice(
+      nextCameraDevice({
+        active: live,
+        selected: device,
+        currentFacing: current?.facingMode,
+        currentDeviceId: current?.deviceId,
+        devices,
+      }),
+    );
+  }
 
   function record() {
     setReady(false);
@@ -292,6 +360,41 @@ function Recorder({ api, patient, done }: Props) {
       </p>
       <div className="cards">
         <div className="panel">
+          <small>
+            {mobile ? "Mobile device detected" : "Desktop browser"}
+            {devices.length
+              ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
+              : ""}
+            {live ? ` · ${formatTrackSummary(trackSettings, device)}` : ""}
+          </small>
+          <div className="row">
+            <label>
+              Camera source
+              <select
+                disabled={recording || busy}
+                value={device}
+                onChange={(e) => applyDevice(e.target.value)}
+              >
+                <option value="environment">Rear camera (preferred)</option>
+                <option value="user">Front camera / selfie</option>
+                {devices
+                  .filter((d) => d.deviceId)
+                  .map((d, i) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label || `Camera ${i + 1}`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="ghost"
+              disabled={recording || busy}
+              onClick={switchCamera}
+            >
+              <SwitchCamera size={17} aria-hidden /> Switch camera
+            </button>
+          </div>
           {!live && (
             <>
               <button
@@ -337,7 +440,10 @@ function Recorder({ api, patient, done }: Props) {
                 <input
                   type="checkbox"
                   checked={mirror}
-                  onChange={() => M(!mirror)}
+                  onChange={() => {
+                    manualMirror.current = true;
+                    M(!mirror);
+                  }}
                 />
                 Mirror preview only
               </label>
@@ -374,6 +480,9 @@ function Recorder({ api, patient, done }: Props) {
                     type="button"
                     className="ghost"
                     onClick={() => {
+                      manualMirror.current = false;
+                      activeTrack.current = undefined;
+                      setTrackSettings(undefined);
                       L(false);
                       M(false);
                     }}

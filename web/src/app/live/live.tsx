@@ -6,6 +6,7 @@ import AnimatedSelect from "@/components/AnimatedSelect";
 import { useEffectEvent, useEffect, useState, useRef } from "react";
 import { preference } from "../preferences";
 import { monitor, type Reading } from "../workspace/detector";
+import { isMobileDevice, nextCameraDevice } from "../workspace/devices";
 import { client, demo } from "../workspace/api";
 import {
   Maximize,
@@ -246,7 +247,7 @@ export default function Studio({
     document.addEventListener("fullscreenchange", fullChange);
     document.addEventListener("keydown", key);
     queueMicrotask(() => {
-      const mobile = matchMedia("(pointer: coarse)").matches;
+      const mobile = isMobileDevice();
       if (mobile) switchTo("environment");
       flip(!mobile && localStorage["sg.mirror"] !== "off");
       setLabels(localStorage["sg.labels"] === "on");
@@ -680,25 +681,18 @@ export default function Studio({
                 aria-label="Flip · Switch camera"
                 title="Switch camera"
                 onClick={() => {
-                  const usable = devices.filter((d) => d.deviceId);
                   const current = (
                     video.current?.srcObject as MediaStream | null
                   )
                     ?.getVideoTracks()[0]
                     ?.getSettings();
-                  const idx = usable.findIndex(
-                    (d) => d.deviceId === current?.deviceId,
-                  );
-                  const next =
-                    !active || current?.facingMode
-                      ? (current?.facingMode ?? device) === "environment"
-                        ? "user"
-                        : "environment"
-                      : usable.length > 1
-                        ? usable[(idx + 1) % usable.length].deviceId
-                        : device === "user"
-                          ? "environment"
-                          : "user";
+                  const next = nextCameraDevice({
+                    active,
+                    selected: device,
+                    currentFacing: current?.facingMode,
+                    currentDeviceId: current?.deviceId,
+                    devices,
+                  });
                   if (next === "user" || next === "environment")
                     flip(next === "user");
                   switchTo(next);

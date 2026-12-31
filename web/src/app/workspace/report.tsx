@@ -3,6 +3,7 @@ import { Book, result } from "../live/book";
 import { tasks } from "../live/engine";
 import { Summary } from "./guided";
 import { Findings } from "./mobility";
+import ReviewAssistant from "./review-assistant";
 import { preference } from "../preferences";
 import { KneeGrid } from "../../components/camera/knee-grid";
 import AnimatedSelect from "@/components/AnimatedSelect";
@@ -39,6 +40,16 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
     [retryCount, setRetryCount] = useState(0);
   const path = "/visits/" + id;
   const triggeredProcess = useRef("");
+  const notesRef = useRef<HTMLTextAreaElement>(null);
+
+  function insertIntoNotes(addition: string) {
+    if (!notesRef.current) return;
+    const existing = notesRef.current.value.trim();
+    if (!existing.includes(addition)) {
+      notesRef.current.value = existing ? `${existing}\n\n${addition}` : addition;
+    }
+    S(false);
+  }
 
   useEffect(() => {
     let active = true,
@@ -321,6 +332,13 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
           playbackToken={visit.playback_token}
         />
       ) : null}
+      <ReviewAssistant
+        key={visit.id + "-" + visit.status}
+        visit={visit}
+        api={api}
+        canInsertNotes={!terminalUnreviewable}
+        onInsertNotes={insertIntoNotes}
+      />
       {!terminalUnreviewable && (
         <form
           className="no-print"
@@ -352,6 +370,7 @@ export default function Report({ api, id, changed, deleted, previous }: Props) {
           <label>
             Clinician observations
             <textarea
+              ref={notesRef}
               name="notes"
               maxLength={5000}
               rows={4}

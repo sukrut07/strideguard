@@ -178,7 +178,9 @@ export type Interpretation = {
   observations: string[];
   limitations: string[];
   reference_observation?: string | null;
+  reference_eligibility?: boolean;
   reference_source: string | null;
   reference_version: string;
+  confounding_factors?: string[];
   previous_visit_comparison?: Comparison;
 };
