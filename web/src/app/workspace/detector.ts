@@ -68,6 +68,7 @@ export function monitor(
     raf = 0,
     timeout = 0;
   let worker: Worker | undefined;
+  let workerRuntime = "CPU";
   let cancelPending: (() => void) | undefined;
   function releaseWorker() {
     worker?.terminate();
@@ -86,6 +87,7 @@ export function monitor(
       target.onerror = cancel;
       target.onmessage = ({ data }) => {
         cancelPending = undefined;
+        if (data.ready) workerRuntime = data.delegate;
         if (data.failed) cancel();
         else resolve(data.poses ?? []);
       };
@@ -306,7 +308,7 @@ export function monitor(
           nextDue = !options.adaptive
             ? now + interval
             : Math.max(
-                now + interval * 0.6,
+                now + interval * 0.25,
                 Math.min(now, nextDue || now) + interval,
               );
           const w = video.videoWidth,
@@ -444,7 +446,7 @@ export function monitor(
             ms: before - origin,
             capturedAt: before,
             latency,
-            runtime: worker ? "CPU worker" : delegate,
+            runtime: worker ? workerRuntime + " worker" : delegate,
             dropped: video.getVideoPlaybackQuality?.().droppedVideoFrames,
             interruptions,
             hip: ready ? mid(23, 1) : undefined,

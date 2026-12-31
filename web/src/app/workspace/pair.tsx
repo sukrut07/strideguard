@@ -60,6 +60,8 @@ export function Pair({
     [msg, status] = useState(""),
     [busy, setBusy] = useState(false),
     [rear, flip] = useState(true);
+  const deadline = useRef<number>(undefined),
+    reconnect = useRef<number>(undefined);
   const peer = useRef<RTCPeerConnection | null>(null),
     video = useRef<HTMLVideoElement>(null),
     local = useRef<MediaStream | null>(null),
@@ -73,7 +75,14 @@ export function Pair({
     const prior = current.current;
     current.current = null;
     if (prior) void send(prior, "close").catch(() => {});
-    peer.current?.close();
+    clearTimeout(deadline.current);
+    clearTimeout(reconnect.current);
+    if (peer.current) {
+      peer.current.ontrack = null;
+      peer.current.onconnectionstatechange = null;
+      peer.current.close();
+    }
+    if (video.current) video.current.srcObject = null;
     peer.current = null;
     local.current?.getTracks().forEach((t) => t.stop());
     local.current = null;
@@ -98,7 +107,7 @@ export function Pair({
   function connect(iceServers: RTCIceServer[]) {
     const pc = new RTCPeerConnection({ iceServers });
     peer.current = pc;
-    window.setTimeout(() => {
+    deadline.current = window.setTimeout(() => {
       if (peer.current === pc && pc.connectionState !== "connected")
         close(
           "Connection timed out. Try another network or use the local camera.",
@@ -109,10 +118,14 @@ export function Pair({
     };
     pc.onconnectionstatechange = () => {
       if (pc !== peer.current) return;
-      if (pc.connectionState === "connected") status("Camera active");
+      clearTimeout(reconnect.current);
+      if (pc.connectionState === "connected") {
+        clearTimeout(deadline.current);
+        status("Camera active");
+      }
       if (pc.connectionState === "disconnected") {
         status("Weak connection · reconnecting");
-        window.setTimeout(() => {
+        reconnect.current = window.setTimeout(() => {
           if (peer.current === pc && pc.connectionState === "disconnected")
             close("Phone disconnected. Pair again.");
         }, 10000);
@@ -209,10 +222,11 @@ export function Pair({
       local.current = next;
       nextTrack.onended = () => close("Camera disconnected");
       await sender.replaceTrack(nextTrack);
+      if (peer.current !== pc) return;
       if (video.current) video.current.srcObject = next;
       flip(!rear);
     } catch {
-      close("Camera switch failed. Pair again.");
+      if (peer.current === pc) close("Camera switch failed. Pair again.");
     } finally {
       setBusy(false);
     }

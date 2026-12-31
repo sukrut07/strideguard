@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   MessagesSquare,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { demo, type Visit, type Patient } from "./api";
 
 function series(items: { created_at: string }[], days: number, end: Date) {
@@ -56,8 +56,15 @@ export default function Overview({
   const [days, set] = useState(7);
   const [all, expand] = useState(false);
   const end = new Date();
-  const patients = series(people, days, end),
-    assessments = series(visits, days, end);
+  const today = +new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  const patients = useMemo(
+    () => series(people, days, new Date(today)),
+    [people, days, today],
+  );
+  const assessments = useMemo(
+    () => series(visits, days, new Date(today)),
+    [visits, days, today],
+  );
   const max = Math.max(1, ...patients.concat(assessments).map((d) => d.count));
   const emptyPeriod = !patients.concat(assessments).some((d) => d.count);
   const sample = demo && visits.find((v) => v.status === "pose only");
