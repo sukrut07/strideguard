@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -1063,3 +1064,51 @@ class Store:
         self.db.table("assessment_jobs").delete().match(
             {"assessment_id": assessment_id, "owner": owner}
         ).execute()
+
+    def schema_status(self) -> str:
+        """Inspect PostgREST OpenAPI metadata only to verify 004/005 migrations."""
+        if getattr(self, "local", True):
+            return "local"
+        supa_url = getattr(self, "_supa_url", "")
+        supa_key = getattr(self, "_supa_key", "")
+        if not supa_url or not supa_key:
+            return "unconfigured"
+        now = time.monotonic() if hasattr(self, "_schema_checked_at") else 0.0
+        cached = getattr(self, "_schema_cache", None)
+        if cached and (
+            cached[0] == "complete"
+            or (now and now - getattr(self, "_schema_checked_at", 0.0) < 30.0)
+        ):
+            return cached[0]
+        try:
+            with httpx.Client(trust_env=False, timeout=3.0) as client:
+                resp = client.get(
+                    f"{supa_url}/rest/v1/",
+                    headers={
+                        "apikey": supa_key,
+                        "Authorization": f"Bearer {supa_key}",
+                        "Accept": "application/openapi+json",
+                    },
+                )
+            if resp.status_code != 200:
+                return "unavailable"
+            defs = resp.json().get("definitions") or {}
+            patient_cols = set((defs.get("patients") or {}).get("properties", {}))
+            visit_cols = set((defs.get("assessments") or {}).get("properties", {}))
+            ok = (
+                "profile" in patient_cols
+                and {"diagnosis", "follow_up", "revisions", "guided_key"} <= visit_cols
+                and {
+                    "workspace_roles",
+                    "movement_logs",
+                    "camera_links",
+                    "report_grants",
+                }
+                <= set(defs)
+            )
+            state = "complete" if ok else "migration_required"
+        except Exception:
+            return "unavailable"
+        self._schema_cache = (state,)
+        self._schema_checked_at = time.monotonic()
+        return state

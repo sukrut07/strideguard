@@ -294,9 +294,13 @@ export function Pair({
           ? "Waiting for computer approval"
           : "Waiting for phone · expires in two minutes",
       );
-    } catch {
+    } catch (e) {
       if (generation.current === attempt)
-        close("Invitation unavailable. Create a new QR code on the computer.");
+        close(
+          e instanceof Error && /migration|unconfigured/i.test(e.message)
+            ? e.message
+            : "Invitation unavailable. Create a new QR code on the computer.",
+        );
     } finally {
       if (generation.current === attempt) setBusy(false);
     }

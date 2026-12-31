@@ -624,7 +624,7 @@ def test_direct_storage_upload_serverless_process_and_range_cap(monkeypatch, tmp
 def test_route_boundaries():
     from fastapi.routing import APIRoute
 
-    from backend.main import auth, identity, video_auth
+    from backend.main import _allowed_cors_origins, auth, identity, video_auth
 
     public = {("GET", "/health"), ("GET", "/ready"), ("POST", "/camera/guest")}
     for route in app.routes:
@@ -642,6 +642,42 @@ def test_route_boundaries():
                 assert identity in dependencies or auth in dependencies
             else:
                 assert auth in dependencies, route.path
+
+    assert callable(_allowed_cors_origins)
+
+
+def test_cors_origins_and_schema_status(monkeypatch):
+    from backend.main import _allowed_cors_origins
+
+    monkeypatch.setenv(
+        "WEB_ORIGIN",
+        "https://strideguard.vercel.app/, https://strideguard-gewx.vercel.app",
+    )
+    origins = _allowed_cors_origins()
+    assert "https://strideguard.vercel.app" in origins
+    assert "https://strideguard-gewx.vercel.app" in origins
+
+    hosted = object.__new__(Store)
+    hosted.local = False
+    hosted._supa_url = "https://example.supabase.co"
+    hosted._supa_key = "service-key"
+
+    def fake_get(self, url, **kwargs):
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {
+                "definitions": {
+                    "patients": {"properties": {"id": {}, "owner": {}}},
+                    "assessments": {"properties": {"id": {}, "setup": {}}},
+                }
+            },
+        )
+
+    monkeypatch.setattr(
+        "backend.store.httpx.Client.get",
+        fake_get,
+    )
+    assert hosted.schema_status() == "migration_required"
 
 
 def test_summary_rejects_unsupported_facts():

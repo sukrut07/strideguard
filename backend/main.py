@@ -115,8 +115,10 @@ def verify_playback_token(owner: str, visit_id: str, token: str) -> bool:
 
 
 def _allowed_cors_origins() -> list[str]:
-    web_origin = os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()
-    origins = [web_origin]
+    raw = os.getenv("WEB_ORIGIN", "http://localhost:3000")
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()] or [
+        "http://localhost:3000"
+    ]
     if not _hosted_mode():
         for origin in sorted(_LOCAL_ORIGINS):
             if origin not in origins:
@@ -254,7 +256,9 @@ def _check_local_boundary(request: Request) -> None:
     allowed_clients = {"127.0.0.1", "::1", "testclient", "localhost"}
     allowed_hosts = {"localhost", "127.0.0.1", "::1"}
     allowed_origins = _LOCAL_ORIGINS | {
-        os.getenv("WEB_ORIGIN", "http://localhost:3000").strip()
+        o.strip().rstrip("/")
+        for o in os.getenv("WEB_ORIGIN", "http://localhost:3000").split(",")
+        if o.strip()
     }
     origin = request.headers.get("origin")
     if (
@@ -441,10 +445,10 @@ def health():
 
 @app.get("/ready")
 def ready():
-    _get_store()
+    db = _get_store()
     if not ensure_model().is_file():
         raise HTTPException(503, "Pose model file missing")
-    return {"status": "ready"}
+    return {"status": "ready", "schema": db.schema_status()}
 
 
 @app.get("/patients")

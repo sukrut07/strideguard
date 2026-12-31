@@ -9,6 +9,8 @@ This document describes StrideGuard's PostgreSQL/Supabase schema, Row Level Secu
 - [supabase/migrations/001_core.sql](../supabase/migrations/001_core.sql)
 - [supabase/migrations/002_api_writes.sql](../supabase/migrations/002_api_writes.sql)
 - [supabase/migrations/003_security_jobs_audit.sql](../supabase/migrations/003_security_jobs_audit.sql)
+- [supabase/migrations/004_mobility.sql](../supabase/migrations/004_mobility.sql)
+- [supabase/migrations/005_guided.sql](../supabase/migrations/005_guided.sql)
 - [supabase/tests/verify.sql](../supabase/tests/verify.sql)
 - [supabase/tests/check.mjs](../supabase/tests/check.mjs)
 - [backend/store.py](../backend/store.py)
@@ -49,7 +51,7 @@ npm ci --prefix supabase/tests
 node supabase/tests/check.mjs
 ```
 
-The PGlite test harness executes `001`–`003` migrations from scratch and verifies all 7 isolation, constraint, storage-bucket, and cascade deletion checks in `supabase/tests/verify.sql`.
+The PGlite test harness executes `001`–`005` migrations from scratch and verifies all isolation, constraint, storage-bucket, immutability-trigger, and cascade deletion checks in `supabase/tests/verify.sql`.
 
 ## Related Documentation
 
