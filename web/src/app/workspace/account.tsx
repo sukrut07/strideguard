@@ -116,7 +116,7 @@ export function AccountForm({
             Review movement, follow progress and keep each session in context.
           </p>
         </div>
-        <Image src="/guide/team.png" width={1635} height={962} alt="" />
+        <Image src="/guide/team-1635.webp" width={1635} height={962} alt="" />
         <p>
           <ShieldCheck size={22} /> Clinical records require approval.
         </p>

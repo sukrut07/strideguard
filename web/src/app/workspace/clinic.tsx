@@ -870,7 +870,7 @@ function Workspace({
                     </div>
                   </div>
                   <Image
-                    src="/guide/team.png"
+                    src="/guide/team-680.webp"
                     width={340}
                     height={200}
                     alt=""

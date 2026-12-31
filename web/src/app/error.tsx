@@ -1,19 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
 
 export default function ErrorPage({
-  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error("Route boundary caught error:", error.message);
-  }, [error]);
-
   return (
     <section className="narrow" role="alert">
       <small>Application error</small>

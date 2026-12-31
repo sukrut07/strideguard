@@ -74,17 +74,27 @@ export default function AccordionGallery({ items }: { items: Topic[] }) {
               className="ag-panel__media"
               style={{ backgroundColor: background }}
             >
-              <Image
-                alt=""
-                src={
-                  illustration
-                    ? `/guide/${illustration}.png`
-                    : `/faq/${label.toLowerCase()}.png`
-                }
-                width={1254}
-                height={1254}
-                sizes="(max-width:960px) 180px, 340px"
-              />
+              <picture style={{ display: "contents" }}>
+                {!illustration && (
+                  <source
+                    media="(max-width:960px)"
+                    srcSet={`/faq/${label.toLowerCase()}-360.webp 1x, /faq/${label.toLowerCase()}-720.webp 2x`}
+                  />
+                )}
+                <Image
+                  alt=""
+                  src={
+                    illustration
+                      ? illustration === "team"
+                        ? "/guide/team-680.webp"
+                        : `/guide/${illustration}.png`
+                      : `/faq/${label.toLowerCase()}-720.webp`
+                  }
+                  width={1254}
+                  height={1254}
+                  sizes="(max-width:960px) 180px, 340px"
+                />
+              </picture>
             </span>
             <span className="ag-panel__label">
               <span>{label}</span>

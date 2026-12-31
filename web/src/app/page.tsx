@@ -221,7 +221,7 @@ export default function Home() {
             </div>
           </div>
           <Image
-            src="/guide/team.png"
+            src="/guide/team-1635.webp"
             alt="Three clinicians review a gait chart together"
             width={1635}
             height={962}
