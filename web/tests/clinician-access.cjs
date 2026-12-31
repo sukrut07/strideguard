@@ -64,8 +64,8 @@ const { chromium } = require("playwright");
         await btn("Check again").click();
       }
       await p
-        .getByText(user + "@example.org", { exact: true })
-        .first()
+        .locator(".dash-toolbar details summary")
+        .filter({ hasText: "Test User" })
         .waitFor();
       await p.locator(".rail").waitFor();
       await p.goto((process.env.BASE || "http://localhost:3000") + "/login");
@@ -81,10 +81,11 @@ const { chromium } = require("playwright");
       if (user === "second" && (await p.getByText("Test-first").count()))
         throw Error("stale record");
       console.log(user, "ok");
+      await p.locator(".dash-toolbar details summary").click();
       await p
-        .locator("summary")
-        .filter({ hasText: user + "@example.org" })
-        .click();
+        .locator(".dash-toolbar details")
+        .getByText(user + "@example.org", { exact: true })
+        .waitFor();
       await btn("Sign out").click();
     }
   } finally {

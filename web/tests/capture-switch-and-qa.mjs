@@ -52,6 +52,11 @@ try {
 
   await workspaceSession(page);
 
+  assert.equal(
+    (await page.locator(".dash-toolbar details summary").innerText()).trim(),
+    "Test User",
+  );
+
   const patient = {
     id: "10000000-0000-4000-8000-000000000010",
     label: "SG-MOBILE-QA",

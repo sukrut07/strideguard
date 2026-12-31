@@ -596,24 +596,44 @@ function Workspace({
           </dialog>
           <Theme />
           <details ref={userMenu}>
-            <summary>
-              <UserRound size={17} />
+            <summary
+              title={
+                demo
+                  ? "Doctor · Local demo"
+                  : [profile.full_name, email].filter(Boolean).join(" · ") ||
+                    "Clinician"
+              }
+            >
+              <UserRound size={17} aria-hidden />
               {demo ? (
                 "Doctor · Local demo"
               ) : (
-                <span
-                  title={email}
+                <strong
                   style={{
-                    maxWidth: "16ch",
+                    display: "block",
+                    maxWidth: "24ch",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
+                    fontWeight: 650,
                   }}
                 >
-                  {email || "Clinician"}
-                </span>
+                  {profile.full_name || email || "Clinician"}
+                </strong>
               )}
             </summary>
+            {!demo && email && (
+              <small
+                className="private-fields"
+                style={{
+                  display: "block",
+                  padding: "4px 10px 8px",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {email}
+              </small>
+            )}
             {!demo && (
               <button onClick={() => router.push("/profile")}>Profile</button>
             )}
