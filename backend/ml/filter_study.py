@@ -1,6 +1,7 @@
 """Pipe licensed validation knee coordinates to the browser filter benchmark."""
 
 import json
+
 from .mocap import prepare
 
 

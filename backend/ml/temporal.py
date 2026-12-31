@@ -2,11 +2,13 @@
 
 import json
 import time
+
 import numpy as np
 import torch
-from torch import nn
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, confusion_matrix
+from torch import nn
+
 from .lab import sequence, threshold
 from .mocap import prepare
 

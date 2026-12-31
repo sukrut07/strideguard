@@ -1,6 +1,7 @@
 """Optional, stateless analysis of aggregate research observations only."""
 
 from typing import Literal, TypedDict
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 

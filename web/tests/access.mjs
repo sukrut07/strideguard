@@ -47,7 +47,7 @@ try {
         theme,
       );
       const result = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
       for (const v of result.violations)
         issues.push([

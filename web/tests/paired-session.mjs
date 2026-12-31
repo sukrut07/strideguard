@@ -108,25 +108,33 @@ try {
   await p.screenshot({ path: "/tmp/trainer.png" });
   await click("Switch workspace");
   await click("Researcher");
-  await p
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "fictional.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify([
-          {
-            participant: "A",
-            recording: "A1",
-            split: "test",
-            group: "Side view",
-            expected: "bend",
-            observed: "bend",
-          },
-        ]),
-      ),
-    });
+  await p.locator("input[type=file]").setInputFiles({
+    name: "fictional.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([
+        {
+          participant: "A",
+          recording: "A1",
+          split: "test",
+          group: "Side view",
+          expected: "bend",
+          observed: "bend",
+        },
+      ]),
+    ),
+  });
   await p.getByText(/1 \/ 1 correct/).waitFor();
+  if (process.env.TEST_RESEARCH_SUMMARY) {
+    const outgoing = p.waitForRequest((r) =>
+      r.url().endsWith("/research/summary"),
+    );
+    await click("Send counts for summary");
+    assert.deepEqual((await outgoing).postDataJSON(), {
+      current: { total: 1, correct: 1, missing: 0 },
+    });
+    await p.getByText(/match percent.*100.*current.correct/).waitFor();
+  }
   await p.screenshot({ path: "/tmp/research.png" });
   console.log("Guided role, WebRTC, manual report and child guard passed");
 } finally {

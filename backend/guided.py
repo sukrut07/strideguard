@@ -2,12 +2,13 @@
 
 import os
 from typing import Literal
-from .research_summary import Study, Report, summarize
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, HTTPException, Request
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .research_summary import Report, Study, summarize
 
 Role = Literal["personal", "trainer", "guardian", "clinical", "research"]
 Task = Literal[
