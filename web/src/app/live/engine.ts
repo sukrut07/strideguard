@@ -86,15 +86,22 @@ export function threshold(age: number, group: string) {
     group === "Men" ? [14, 12, 12, 11, 10, 8, 7] : [12, 11, 10, 10, 9, 8, 4]
   )[Math.floor((age - 60) / 5)];
 }
+function observed(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value);
+}
+
 export function signal(task: Task, r: Reading) {
   if (r.status !== "Full body visible") return;
   if (task === "arms")
-    return r.leftArm !== undefined && r.rightArm !== undefined
+    return observed(r.leftArm) && observed(r.rightArm)
       ? Math.min(r.leftArm, r.rightArm)
       : undefined;
-  if (task === "left" || task === "right")
-    return task === "left" ? r.leftLift : r.rightLift;
-  if (r.left !== undefined && r.right !== undefined)
+  if (task === "left" || task === "right") {
+    const lift = task === "left" ? r.leftLift : r.rightLift;
+    return observed(lift) ? lift : undefined;
+  }
+  // Both lower-body tasks require a measured hip displacement from rest.
+  if (observed(r.hip) && observed(r.left) && observed(r.right))
     return (r.left + r.right) / 2;
 }
 export function posture(task: Task, r: Reading) {
@@ -180,11 +187,19 @@ export class Counter {
         this.hits.push(Number(this.since.toFixed(2)));
         this.pending = false;
       }
-      if (!this.armed) this.baseHip = r.hip ?? 0;
+      if (!this.armed && observed(r.hip)) this.baseHip = r.hip;
       this.armed = true;
     } else if (this.armed) {
-      if (this.task === "chair" && this.baseHip - (r.hip ?? 1) < 0.04) return;
-      if (this.task === "bend" && (r.hip ?? 0) - this.baseHip < 0.035) return;
+      if (
+        this.task === "chair" &&
+        (!observed(r.hip) || this.baseHip - r.hip < 0.04)
+      )
+        return;
+      if (
+        this.task === "bend" &&
+        (!observed(r.hip) || r.hip - this.baseHip < 0.035)
+      )
+        return;
       if (this.fullCycle) this.pending = true;
       else this.hits.push(Number(this.since.toFixed(2)));
       this.armed = false;
@@ -276,8 +291,9 @@ export class SingleArmCounter extends Counter {
   measurement(r: Reading) {
     if (r.status !== "Full body visible") return;
     const other = this.side === "rightArm" ? r.leftArm : r.rightArm;
-    if (other === undefined || other >= -0.4) return;
-    return r[this.side];
+    if (!observed(other) || other >= -0.4) return;
+    const value = r[this.side];
+    return observed(value) ? value : undefined;
   }
   position(r: Reading) {
     const value = this.measurement(r);
