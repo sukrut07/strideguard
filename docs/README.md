@@ -6,6 +6,20 @@ Central documentation directory for architecture, security, privacy, clinical bo
 
 [Issue register](AUDIT.md) · [Optimizations](OPTIMIZATION-REPORT.md) · [Offline experiments](ML-EVALUATION.md) · [Measurements](PERFORMANCE-BENCHMARKS.md) · [Optional features](FEATURE-IMPLEMENTATION.md) · [Test results](TEST-RESULTS.md)
 
+## Mobile Camera, WebRTC & Validation Deliverables
+
+| Document | Description |
+|---|---|
+| [MOBILE-TESTING.md](MOBILE-TESTING.md) | Simulated Android/iOS browser viewport profiles, 30-flip & 20-rotation tests, 4G/3G throttling, and hardware gaps |
+| [CAMERA-VALIDATION.md](CAMERA-VALIDATION.md) | Camera error taxonomy, lifecycle interruption recovery, calibration wizard checks, and acceptance targets |
+| [BACKEND-CAMERA-TESTING.md](BACKEND-CAMERA-TESTING.md) | FFmpeg MP4/MOV/WebM H.264/HEVC/VP8/VP9 containers, VFR/rotation verification, temp cleanup, and pairing API checks |
+| [MEDIAPIPE-BENCHMARKS.md](MEDIAPIPE-BENCHMARKS.md) | Pose Landmarker Lite, Full, and Heavy Chromium CPU benchmarks, adaptive profiles, and endurance telemetry |
+| [WEBRTC-TESTING.md](WEBRTC-TESTING.md) | Cross-device QR/companion 20-cycle pairing endurance, `getStats()` metrics, and physical NAT/TURN limits |
+| [DEVICE-COMPATIBILITY.md](DEVICE-COMPATIBILITY.md) | Chromium (`99/99`), WebKit (`99/99`), Firefox (`BLOCKED` rev 1589), accessibility, zoom, and physical target status |
+| [PWA-VALIDATION.md](PWA-VALIDATION.md) | Manifest icons, network-only service worker, offline `503` shell, zero Cache Storage verification, and LHCI metrics |
+| [CAMERA-BUG-REGISTER.md](CAMERA-BUG-REGISTER.md) | Camera/WebRTC/PWA defect tracker (`CAM-01`–`CAM-07`) with root causes, fixes, and retest states |
+| [QA-REPORT.md](QA-REPORT.md) | Overall QA audit summary linking [REGRESSION-REPORT.md](REGRESSION-REPORT.md), [PERFORMANCE-REPORT.md](PERFORMANCE-REPORT.md), [ACCESSIBILITY-REPORT.md](ACCESSIBILITY-REPORT.md), [AI-VALIDATION.md](AI-VALIDATION.md), [CAMERA-TESTING.md](CAMERA-TESTING.md), and [BUG-REGISTER.md](BUG-REGISTER.md) |
+
 ## Architecture & Engineering Guides
 
 | Document | Description |

@@ -1,0 +1,22 @@
+# Defect register · 31 December 2026
+
+Priorities use P0 for critical failure, P1 for major reliability or functionality, P2 for performance or usability, and P3 for minor visual defects. Paths below are relative to web. The first two corrections were already present in the uncommitted branch at audit start. Earlier logs supplied the reproduction evidence for those two findings.
+
+| ID and severity | Page and source | Reproduction | Expected and observed | Cause | Resolution and retest |
+| --- | --- | --- | --- | --- | --- |
+| SG-01 P1 | Workspace entry and dashboard, src/app/workspace/api.ts, guided.tsx, clinic.tsx | Hold the identity GET open and reload the workspace | A recovery action should appear. The prior test found none within 20 seconds. | Reads lacked a deadline and unmounted screens left requests running. | Non-video GETs have a 15-second deadline. Portal and dashboard abort on cleanup. Timeout retry, 503 recovery and dashboard expiry passed. |
+| SG-02 P2 | Dashboard and Live Detection, src/app/workspace/clinic.tsx, overview.tsx, src/app/live/live.tsx | Scan dashboard, preferences, intake and five live tabs with axe | Visible labels should be included in accessible names. Eight states had mismatches. | Fixed aria-label text replaced visible actions or dynamic status. | Include the displayed text and preserve action descriptions. Zero violations across 15 retested states. |
+| SG-03 P1 | Login and workspace, src/app/workspace/api.ts | Stall the Google settings request and select Continue with Google | Email and retry should recover. No alert appeared within 20 seconds and the form stayed busy. | Provider discovery used an unbounded fetch. | Abort after 15 seconds. Alert, retry, disabled provider and mocked OAuth handoff passed. |
+| SG-04 P1 | Workspace, src/app/workspace/guided.tsx | Restore a mocked session, return 401 for identity, reload | Expired users should return to sign-in. The portal offered a retry with stale identity. | Identity treated authorization failure like a transient network error. | End the authenticated local session on 401. Sign-in appeared and persisted on reload. Demo requests and 503s keep their own handling. |
+| SG-05 P2 | Live Detection, src/app/workspace/detector.ts | Run camera-performance.mjs with the 15 Hz setting and fake CPU camera | Requested cadence was 15 Hz. Only 10.1 probes/s started. | Each callback reset the deadline, discarding fractional time on a 20 Hz source. | Carry the deadline forward and limit catch-up after stalls. 15.0 probes/s on retest and the 80-callback regression passed. |
+| SG-06 P2 | Live Detection, src/app/workspace/detector.ts | Start and stop the CPU camera four times. Inspect vision scripts and CDP counters. | Loader count should return to baseline. Four scripts remained and each restart added a node and two listeners. | MediaPipe injected a loader on each initialization. Closing the model left the tag attached. | Remove newly appended matching loader tags after initialization, including failures. All 50 stops restored loader count. Heap growth still warrants follow-up. |
+| SG-07 P2 open | Knee bends, src/app/live/engine.ts | Feed the sit and stand confound in movement-ground-truth.mjs | A sit should not count as an intended bend. One cycle was counted. | Projected input features were identical. | Instructions now disclose the ambiguity. Classification remains unresolved. Keep human review and obtain independent labeled evidence before changing thresholds. |
+
+## Test harness repairs
+
+Two additional failures were isolated to test setup. They are excluded from product totals.
+
+| ID and severity | Page and source | Reproduction and expectation | Observed and cause | Fix and retest |
+| --- | --- | --- | --- | --- |
+| QA-01 P2 | Guided clinical, tests/guided-clinical.mjs and synthetic-demo.mjs | Request a modified plan from the temporary demo | 403 instead of plan approval because port 3119 was absent from the demo's allowed origins | Use a separate API on 8119 configured with the explicit loopback web origin. Automated cycle and signed review passed. |
+| QA-02 P2 | Studio, tests/fixtures/synthetic-vision.mjs | Open research preview and wait for the 96-observation result | Timed out because coincident elbows, wrists and shoulders made projected angles undefined | Give the fixture distinct joints. Research preview, replay, switch and cleanup passed with the original assertions. |

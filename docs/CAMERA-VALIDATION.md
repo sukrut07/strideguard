@@ -1,0 +1,32 @@
+# Camera Validation · 31 December 2026
+
+Validation ledger covering [detector.ts](../web/src/app/workspace/detector.ts), [camera-setup.tsx](../web/src/app/live/camera-setup.tsx), [live.tsx](../web/src/app/live/live.tsx), [studio.tsx](../web/src/app/workspace/studio.tsx), [stage.tsx](../web/src/components/camera/stage.tsx), and [capture.tsx](../web/src/app/workspace/capture.tsx).
+
+## Summary against acceptance targets
+
+| Target | Engineering goal | Measured value | Notes | Status |
+| --- | --- | --- | --- | --- |
+| Camera + model startup (`SIMULATED`) | `< 3,000 ms` startup, `< 2,000 ms` model init | `801–847 ms` total enable-to-runtime in `mobile-camera.mjs` / `camera-endurance.mjs`; `324.7 ms` isolated Full model init | Excludes physical camera sensor warm-up; warm `PoseLandmarker.createFromOptions` `< 500 ms` CPU | `PASS` / `SIMULATED` |
+| Sustained inference cadence | `>= 15` sustained inference FPS | `15.0 starts/s` (`camera-performance.mjs`); `904` frames over `60.026 s` = `15.06 fps` (`camera-endurance.mjs`) | Fixed fractional deadline carry-forward (`SG-05`) | `PASS` / `SIMULATED` |
+| Inference latency (CPU Full) | `p95 < 65 ms` | `27.9 ms` p95 (`27.91 ms` mean) over 100 frames on `data/pose_squats.mp4`; `13.94 ms` mean probe-to-draw over 60 s | Evaluated on Chromium `161.0.8219.4` CPU WASM on macOS arm64 | `PASS` / `SIMULATED` |
+| Owned track cleanup | `0` active tracks after Stop / Pause / error | `0` active owned tracks across 50 restarts, 30 camera flips, `pagehide`, `visibilitychange`, `mute`, `ended`, and TUG recording interrupt | Audio + video consent track cleanup also verified in `recording-interruption.mjs` | `PASS` / `SIMULATED` |
+| Duplicate engines & idle work | `0` duplicate MediaPipe loaders, `0` post-stop probes | `0` retained loader tags across 50 cycles (`SG-06`); `0` probes after stop (`250 ms` check per interruption) | Single `monitor()` engine in `detector.ts` shared across live, guided, and TUG | `PASS` / `SIMULATED` |
+| Uncaught errors & mobile overflow | `0` uncaught `pageerror`, `0` overflow | `0` pageerrors; `<= 1 px` overflow across 198 Chromium/WebKit layout checks & 6 mobile profiles | `Firefox` (`99` checks) blocked on macOS profile failure | `PASS` / `SIMULATED` (`Firefox` `BLOCKED`) |
+| 30-minute endurance on final build | Sustained 30 min zero-leak run | Only `60.026 s` (`Heap 11.81 -> 12.01 MB`) + `50x` rapid restarts (`Heap 11.81 -> 15.12 MB`, Nodes flat at `2823`) run on final code | `30 min` continuous soak (`SECONDS_PER_RUN=1800`) deferred; `+3.31 MB` across 50 rapid restarts warrants follow-up (`CAM-07`) | `NOT TESTED` (60s `PASS`) |
+
+## Camera error taxonomy, lifecycle & calibration checks
+
+| Case | File / test | Expected result | Actual result | Measurements / fix | Status |
+| --- | --- | --- | --- | --- | --- |
+| `NotAllowedError`, `NotFoundError`, `NotReadableError`, `OverconstrainedError`, `AbortError`, `SecurityError`, missing `mediaDevices` | `tests/camera-start.mjs` | Clear user-facing actionable error without uncaught throw or leaked stream | Matched expected regexes (`Allow camera`, `No camera found`, `Camera busy`, `Camera unavailable`, `startup interrupted`, `blocked by browser policy`, `localhost or HTTPS`) | Verified against synthetic `DOMException` + `undefined` `navigator.mediaDevices` | `PASS` / `SIMULATED` |
+| Permission timeout (45s), play timeout (15s), late grant after cancel | `tests/camera-start.mjs` | Timeout fires once; late resolved `MediaStream` tracks immediately `.stop()` | Timed out cleanly; late resolved track stopped (`stopped === 1`) | Zero zombie hardware streams | `PASS` / `SIMULATED` |
+| Missing `pose.task` recovery | `tests/camera-performance.mjs`, `tests/synthetic-demo.mjs` | User sees WASM/model alert and can click `Retry camera and model` cleanly | Recovered to `TRACKING` / `DEGRADED` with single active model | `1` model instance verified | `PASS` / `SIMULATED` |
+| Interruptions: `track.mute`, `track.ended`, `pagehide`, `visibilitychange`, `pageshow` (`persisted`), TUG audio+video abort | `tests/mobile-camera.mjs`, `tests/recording-interruption.mjs` | Camera + `MediaRecorder` stop immediately; no ghost reps; local `blob:` preview disposed; explicit manual recovery required | All tracks reached `readyState === "ended"`; `MediaRecorder` stopped; `0` post-stop canvas probes; `0` `blob:` video elements | Note: `track.mute` triggers fail-closed `"Camera interrupted"` requiring explicit restart rather than silent `unmute` resume | `PASS` / `SIMULATED` |
+| Calibration setup (`CameraSetup`), `getCapabilities()` / `getSettings()`, Green/Amber/Red state | [camera-setup.tsx](../web/src/app/live/camera-setup.tsx), `mobile-camera.mjs` | Shows actual resolution/FPS/facingMode, checks head/feet/center/light/rate/view alignment, hides unsupported controls, exposes `1/2/3 s` stability timer | Hook ordering lint error (`CAM-04`) fixed; verified Green/Amber/Red `data-level` + accessible text cues; low-power `640x480` profile switch works | Torch/zoom/exposure/focus controls appear only when `track.getCapabilities()` reports non-empty ranges (hardware UI `NOT TESTED` physically) | `PASS` / `SIMULATED` |
+| `33`-landmark validity & synthetic scenarios | `tests/pose-cases.mjs`, `tests/movement-ground-truth.mjs` | Suppress dark (`8`), overexposed (`255`), multi-body (`2`), occluded, collapsed (`dx=dy=0`), or invalid-confidence (`1.5`) poses; maintain mirrored anatomical L/R; reject `sit/stand` confound (`SG-07`) | All `pose-cases.mjs` scenarios passed (`60` frames on `80` 20 Hz callbacks for 15 Hz setting); `movement-ground-truth.mjs`: `63/64` intended (`98.44%`), `1` false positive on sit/stand confound | Sit/stand confound remains open (`CAM-06` / `SG-07`) | `PASS` (`1` known confound `FAIL`) |
+
+## Camera-to-inference isolation boundaries
+
+1. **Local browser inference:** `detector.ts` runs MediaPipe locally in browser / optional Worker (`NEXT_PUBLIC_POSE_WORKER`) and never streams raw video frames to FastAPI.
+2. **Wireless phone camera (`Pair`):** WebRTC streams guest video directly to the host peer where the single `detector.ts` `monitor()` consumes it (`navigator.mediaDevices.getUserMedia` blocked on host during pairing in `paired-session.mjs`).
+3. **Consented recorded TUG (`Capture`):** Requires explicit consent + supervision checkboxes, separate audio consent, protocol confirmation, and visible full body before enabling `Record and cue`.
