@@ -106,7 +106,7 @@ export default function Testing() {
         </p>
         <ul>
           {[
-            ["optimization-report.md", "Benchmark methods"],
+            ["OPTIMIZATION-REPORT.md", "Benchmark methods"],
             ["evaluation.json", "Saved test statistics (JSON)"],
             ["verification.md", "Software verification steps"],
             ["model-card.md", "Model limitations"],

@@ -257,7 +257,7 @@ Core FastAPI endpoints exposed via [backend/main.py](backend/main.py) (proxied u
 ## Evaluation Status & Known Limitations
 
 - **Clinical TUG & Live Heuristics ([docs/measurements.md](docs/measurements.md)):** Monocular projected 2D angles depend on camera perpendicularity; independent physical stopwatch verification and clinician review remain mandatory.
-- **Experimental Exercise / Optical Mocap Models ([docs/optimization-report.md](docs/optimization-report.md), [docs/research-report.md](docs/research-report.md), [docs/retune.md](docs/retune.md)):** Remain **RESEARCH ONLY (release blocked)** — webcam squat MLP scored `70.3%` F1 (`253` FPs on held-out frames), and 3D optical Extra Trees scored `84.43%` internal (`UI-PRMD`) / `85.80%` external (`Zenodo`, `2,252` FN) with `0.0725` single-frame external F1.
+- **Experimental Exercise / Optical Mocap Models ([docs/OPTIMIZATION-REPORT.md](docs/OPTIMIZATION-REPORT.md), [docs/research-report.md](docs/research-report.md), [docs/retune.md](docs/retune.md)):** Remain **RESEARCH ONLY (release blocked)** — webcam squat MLP scored `70.3%` F1 (`253` FPs on held-out frames), and 3D optical Extra Trees scored `84.43%` internal (`UI-PRMD`) / `85.80%` external (`Zenodo`, `2,252` FN) with `0.0725` single-frame external F1.
 - **Experimental Presence & Biomechanics ([docs/presence-pipeline.md](docs/presence-pipeline.md)):** Validated across 8 synthetic canonical trajectories (`1.0` synthetic AUROC, `4.009 ms` CPU mean latency over 135 frames, `0` false acute-threat escalations on postural/gait hard negatives). Empirical multi-site video evaluation across licensed external datasets remains pending.
 
 ---

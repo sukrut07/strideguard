@@ -2,6 +2,10 @@
 
 Central documentation directory for architecture, security, privacy, clinical boundaries, verification results, SEO, and historical ML research records.
 
+## Production readiness
+
+[Issue register](AUDIT.md) · [Optimizations](OPTIMIZATION-REPORT.md) · [Offline experiments](ML-EVALUATION.md) · [Measurements](PERFORMANCE-BENCHMARKS.md) · [Optional features](FEATURE-IMPLEMENTATION.md) · [Test results](TEST-RESULTS.md)
+
 ## Architecture & Engineering Guides
 
 | Document | Description |
@@ -44,7 +48,7 @@ Central documentation directory for architecture, security, privacy, clinical bo
 |---|---|
 | [model-card.md](model-card.md) | StrideGuard v2 96-frame webcam squat MLP architecture and inference rules |
 | [dataset-card.md](dataset-card.md) | Legacy CSV dataset provenance, split gaps, and licensing notes |
-| [optimization-report.md](optimization-report.md) | Experiment log preserving failed v2 release criteria (`70.3%` test F1; kept research-only) |
+| [OPTIMIZATION-REPORT.md](OPTIMIZATION-REPORT.md) | Experiment log preserving failed v2 release criteria (`70.3%` test F1; kept research-only) |
 | [baseline-comparison.md](baseline-comparison.md) | Exploration comparing v1 and v2 on identical held-out source rows |
 | [exercise-model.md](exercise-model.md) | Reproducing webcam research training/parity checks and UI visual references |
 | [research-report.md](research-report.md) | Separate 3D optical motion capture Extra Trees & neural benchmark evaluation (release blocked) |

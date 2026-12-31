@@ -34,7 +34,7 @@ Additional browser scripts under `web/tests/` target the standard local dev/demo
 - Frontend unit: `engine.mjs`, `network.mjs`, `optical.mjs` passed (`5` suites/assertions groups cleanly).
 - Regression E2E (`upgrade-regression.mjs`): `6/6` regression scenarios passed.
 - Playwright visual/a11y sweep (`post_audit.mjs`): `0` console/page/HTTP errors across all routes, `0` horizontal overflow at all `9` breakpoints (`320–1920 px`), and `0` `axe-core` violations across `light`, `dark`, `light-contrast`, and `mobile375`.
-- ML Benchmark gate (`node web/tests/benchmark.mjs --gate`): **Intentionally fails** due to preserved unmet precision/recall/F1 release targets (`docs/optimization-report.md`, `docs/research-report.md`). Never bypass or mute this gate.
+- ML Benchmark gate (`node web/tests/benchmark.mjs --gate`): **Intentionally fails** due to preserved unmet precision/recall/F1 release targets (`docs/OPTIMIZATION-REPORT.md`, `docs/research-report.md`). Never bypass or mute this gate.
 
 ## Related Documentation
 

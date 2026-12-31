@@ -14,5 +14,5 @@
 
 ## Clinical & Research Validation Prerequisites (Blocked Until Studied)
 1. **Prospective TUG Timing Validation:** Capture IRB-approved, consented participant recordings with synchronized stopwatch Go/sit annotations across blinded raters (`backend/ml/audit.py`).
-2. **Exercise Recognition Generalization:** Collect participant-disjoint webcam squat & negative transition data (`twist`, `chair sit-to-stand`, `jumping jacks`) before considering releasing any ML classifier beyond research previews (`docs/optimization-report.md`, `docs/research-report.md`).
+2. **Exercise Recognition Generalization:** Collect participant-disjoint webcam squat & negative transition data (`twist`, `chair sit-to-stand`, `jumping jacks`) before considering releasing any ML classifier beyond research previews (`docs/OPTIMIZATION-REPORT.md`, `docs/research-report.md`).
 3. **Formal Compliance Review:** Complete institutional DPIA, TLS/HSTS, KMS key rotation, and regulatory assessment before handling identifiable clinical records.

@@ -25,7 +25,7 @@ Run `node web/tests/benchmark.mjs --gate` for a nonzero status on failed enginee
 
 Recreate v1 with `.venv/bin/python -m backend.ml.baseline`. This writes only the baseline report and weights. For a complete v1 rollback use a separate worktree at d8953a19415aee16ac90d12b28cd1a995c7a9143 and rebuild. Network formats differ.
 
-See the [model card](model-card.md), [comparison](baseline-comparison.md), [experiment notes](optimization-report.md) and [benchmark](benchmark.json).
+See the [model card](model-card.md), [comparison](baseline-comparison.md), [experiment notes](OPTIMIZATION-REPORT.md) and [benchmark](benchmark.json).
 
 ## Interface sources and checks
 

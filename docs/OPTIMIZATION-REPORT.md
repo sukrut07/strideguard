@@ -1,3 +1,15 @@
+# Production optimization pass
+
+Baseline 37c414f already had deferred Three.js, a deferred metrics chart and report, dynamic MediaPipe loading, offscreen preview suspension and reduced-motion controls. ONNX Runtime remains a development dependency for offline optical parity. The hosted router bypasses the image optimizer. Five FAQ source PNGs total 5,833,199 bytes. Equivalent 720-pixel WebP files total 215,310 bytes and the 360-pixel set totals 91,166 bytes. The original sources remain available. The two sets are alternatives, and the totals are file sizes. See [actual page transfer](PERFORMANCE-BENCHMARKS.md).
+
+The release path adds a static workspace skeleton, reduces route error disclosure, preloads hero linework, memoizes date series and removes the unused Inter package. The app still imports DM Sans. Dashboard refresh remains visibility-aware. The history ring bounds storage and skips trail construction outside Trails mode. The camera guard tolerates background frame suspension and late permission grants. Peer shutdown clears reconnection timers, streams and handlers.
+
+The optional worker transfers one bitmap per inference and requests the next callback only after completion. The moving estimate of round-trip cost adjusts the cadence under load. Every 30 frames the input-width cap may switch between 640 and 960 pixels. The original stream dimensions remain intact. OffscreenCanvas supports runtime probing. Visible skeleton drawing stays on the main thread to preserve labels, hit-testing and overlay controls. No measurement demonstrated a benefit from transferring that canvas.
+
+See [flags and limitations](FEATURE-IMPLEMENTATION.md) and [offline model comparison](ML-EVALUATION.md). No experimental output enters normative assessment logic.
+
+---
+
 # Optimization record
 
 V1 applied a fivefold positive weight and a fixed 0.5 threshold to isolated poses. Replaying the old weights recovered the saved confusion matrix. Of 907 false positives, 480 were twists, 287 pull ups, 104 push ups and 36 jumping jacks. These patterns support testing temporal context. The contributions of class weighting and threshold choice are not independently established.

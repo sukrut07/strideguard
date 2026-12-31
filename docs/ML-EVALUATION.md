@@ -18,3 +18,28 @@ Test chair false positives were 251, 407 and 406 of 486 respectively. Rotation y
 ## Display smoothing
 
 Run `.venv/bin/python -m backend.ml.filter_study | node web/tests/filter-study.mjs --study`. Across 47,200 validation knee-height samples in body-relative coordinates, RMS second differences were .002195 raw, .001812 exponential, .002046 One Euro and .001769 scalar Kalman. Each filtered trace minimized squared error against the raw signal at 80 ms delay on a 0–320 ms grid in 40 ms steps. This proxy includes actual motion. It cannot establish sensor noise, absolute accuracy or webcam robustness. Missing values reset state. No interpolation.
+
+
+## Predicted positive windows by activity
+
+Counts below use each model’s validation threshold. Positives outside squat are false positives. Rejected windows are excluded from the accepted denominator.
+
+|Split|Activity|Accepted / total|MLP|TCN|GRU|
+|---|---|---:|---:|---:|---:|
+|test|abduction|376 / 376|162|275|186|
+|test|chair|486 / 486|251|407|406|
+|test|extension|213 / 213|85|120|170|
+|test|hurdle|347 / 354|32|56|53|
+|test|inline_lunge|388 / 397|4|38|45|
+|test|leg_raise|325 / 325|30|39|58|
+|test|rotation|439 / 439|387|390|421|
+|test|scaption|330 / 330|228|275|310|
+|test|side_lunge|436 / 436|88|74|179|
+|test|squat|433 / 433|360|411|423|
+|external|highknees|3238 / 3791|7|9|216|
+|external|jumpingjacks|4070 / 4769|606|1947|4041|
+|external|lunges|7294 / 7466|794|2058|2177|
+|external|squat|9565 / 9565|7631|8079|8239|
+|external|walk_2km|6275 / 6275|152|212|1314|
+|external|walk_5km|2708 / 3011|8|180|123|
+|external|walk_8km|5355 / 6547|0|79|341|

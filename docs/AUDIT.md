@@ -1,3 +1,30 @@
+# Production readiness review · 31 December 2026
+
+Baseline `37c414f` includes preview fix `8bc5214` and live reports `ea28a92`. Release remains on hold pending representative camera tests, hosted identity and retention checks, and clinical review. The older audit below is historical.
+
+## Issue register
+
+|Priority and state|Location|Reproduction and impact|Change or next check|
+|---|---|---|---|
+|High · research only|backend/ml/temporal.py, docs/model-card.md|Replay held-out chair windows. Each model calls over half squats.|Keep all three offline. Obtain repetition boundaries, bilateral webcam coverage and separate site validation.|
+|High · mitigated|web/src/app/workspace/detector.ts, capture.tsx|Hide the recording tab long enough for browser frame callbacks to stop. The old 6.5 s frame timer could stop the recording.|Disarm frame starvation timeout while hidden and rearm on return. Preserve explicit stop, disconnect and clinical supervision gates. Test real browser background suspension before release.|
+|High · fixed in testing|web/src/app/live/live.tsx|With the worker and lab enabled, switch to Quality during inference. Drawing through a detached canvas ref ended capture.|Skip drawing until the ref returns. Exercise option changes, annotation and shutdown in camera-performance.mjs.|
+|High · mitigated|backend/main.py, web/src/app/error.tsx|Trigger an API error on a record path or throw a route error with sensitive text. Old logs used literal paths, caller request IDs and exception messages.|Generate correlation IDs server-side, log route templates and omit client error messages. Review hosting and proxy access logs separately.|
+|Medium · fixed|web/src/app/workspace/detector.ts|Leave permission prompt unanswered, then approve after cancellation.|Bound permission wait to 45 seconds and stop late local tracks. Provide retry and preserve ownership of supplied streams.|
+|Medium · fixed|web/src/app/workspace/pair.tsx|Disconnect or close during lens replacement. Pending timers retained the peer and late completion could reattach a stopped stream.|Clear timers, handlers and video source on close. Check peer identity after replacement.|
+|Medium · fixed|web/src/app/live/live.tsx, window.ts|Enable preview and inspect the history path on each frame. Shifting and building unused trails caused avoidable allocation.|Use a 120-entry circular history and build a short trail only in Trails mode. Timestamp readings before worker dispatch.|
+|Medium · fixed|web/next.config.mjs, web/src/components/AccordionGallery.tsx, web/src/app/workflow.tsx|Open FAQ and inspect image responses with hosted image optimization disabled. Original panels each exceed 1 MB.|Serve precomputed WebP variants and preload the hero linework. Verify dimensions and both themes.|
+|Medium · open|backend/requirements.txt, local Python environment|Import backend.main on this Mac. PyAV and OpenCV both register AVFoundation receiver classes.|Verify compatible binary builds or isolate video imports in a clean release environment. Avoid replacing native libraries in place.|
+|Low · fixed|web/tests/landing-review.mjs|At 390 px, play the video before its intersection observer assigns a source. The play promise can remain pending.|Scroll it into view and verify real playback. Dedicated tests cover offscreen pause and motion settings.|
+
+## Scope and evidence
+
+- Browser sweep of the root, login, signup, reset, profile, workspace, companion, live redirect, testing and all 17 topics. The sweep checks local link targets and horizontal overflow. Workflow tests cover sign-in, dashboard, assessment navigation, patient directories, review, role switching, sharing UI and WebRTC. It does not exhaust every possible interaction.
+- FastAPI inventory after changes includes 22 clinician dependencies, 12 identity dependencies, one playback dependency and three explicit exceptions for health, readiness and guest signaling. The guest path relies on pairing credentials. See backend/tests/test_security_and_jobs.py for the policy check. Review also covered the Next API proxy, local demo restrictions and PGlite ownership tests. No production schema access.
+- Preserve the reviewed protocol, independent stopwatch, signed snapshots and manual paths. Experimental observations never authorize a clinical action. See [test scope](TEST-RESULTS.md), [benchmarks](PERFORMANCE-BENCHMARKS.md), [ML results](ML-EVALUATION.md), [feature flags](FEATURE-IMPLEMENTATION.md) and [optimization notes](OPTIMIZATION-REPORT.md).
+
+---
+
 # StrideGuard Comprehensive Technical & Clinical Safety Audit
 
 - **Audit Date:** 2026-12-30
