@@ -87,6 +87,7 @@ export default function Figure() {
     [orbit, setOrbit] = useState(false),
     [slow, setSlow] = useState(false),
     [mode, setMode] = useState("Loading");
+  const [attempt, setAttempt] = useState(0);
   const drag = useRef<number | null>(null);
   const current = actions[action];
   useEffect(() => {
@@ -153,11 +154,15 @@ export default function Figure() {
     async function load() {
       if (loading) return;
       loading = true;
-      const { createScene } = await import("./motion-scene");
-      if (stopped) return;
-      scene = createScene(node);
-      setMode(scene.webgl ? "WebGL" : "2D fallback");
-      refresh();
+      try {
+        const { createScene } = await import("./motion-scene");
+        if (stopped) return;
+        scene = createScene(node);
+        setMode(scene.webgl ? "WebGL" : "2D fallback");
+        refresh();
+      } catch {
+        if (!stopped) setMode("Unavailable");
+      }
     }
     function restored() {
       scene?.resize();
@@ -180,8 +185,12 @@ export default function Figure() {
       document.removeEventListener("visibilitychange", refresh);
       media.removeEventListener("change", reduce);
     };
-  }, []);
+  }, [attempt]);
   function pause(value: boolean) {
+    if (value) {
+      control.current.orbit = false;
+      setOrbit(false);
+    }
     control.current.paused = value;
     setPaused(value);
     control.current.refresh();
@@ -203,7 +212,17 @@ export default function Figure() {
     <div className="motion-lab">
       <div className="motion-view">
         <div className="motion-top">
-          <span>Illustration · {mode}</span>
+          <span role="status">Illustration · {mode}</span>
+          {mode === "Unavailable" && (
+            <button
+              onClick={() => {
+                setMode("Loading");
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Retry illustration
+            </button>
+          )}
           <button
             className="motion-speed"
             aria-pressed={slow}

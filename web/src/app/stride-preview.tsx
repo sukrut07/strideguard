@@ -9,36 +9,59 @@ export default function StridePreview() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(8);
   const [fallback, setFallback] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const userPaused = useRef(false);
   const ended = time >= duration;
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => {
-      const reduced =
-        media.matches || document.documentElement.classList.contains("reduce");
-      setReduceMotion(reduced);
-      if (reduced) {
-        video.current?.pause();
+    const player = video.current!;
+    let visible = false;
+    const reduced = () =>
+      media.matches || document.documentElement.classList.contains("reduce");
+    let reduce = reduced();
+    function sync() {
+      if (
+        !visible ||
+        document.hidden ||
+        reduce ||
+        userPaused.current ||
+        fallback
+      ) {
+        player.pause();
       } else {
-        void video.current?.play().catch(() => {});
+        void player.play().catch(() => {});
       }
-    };
-    sync();
-    const obs = new MutationObserver(sync);
+    }
+    function preferenceChanged() {
+      const next = reduced();
+      if (next === reduce) return;
+      reduce = next;
+      sync();
+    }
+    const viewport = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    viewport.observe(player);
+    const obs = new MutationObserver(preferenceChanged);
     obs.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
-    media.addEventListener("change", sync);
+    media.addEventListener("change", preferenceChanged);
+    document.addEventListener("visibilitychange", sync);
     return () => {
+      viewport.disconnect();
       obs.disconnect();
-      media.removeEventListener("change", sync);
+      media.removeEventListener("change", preferenceChanged);
+      document.removeEventListener("visibilitychange", sync);
+      player.pause();
     };
-  }, []);
+  }, [fallback]);
 
   function toggle() {
     const player = video.current!;
+    userPaused.current = !player.paused;
     if (player.paused) {
       if (player.currentTime >= duration) player.currentTime = 0;
       void player.play().catch((error) => {
@@ -51,10 +74,9 @@ export default function StridePreview() {
       <video
         ref={video}
         muted
-        autoPlay={!reduceMotion}
         loop
         playsInline
-        preload="metadata"
+        preload="none"
         controls={fallback}
         poster="/guide/stride-slow.png"
         src="/guide/stride-slow.mp4"
@@ -92,6 +114,7 @@ export default function StridePreview() {
             aria-valuetext={Math.round((time / duration) * 100) + "% of stride"}
             onChange={(e) => {
               const player = video.current!;
+              userPaused.current = true;
               player.pause();
               player.currentTime = e.target.valueAsNumber;
               setTime(player.currentTime);

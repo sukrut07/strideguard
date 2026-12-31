@@ -78,6 +78,8 @@ export function monitor(
       })
       .catch(() => {});
   };
+  const disconnected = () =>
+    error("Camera disconnected. Reconnect or switch cameras.");
   const stop = () => {
     active = false;
     clearTimeout(timeout);
@@ -87,6 +89,7 @@ export function monitor(
     );
     if (native) video.cancelVideoFrameCallback(raf);
     else cancelAnimationFrame(raf);
+    stream?.getVideoTracks()[0]?.removeEventListener("ended", disconnected);
     if (!options.stream) stream?.getTracks().forEach((t) => t.stop());
     model?.close();
     model = undefined;
@@ -113,7 +116,7 @@ export function monitor(
     fail((e instanceof DOMException && msg[e.name]) || String(e));
   }
   async function start() {
-    if (!navigator.mediaDevices?.getUserMedia)
+    if (!options.stream && !navigator.mediaDevices?.getUserMedia)
       throw Error("Use localhost or HTTPS in a camera-enabled browser.");
     stage("REQUESTING_PERMISSION");
     const device = options.device;
@@ -136,13 +139,19 @@ export function monitor(
     const [track] = stream.getVideoTracks();
     if (!track)
       throw Error("No active video track from selected camera. Retry.");
-    track.onended = () =>
-      error("Camera disconnected. Reconnect or switch cameras.");
+    if (track.readyState === "ended")
+      throw Error("Camera disconnected. Reconnect or switch cameras.");
+    track.addEventListener("ended", disconnected);
+    timeout = window.setTimeout(
+      () => error("Camera playback timed out. Reconnect or switch cameras."),
+      15000,
+    );
     video.srcObject = stream;
     navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
     refreshDevices();
     await video.play();
     if (!active) return;
+    clearTimeout(timeout);
     stage("LOADING_MODEL");
     timeout = window.setTimeout(
       () =>
