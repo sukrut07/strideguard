@@ -51,3 +51,58 @@ for (const event of ["timeout", "disconnect", "cancel"]) {
     assert.match(errors[0], event === "timeout" ? /timed out/ : /disconnected/);
 }
 console.log("Camera startup timeout, disconnect and cancellation passed");
+
+// A late permission grant must not leave a device active.
+globalThis.cancelAnimationFrame = () => {};
+let grant;
+Object.defineProperty(navigator, "mediaDevices", {
+  configurable: true,
+  value: {
+    getUserMedia: () =>
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+  },
+});
+let stopped = 0;
+const failures = [];
+monitor(
+  {},
+  {},
+  false,
+  () => {},
+  (msg) => failures.push(msg),
+);
+assert.equal(timer.ms, 45000);
+timer.callback();
+grant({
+  getVideoTracks: () => [],
+  getTracks: () => [{ stop: () => stopped++ }],
+});
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(stopped, 1);
+assert.match(failures[0], /permission timed out/);
+navigator.mediaDevices.getUserMedia = async () => {
+  throw new DOMException("denied", "NotAllowedError");
+};
+monitor(
+  {},
+  {},
+  false,
+  () => {},
+  (msg) => failures.push(msg),
+);
+await new Promise((resolve) => setImmediate(resolve));
+assert.match(failures[1], /Allow camera/);
+
+const { ReadingWindow } = await import("../src/app/live/window.ts");
+const ring = new ReadingWindow();
+for (let i = 0; i < 130; i++) ring.push({ width: 100, height: 100, frames: i });
+assert.equal(ring.latest().length, 120);
+assert.deepEqual(
+  ring.latest(3).map((r) => r.frames),
+  [127, 128, 129],
+);
+ring.push({ width: 100, height: 200 });
+assert.equal(ring.latest().length, 1);
+console.log("Late grant, permission denial and bounded history passed");

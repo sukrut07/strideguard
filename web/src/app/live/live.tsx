@@ -1,4 +1,5 @@
 "use client";
+import { ReadingWindow } from "./window";
 import AnimatedSelect from "@/components/AnimatedSelect";
 
 import { useEffectEvent, useEffect, useState, useRef } from "react";
@@ -211,14 +212,15 @@ export default function Studio({
     [spoken, speak] = useState(""),
     [samples, series] = useState<Reading[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  const render = useEffectEvent((r: Reading, trail: Reading[]) => {
+  const render = useEffectEvent((r: Reading, trail: ReadingWindow) => {
     draw(canvas.current!, r.points, {
       mode: view,
       mirror,
       labels,
       guide,
       selected: tab === "Joints" ? selected : undefined,
-      trail: trail.slice(-35).map((f) => f.points),
+      trail:
+        view === "Trails" ? trail.latest(35).map((f) => f.points) : undefined,
     });
   });
   useEffect(() => {
@@ -272,21 +274,18 @@ export default function Studio({
       start(false);
       show(undefined);
     }
-    const history: Reading[] = [];
+    const history = new ReadingWindow();
     let lastUI = -Infinity;
     const release = monitor(
       video.current!,
       canvas.current!,
       false,
       (r) => {
-        if (history.length && history.at(-1)?.width !== r.width)
-          history.length = 0;
         history.push(r);
-        if (history.length > 120) history.shift();
         if (r.ms - lastUI > 180) {
           lastUI = r.ms;
           show(r);
-          series([...history]);
+          series(history.latest());
           phase(r.status === "Full body visible" ? "TRACKING" : "DEGRADED");
         }
         const trial = run.current;
@@ -305,6 +304,7 @@ export default function Studio({
       {
         device,
         speed,
+        adaptive: process.env.NEXT_PUBLIC_POSE_WORKER === "true",
         state: phase,
         onDevices: list,
         render: (r) => render(r, history),
@@ -575,7 +575,11 @@ export default function Studio({
                 visit("Joints");
               }}
             />
-            <div className="guidance" aria-live="polite">
+            <div
+              className="guidance"
+              data-runtime={r?.runtime}
+              aria-live="polite"
+            >
               {r ? (
                 <>
                   <strong>{r.status}</strong> ·{" "}

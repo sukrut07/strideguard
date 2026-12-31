@@ -57,6 +57,7 @@ export function monitor(
     state?: (s: Stage) => void;
     render?: (r: Reading) => void;
     speed?: number;
+    adaptive?: boolean;
     onDevices?: (list: MediaDeviceInfo[]) => void;
   } = {},
 ) {
@@ -65,6 +66,31 @@ export function monitor(
     model: import("@mediapipe/tasks-vision").PoseLandmarker | undefined,
     raf = 0,
     timeout = 0;
+  let worker: Worker | undefined;
+  let cancelPending: (() => void) | undefined;
+  function releaseWorker() {
+    worker?.terminate();
+    worker = undefined;
+    cancelPending?.();
+    cancelPending = undefined;
+  }
+  function exchange(frame?: ImageBitmap, time?: number) {
+    return new Promise<
+      import("@mediapipe/tasks-vision").NormalizedLandmark[][]
+    >((resolve, reject) => {
+      const target = worker!;
+      const cancel = () =>
+        reject(Error("Vision worker unavailable. Retry camera setup."));
+      cancelPending = cancel;
+      target.onerror = cancel;
+      target.onmessage = ({ data }) => {
+        cancelPending = undefined;
+        if (data.failed) cancel();
+        else resolve(data.poses ?? []);
+      };
+      target.postMessage({ frame, time }, frame ? [frame] : []);
+    });
+  }
   const native = typeof video.requestVideoFrameCallback === "function";
   const stage = (s: Stage) => {
     if (active) options.state?.(s);
@@ -91,6 +117,9 @@ export function monitor(
     else cancelAnimationFrame(raf);
     stream?.getVideoTracks()[0]?.removeEventListener("ended", disconnected);
     if (!options.stream) stream?.getTracks().forEach((t) => t.stop());
+    releaseWorker();
+    if (typeof document !== "undefined")
+      document.removeEventListener("visibilitychange", watchVisibility);
     model?.close();
     model = undefined;
     if (stream && video.srcObject === stream) {
@@ -115,11 +144,27 @@ export function monitor(
     };
     fail((e instanceof DOMException && msg[e.name]) || String(e));
   }
+  function watchVisibility() {
+    if (!active) return;
+    clearTimeout(timeout);
+    if (!document.hidden)
+      timeout = window.setTimeout(
+        () => error("No new camera frames. Reconnect or retry."),
+        6500,
+      );
+  }
   async function start() {
     if (!options.stream && !navigator.mediaDevices?.getUserMedia)
       throw Error("Use localhost or HTTPS in a camera-enabled browser.");
     stage("REQUESTING_PERMISSION");
     const device = options.device;
+    timeout = window.setTimeout(
+      () =>
+        error(
+          "Camera permission timed out. Check browser permissions and retry.",
+        ),
+      45000,
+    );
     stream =
       options.stream ??
       (await navigator.mediaDevices.getUserMedia({
@@ -135,6 +180,7 @@ export function monitor(
       stop();
       return;
     }
+    clearTimeout(timeout);
     stage("INITIALISING_CAMERA");
     const [track] = stream.getVideoTracks();
     if (!track)
@@ -161,40 +207,60 @@ export function monitor(
       30000,
     );
     let delegate: "CPU" | "GPU" = "CPU";
-    try {
-      const { FilesetResolver, PoseLandmarker } =
-        await import("@mediapipe/tasks-vision");
-      const wasm = await FilesetResolver.forVisionTasks("/vision");
-      if (!active) return;
-      const load = (delegate: "GPU" | "CPU") =>
-        PoseLandmarker.createFromOptions(wasm, {
-          baseOptions: { modelAssetPath: "/vision/pose.task", delegate },
-          runningMode: "VIDEO",
-          numPoses: 2,
-        });
+    if (
+      options.adaptive &&
+      typeof Worker !== "undefined" &&
+      typeof OffscreenCanvas !== "undefined" &&
+      typeof createImageBitmap === "function"
+    ) {
       try {
-        const gl = document.createElement("canvas").getContext("webgl2");
-        if (!gl) throw Error("No WebGL2");
-        // Software WebGL stalls live capture. Keep the renderer check local.
-        const info = gl.getExtension("WEBGL_debug_renderer_info");
-        const software =
-          info &&
-          /swiftshader|llvmpipe|software/i.test(
-            gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
-          );
-        gl.getExtension("WEBGL_lose_context")?.loseContext();
-        if (software) throw Error("Use CPU on software WebGL");
-        model = await load("GPU");
-        delegate = "GPU";
+        worker = new Worker(new URL("./pose.worker.ts", import.meta.url));
+        await exchange();
       } catch {
+        releaseWorker();
         if (!active) return;
-        model = await load("CPU");
       }
-    } catch {
-      throw Error(
-        "Pose Full or WASM failed to load. Retry, or restore /vision assets using npm run assets.",
-      );
     }
+    if (!worker)
+      try {
+        const { FilesetResolver, PoseLandmarker } =
+          await import("@mediapipe/tasks-vision");
+        const wasm = await FilesetResolver.forVisionTasks("/vision");
+        if (!active) return;
+        const load = (delegate: "GPU" | "CPU") =>
+          PoseLandmarker.createFromOptions(wasm, {
+            baseOptions: { modelAssetPath: "/vision/pose.task", delegate },
+            runningMode: "VIDEO",
+            numPoses: 2,
+          });
+        try {
+          const gl = document.createElement("canvas").getContext("webgl2");
+          if (!gl) throw Error("No WebGL2");
+          // Software WebGL stalls live capture. Keep the renderer check local.
+          const info = gl.getExtension("WEBGL_debug_renderer_info");
+          const software =
+            info &&
+            /swiftshader|llvmpipe|software/i.test(
+              gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+            );
+          gl.getExtension("WEBGL_lose_context")?.loseContext();
+          if (software) throw Error("Use CPU on software WebGL");
+          model = await load("GPU");
+          delegate = "GPU";
+        } catch {
+          if (!active) return;
+          try {
+            model = await load("CPU");
+          } catch {
+            if (!active) return;
+            model = await load("CPU");
+          }
+        }
+      } catch {
+        throw Error(
+          "Pose Full or WASM failed to load. Retry, or restore /vision assets using npm run assets.",
+        );
+      }
     if (!active) {
       stop();
       return;
@@ -205,14 +271,11 @@ export function monitor(
     const limits = options.quality;
     let interruptions = 0,
       wasReady = false;
-    const guard = () => {
-      clearTimeout(timeout);
-      timeout = window.setTimeout(
-        () => error("No new camera frames. Reconnect or retry."),
-        6500,
-      );
-    };
-    guard();
+    document.addEventListener("visibilitychange", watchVisibility);
+    watchVisibility();
+    let cost = 0;
+    let maxWidth = 960;
+    let nextDue = 0;
     const probe = document.createElement("canvas");
     probe.width = 32;
     probe.height = 20;
@@ -224,17 +287,27 @@ export function monitor(
       windowStart = performance.now(),
       count = 0,
       rate = 0;
-    function detect(now: number) {
+    async function detect(now: number) {
       if (!active) return;
       try {
         if (
           video.readyState >= 2 &&
           video.currentTime !== previous &&
-          now - last >= 1000 / (options.speed || 15) - 1
+          now >= nextDue - 1
         ) {
           const gap = last < 0 ? 0 : now - last;
           previous = video.currentTime;
           last = now;
+          const interval = Math.max(
+            1000 / (options.speed || 15),
+            options.adaptive ? cost * 1.1 : 0,
+          );
+          nextDue = !options.adaptive
+            ? now + interval
+            : Math.max(
+                now + interval * 0.6,
+                Math.min(now, nextDue || now) + interval,
+              );
           const w = video.videoWidth,
             h = video.videoHeight;
           if (canvas.width !== w || canvas.height !== h) {
@@ -248,9 +321,33 @@ export function monitor(
               .data.reduce((a, b, i) => (i % 4 === 3 ? a : a + b), 0) / 1920,
           );
           const before = performance.now();
-          const poses = model!.detectForVideo(video, before).landmarks;
+          let poses;
+          if (worker) {
+            const frame = await createImageBitmap(
+              video,
+              w > maxWidth
+                ? {
+                    resizeWidth: maxWidth,
+                    resizeHeight: Math.round((h * maxWidth) / w),
+                  }
+                : {},
+            );
+            if (!active) {
+              frame.close();
+              return;
+            }
+            try {
+              poses = await exchange(frame, before);
+            } finally {
+              frame.close();
+            }
+            if (!active) return;
+          } else poses = model!.detectForVideo(video, before).landmarks;
           const latency = performance.now() - before;
-          guard();
+          cost = cost ? 0.9 * cost + 0.1 * latency : latency;
+          if (frames % 30 === 29)
+            maxWidth = cost > 65 ? 640 : cost < 40 ? 960 : maxWidth;
+          watchVisibility();
           const p =
             poses.length === 1
               ? poses[0].map((k) => [k.x, k.y, k.z, k.visibility])
@@ -345,7 +442,7 @@ export function monitor(
             height: h,
             ms: before - origin,
             latency,
-            runtime: delegate,
+            runtime: worker ? "CPU worker" : delegate,
             dropped: video.getVideoPlaybackQuality?.().droppedVideoFrames,
             interruptions,
             hip: ready ? mid(23, 1) : undefined,
