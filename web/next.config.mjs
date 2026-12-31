@@ -86,7 +86,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/(companion|login|signup|reset)/:path*",
+        source: "/(companion|login|signup|reset|profile)/:path*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "private, no-store" },

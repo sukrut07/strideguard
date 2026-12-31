@@ -3,19 +3,26 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { cloud } from "../workspace/api";
 export default function Reset() {
-  const [active, set] = useState<boolean>(),
-    [busy, wait] = useState(false),
-    [status, say] = useState("");
+  const [owner, set] = useState<string | null>();
   useEffect(() => {
-    const listener = cloud?.auth.onAuthStateChange((_, s) => set(!!s));
+    const listener = cloud?.auth.onAuthStateChange((_, s) =>
+      set(s?.user.id ?? null),
+    );
     return () => listener?.data.subscription.unsubscribe();
   }, []);
-  if (!cloud || active === undefined)
+  if (!cloud || owner === undefined)
     return (
       <p role="status">
         {cloud ? "Checking session…" : "Authentication unavailable"}
       </p>
     );
+  // A change of account must discard input, pending feedback and submission state.
+  return <RecoveryForm key={owner ?? "signed-out"} active={owner !== null} />;
+}
+
+function RecoveryForm({ active }: { active: boolean }) {
+  const [busy, wait] = useState(false),
+    [status, say] = useState("");
   return (
     <section className="narrow">
       <h1>{active ? "Change password" : "Reset password"}</h1>
@@ -25,6 +32,8 @@ export default function Reset() {
           e.preventDefault();
           if (!cloud || busy) return;
           wait(true);
+          say("");
+          const form = e.currentTarget;
           const value = String(new FormData(e.currentTarget).get("value"));
           try {
             const result = active
@@ -33,6 +42,7 @@ export default function Reset() {
                   redirectTo: location.origin + "/reset",
                 });
             if (result.error) throw result.error;
+            if (active) form.reset();
             say(
               active
                 ? "Password updated."
@@ -51,6 +61,7 @@ export default function Reset() {
           {active ? "New password (at least 10 characters)" : "Account email"}
           <input
             name="value"
+            readOnly={busy}
             type={active ? "password" : "email"}
             autoComplete={active ? "new-password" : "email"}
             required
