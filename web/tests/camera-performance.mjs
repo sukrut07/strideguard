@@ -14,6 +14,7 @@ try {
     viewport: { width: 1440, height: 900 },
   });
   page.on("pageerror", (e) => console.error(e.message));
+  page.setDefaultTimeout(20000);
   await page.addInitScript(() => {
     const proto = CanvasRenderingContext2D.prototype,
       read = proto.getImageData;
@@ -32,6 +33,29 @@ try {
   await fillIntake(page, true);
   await page.getByText("Enable Camera", { exact: true }).click();
   await page.waitForFunction(() => window.probes.length >= 5);
+  if (process.env.TEST_CAMERA_LAB) {
+    await page
+      .locator(".tabstrip")
+      .getByText("Quality", { exact: true })
+      .click();
+    await page.getByLabel("Camera and path checked").check();
+    await page.getByLabel("Display smoothing").selectOption("Kalman");
+    await page.getByRole("button", { name: "Occlusion", exact: true }).click();
+    const url = await page
+      .getByText("Export 1 annotations")
+      .getAttribute("href");
+    const [mark] = JSON.parse(decodeURIComponent(url.split(",")[1]));
+    assert.deepEqual(Object.keys(mark), ["ms", "status", "label"]);
+    await page.getByText("Clear reference and annotations").click();
+    await page
+      .locator(".tabstrip")
+      .getByText("Overview", { exact: true })
+      .click();
+    assert.equal(
+      await page.locator("[data-runtime]").getAttribute("data-runtime"),
+      "CPU worker",
+    );
+  }
   const track = await page
     .locator(".desk video")
     .first()
@@ -43,7 +67,10 @@ try {
   console.log(
     "Probe starts/s",
     n / 10,
-    await page.locator("[data-runtime]").getAttribute("data-runtime"),
+    await page
+      .locator("[data-runtime]")
+      .first()
+      .evaluate((el) => el.dataset.runtime),
   );
   await page
     .getByRole("button", { name: "Stop camera", exact: true })

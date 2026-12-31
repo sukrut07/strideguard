@@ -109,6 +109,7 @@ function explain(
     );
   return r.advice;
 }
+const CameraLab = dynamic(() => import("./camera-lab"));
 export default function Studio({
   person,
   api,
@@ -213,7 +214,9 @@ export default function Studio({
     [samples, series] = useState<Reading[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const render = useEffectEvent((r: Reading, trail: ReadingWindow) => {
-    draw(canvas.current!, r.points, {
+    // A lazy panel can temporarily detach refs while the camera remains live.
+    if (!canvas.current) return;
+    draw(canvas.current, r.points, {
       mode: view,
       mirror,
       labels,
@@ -290,7 +293,8 @@ export default function Studio({
         }
         const trial = run.current;
         if (!trial) return;
-        const elapsed = (performance.now() - trial.begin) / 1000;
+        const elapsed =
+          ((r.capturedAt ?? performance.now()) - trial.begin) / 1000;
         if (elapsed < 0 || elapsed >= trial.seconds) return;
         trial.counter.feed(elapsed, r);
         tally(trial.counter.hits.length);
@@ -909,6 +913,9 @@ export default function Studio({
                       {tab === "Quality" ? "Tracking quality" : "Movement"}
                     </h2>
                     <Signals samples={samples} quality={tab === "Quality"} />
+                    {process.env.NEXT_PUBLIC_CAMERA_LAB === "true" &&
+                      tab === "Quality" &&
+                      !timed && <CameraLab samples={samples} />}
                     {tab === "Movement" && !timed && (
                       <Research samples={samples} />
                     )}

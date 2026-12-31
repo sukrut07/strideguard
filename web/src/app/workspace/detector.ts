@@ -16,6 +16,7 @@ export type Reading = {
   width: number;
   height: number;
   ms: number;
+  capturedAt?: number;
   latency: number;
   runtime: string;
   dropped?: number;
@@ -441,6 +442,7 @@ export function monitor(
             width: w,
             height: h,
             ms: before - origin,
+            capturedAt: before,
             latency,
             runtime: worker ? "CPU worker" : delegate,
             dropped: video.getVideoPlaybackQuality?.().droppedVideoFrames,
