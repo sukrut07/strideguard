@@ -152,6 +152,17 @@ export default function Overview({
       </button>
     );
   }
+  const syncLabel = [
+    stale
+      ? "Update failed · Last synced"
+      : demo
+        ? "Local demo · Updated"
+        : "Updated",
+    updated?.toLocaleTimeString(),
+    "· 15s refresh",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="pulse-board">
       <div className="pulse-head">
@@ -160,16 +171,11 @@ export default function Overview({
           <button
             className="ghost pulse-sync"
             onClick={refresh}
-            aria-label="Refresh dashboard"
+            aria-label={syncLabel + " · Refresh dashboard"}
             title="Refresh dashboard"
           >
             <RefreshCw size={14} />
-            {stale
-              ? "Update failed · Last synced"
-              : demo
-                ? "Local demo · Updated"
-                : "Updated"}{" "}
-            {updated?.toLocaleTimeString()} · 15s refresh
+            {syncLabel}
           </button>
         </div>
         <div className="pulse-actions">

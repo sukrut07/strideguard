@@ -87,6 +87,13 @@ function Recorder({ api, patient, done }: Props) {
         help(r.advice);
       },
       (message) => {
+        const recorder = rec.current;
+        if (recorder) {
+          recorder.onstop = null;
+          recorder.ondataavailable = null;
+          if (recorder.state !== "inactive") recorder.stop();
+          window.speechSynthesis?.cancel();
+        }
         E(message);
         L(false);
         R(false);
@@ -214,7 +221,9 @@ function Recorder({ api, patient, done }: Props) {
                     contentType: file.type || "application/octet-stream",
                   });
                 if (uploaded.error) {
-                  throw new Error("Direct recording upload failed. Check connection and retry.");
+                  throw new Error(
+                    "Direct recording upload failed. Check connection and retry.",
+                  );
                 }
               } else if (ticket.signed_url) {
                 const put = await fetch(ticket.signed_url, {

@@ -215,11 +215,14 @@ function Workspace({
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
+    const controller = new AbortController();
+    const read = <T,>(path: string) =>
+      api<T>(path, "GET", undefined, undefined, controller.signal);
     function refresh() {
       if (busy || !active) return;
       clearTimeout(timer);
       busy = true;
-      Promise.all([api<Patient[]>("/patients"), api<Visit[]>("/visits")])
+      Promise.all([read<Patient[]>("/patients"), read<Visit[]>("/visits")])
         .then(([p, v]) => {
           if (active) {
             setAccess("approved");
@@ -266,6 +269,7 @@ function Workspace({
     }
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
@@ -479,7 +483,11 @@ function Workspace({
         <div className="dash-toolbar no-print">
           <button
             className="ghost"
-            aria-label="Toggle sidebar"
+            aria-label={
+              collapsed
+                ? "Show sidebar · Toggle sidebar"
+                : "Hide sidebar · Toggle sidebar"
+            }
             aria-expanded={!collapsed}
             aria-controls="workspace-rail"
             title={collapsed ? "Show sidebar" : "Hide sidebar"}
@@ -535,7 +543,7 @@ function Workspace({
           )}
           <button
             className="ghost"
-            aria-label="Command palette"
+            aria-label="⌘ K · Command palette"
             onClick={() => {
               if (palette.current && !palette.current.open) {
                 setPaletteQuery("");

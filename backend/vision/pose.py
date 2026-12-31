@@ -81,17 +81,25 @@ def _apply_rotation(rgb: np.ndarray, degrees: int) -> np.ndarray:
 
 
 def features(points, w, h):
-    p = np.array(points)
-    if p[[0, 11, 12, 23, 24, 25, 26, 27, 28], 3].min() < 0.55 or np.any(
-        (p[[0, 27, 28], :2] < 0) | (p[[0, 27, 28], :2] > 1)
+    p = np.asarray(points, dtype=float)
+    if p.shape != (33, 4) or not np.isfinite(p).all():
+        return {}
+    required = p[[0, 11, 12, 23, 24, 25, 26, 27, 28]]
+    if (
+        np.any((required[:, 3] < 0.55) | (required[:, 3] > 1))
+        or np.any((required[:, :2] < 0) | (required[:, :2] > 1))
     ):
         return {}
     xy = p[:, :2] * [w, h]
     hips = xy[23:25].mean(0)
     trunk = hips - xy[11:13].mean(0)
+    if np.linalg.norm(trunk) < 1:
+        return {}
     angles = []
     for i in [23, 24]:
         a, b = xy[i] - xy[i + 2], xy[i + 4] - xy[i + 2]
+        if min(np.linalg.norm(a), np.linalg.norm(b)) < 1:
+            return {}
         angles.append(
             np.degrees(
                 np.arccos(
@@ -148,7 +156,9 @@ def run(path, setup):
             if t > 90:
                 return {"reason": "Limit recording to 90 seconds", "frames": frames}
             rgb = f.to_ndarray(format="rgb24")
-            frame_rot = getattr(f, "rotation", 0) or stream_rot
+            # PyAV reports counterclockwise display rotation. The OpenCV
+            # mapping below takes clockwise degrees.
+            frame_rot = -getattr(f, "rotation", 0) or stream_rot
             if frame_rot:
                 rgb = _apply_rotation(rgb, int(round(frame_rot)))
             h, w = rgb.shape[:2]
@@ -197,7 +207,8 @@ def run(path, setup):
                     ]
                     for landmark in poses[0]
                 ]
-                frame.update(points=points, **features(points, w, h))
+                if len(points) == 33 and np.isfinite(points).all():
+                    frame.update(points=points, **features(points, w, h))
     if frames and sum(bool(f.get("dark")) for f in frames) > 0.1 * len(frames):
         return {
             "frames": frames,

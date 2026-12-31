@@ -7,6 +7,7 @@ __pycache__/
 node_modules/
 .next/
 web/public/vision/
+web/.lighthouseci/
 .DS_Store
 *.tsbuildinfo
 web/next-env.d.ts

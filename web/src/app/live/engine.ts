@@ -19,7 +19,7 @@ export const tasks = {
   ],
   bend: [
     "Knee bends",
-    "Start standing side-on. Bend both knees, then return to standing.",
+    "Start standing side-on. Bend both knees, then return to standing. Sitting and rising can look the same to the camera. Confirm the movement yourself.",
   ],
 };
 export type Task = keyof typeof tasks;

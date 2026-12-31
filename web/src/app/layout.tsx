@@ -1,3 +1,4 @@
+import Connectivity from "./connectivity";
 import { AccountLinks } from "./workspace/account";
 import "@fontsource-variable/dm-sans";
 import Link from "next/link";
@@ -91,6 +92,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body suppressHydrationWarning>
+        <Connectivity />
         <JsonLd
           data={{
             "@context": "https://schema.org",
@@ -142,8 +144,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   Research prototype · No documented clinical validation or
                   regulatory clearance.
                   <br />
-                  Test data only. This demo can’t diagnose conditions or recommend
-                  treatment.
+                  Test data only. This demo can’t diagnose conditions or
+                  recommend treatment.
                 </p>
               </div>
               <Link href="/documentation">Documentation</Link>

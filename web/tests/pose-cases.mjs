@@ -105,6 +105,7 @@ function expect(name, actual, expected) {
 }
 try {
   expect("empty", (await step([])).status, "No participant detected");
+  expect("saturated empty frame", (await step([], 255)).left, undefined);
   expect("dark", (await step([body], 8)).left, undefined);
   expect("multiple", (await step([body, body])).visible, 0);
   expect("standing", (await step([body])).left, 180);
@@ -140,6 +141,24 @@ try {
   const invalid = structuredClone(body);
   invalid[26].visibility = 1.5;
   expect("invalid confidence", (await step([invalid])).right, undefined);
+  // A 20 Hz video source should not quantize the 15 Hz setting down to 10.
+  const baseline = reading.frames;
+  for (let i = 0; i < 80; i++) {
+    video.currentTime += 0.05;
+    await video.next(video.currentTime * 1000);
+  }
+  assert(Math.abs(reading.frames - baseline - 60) <= 1);
+  document.hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  video.currentTime += 8;
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(
+    "first frame after gap",
+    (await step([body])).status,
+    "Check frame stability",
+  );
+  expect("stable again", (await step([body])).status, "Full body visible");
   track.dispatchEvent(new Event("ended"));
   assert.match(errors[0], /disconnected/);
   assert.equal(models, 0);

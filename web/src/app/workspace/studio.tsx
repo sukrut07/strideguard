@@ -96,6 +96,11 @@ export function Studio({
     [phase, show] = useState("Waiting"),
     [note, write] = useState(""),
     [retry, reset] = useState(0);
+  const firstTask = steps[0];
+  useEffect(() => {
+    if (firstTask !== "observe" && matchMedia("(pointer: coarse)").matches)
+      queueMicrotask(() => choose("environment"));
+  }, [firstTask]);
   const task = steps[rows.length];
   const stats = useRef({
     frames: 0,
@@ -281,6 +286,12 @@ export function Studio({
           <Pair
             api={api}
             onStream={(s) => {
+              if (!s) {
+                running.current = false;
+                pause(false);
+                show("Waiting");
+                say("Camera interrupted. Recheck framing before restarting.");
+              }
               connect(s);
               start(!!s);
             }}
@@ -288,6 +299,16 @@ export function Studio({
         )}
         {camera !== "manual" && (
           <div className="row">
+            {!active && camera === "phone" && stream && (
+              <button
+                onClick={() => {
+                  pause(false);
+                  start(true);
+                }}
+              >
+                Retry phone tracking
+              </button>
+            )}
             {!active && camera !== "phone" && (
               <button
                 onClick={() => {

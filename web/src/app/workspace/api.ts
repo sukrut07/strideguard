@@ -7,6 +7,7 @@ export async function startGoogleLogin() {
   if (!cloud || !url || !anonKey) throw new Error("Authentication unavailable");
   const settings = await fetch(url + "/auth/v1/settings", {
     headers: { apikey: anonKey },
+    signal: AbortSignal.timeout(15000),
     cache: "no-store",
   });
   if (!settings.ok) throw new Error("Cannot load providers");
@@ -44,7 +45,7 @@ export type Frame = {
 export type Visit = {
   interpretation?: Interpretation;
   setup?: {
-    liveVersion?:string;
+    liveVersion?: string;
     guided?: import("./guided").GuidedData;
     snapshot?: Patient;
     context?: Fields;
@@ -66,7 +67,7 @@ export type Visit = {
   screen?: boolean;
   metrics?: Record<string, number>;
   result?: {
-    live?:import("../live/book").LiveData;
+    live?: import("../live/book").LiveData;
     summary?: {
       samples: number;
       detected: number;
@@ -97,35 +98,56 @@ export function client(token: string) {
     method = "GET",
     body?: object,
     extraHeaders?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<T> {
     const form = body instanceof FormData;
-    const response = await fetch(apiBase + path, {
-      method,
-      cache: "no-store",
-      headers: {
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-        ...(form ? {} : { "Content-Type": "application/json" }),
-        ...extraHeaders,
-      },
-      body: form ? body : body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) {
-      const msg = await response.json().catch(() => ({}));
-      const detail =
-        typeof msg.detail === "string"
-          ? msg.detail
-          : "Request failed. Check the fields and try again.";
-      if (
-        response.status === 403 &&
-        detail === "Verified clinician account required"
-      )
-        throw new ApprovalRequiredError(detail);
-      if (response.status === 401) throw new UnauthorizedError(detail);
-      throw Error(detail);
+    // Limit interactive reads. Uploads, video and writes have separate lifecycles.
+    const timeout =
+      method === "GET" && !path.endsWith("/video")
+        ? AbortSignal.timeout(15000)
+        : undefined;
+    const requestSignal =
+      signal && timeout
+        ? AbortSignal.any([signal, timeout])
+        : (signal ?? timeout);
+    try {
+      const response = await fetch(apiBase + path, {
+        method,
+        signal: requestSignal,
+        cache: "no-store",
+        headers: {
+          ...(token ? { Authorization: "Bearer " + token } : {}),
+          ...(form ? {} : { "Content-Type": "application/json" }),
+          ...extraHeaders,
+        },
+        body: form
+          ? body
+          : body !== undefined
+            ? JSON.stringify(body)
+            : undefined,
+      });
+      if (!response.ok) {
+        const msg = await response.json().catch(() => ({}));
+        const detail =
+          typeof msg.detail === "string"
+            ? msg.detail
+            : "Request failed. Check the fields and try again.";
+        if (
+          response.status === 403 &&
+          detail === "Verified clinician account required"
+        )
+          throw new ApprovalRequiredError(detail);
+        if (response.status === 401) throw new UnauthorizedError(detail);
+        throw Error(detail);
+      }
+      return await (path.endsWith("/video")
+        ? response.blob()
+        : response.json());
+    } catch (error) {
+      if (timeout?.aborted)
+        throw new Error("Loading timed out. Check your connection and retry.");
+      throw error;
     }
-    return path.endsWith("/video")
-      ? (response.blob() as Promise<T>)
-      : response.json();
   };
 }
 export type Requester = ReturnType<typeof client>;

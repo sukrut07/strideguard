@@ -6,14 +6,18 @@ const b = await chromium.launch({
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
+    ...(process.env.SYNTHETIC_POSE
+      ? []
+      : ["--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m")]),
   ],
 });
 const p = await b.newPage();
 p.setDefaultTimeout(20000);
 p.on("pageerror", (e) => console.log(e.message));
 try {
-  await p.goto("http://localhost:3000/live");
+  await p.goto(
+    (process.env.TEST_WEB_ORIGIN || "http://localhost:3000") + "/live",
+  );
   await fillIntake(p);
   const button = (name) => p.getByRole("button", { name });
   await p.locator(".live-plan summary").click();

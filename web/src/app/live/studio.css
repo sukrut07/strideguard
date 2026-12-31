@@ -919,3 +919,13 @@ body:has(.expanded-desk) {overflow:hidden}
   html:not(.contrast) .studio .desk .upcoming {background:#d7c7ff}
   html:not(.contrast) .studio .desk :is(.action-count,.upcoming) :is(small,span,strong) {color:inherit}
 }
+
+.camera-check {padding:12px;max-height:36svh;overflow:auto;overflow-wrap:anywhere}
+.camera-check fieldset {display:flex;gap:10px;flex-wrap:wrap;min-width:0}
+.camera-check strong {border-inline-start:6px solid #e3a323;padding-inline-start:8px}
+.camera-check [data-level=good]{border-color:#28ad79}
+.camera-check [data-level=poor]{border-color:#eb6161}
+@media(pointer:coarse){
+ .desk .dock {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ .desk .dock button,.desk .setup button,.sg-studio button {min-height:44px}
+}

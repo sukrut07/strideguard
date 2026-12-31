@@ -1,4 +1,5 @@
 "use client";
+import CameraSetup from "./camera-setup";
 import { ReadingWindow } from "./window";
 import AnimatedSelect from "@/components/AnimatedSelect";
 
@@ -109,6 +110,7 @@ function explain(
     );
   return r.advice;
 }
+const Pair = dynamic(() => import("../workspace/pair").then((m) => m.Pair));
 const CameraLab = dynamic(() => import("./camera-lab"));
 export default function Studio({
   person,
@@ -200,6 +202,11 @@ export default function Studio({
   const [state, phase] = useState<Stage>("IDLE"),
     [device, switchTo] = useState("user"),
     [devices, list] = useState<MediaDeviceInfo[]>([]),
+    [wireless, setWireless] = useState(false),
+    [remote, receive] = useState<MediaStream>(),
+    [track, setTrack] = useState<MediaStreamTrack>(),
+    [adaptive,setAdaptive]=useState(process.env.NEXT_PUBLIC_POSE_WORKER==="true"),
+    [resolution, setResolution] = useState<[number, number]>([1280, 720]),
     [speed, speedTo] = useState(15),
     [view, display] = useState("Skeleton"),
     [labels, setLabels] = useState(false),
@@ -239,7 +246,9 @@ export default function Studio({
     document.addEventListener("fullscreenchange", fullChange);
     document.addEventListener("keydown", key);
     queueMicrotask(() => {
-      flip(localStorage["sg.mirror"] !== "off");
+      const mobile = matchMedia("(pointer: coarse)").matches;
+      if (mobile) switchTo("environment");
+      flip(!mobile && localStorage["sg.mirror"] !== "off");
       setLabels(localStorage["sg.labels"] === "on");
       setGuide(localStorage["sg.guide"] === "on");
 
@@ -263,7 +272,21 @@ export default function Studio({
     fail("");
     reset((n) => n + 1);
   }
+  function closePhone() {
+    setWireless(false);
+    receive(undefined);
+    clear();
+    flip(device === "user" && localStorage["sg.mirror"] !== "off");
+  }
   function toggleCamera() {
+    if (wireless) {
+      closePhone();
+      start(false);
+      finish(true);
+      clear();
+      phase("STOPPED");
+      return;
+    }
     finish(true);
     clear();
     phase(active ? "STOPPED" : "REQUESTING_PERMISSION");
@@ -271,10 +294,11 @@ export default function Studio({
   }
   const endTrial = useEffectEvent(finish);
   useEffect(() => {
-    if (!active) return;
+    if (!active || (wireless && !remote)) return;
     function stop() {
       endTrial(true);
       start(false);
+      if (wireless) receive(undefined);
       show(undefined);
     }
     const history = new ReadingWindow();
@@ -307,8 +331,16 @@ export default function Studio({
       },
       {
         device,
+        resolution,
+        stream: remote,
+        onTrack(t) {
+          setTrack(t);
+          const facing = t.getSettings?.().facingMode;
+          if (!remote && facing)
+            flip(facing === "user" && localStorage["sg.mirror"] !== "off");
+        },
         speed,
-        adaptive: process.env.NEXT_PUBLIC_POSE_WORKER === "true",
+        adaptive,
         state: phase,
         onDevices: list,
         render: (r) => render(r, history),
@@ -336,7 +368,7 @@ export default function Studio({
       void sound.current?.close();
       sound.current = null;
     };
-  }, [active, device, speed, generation]);
+  }, [active, device, speed, generation, resolution, remote, wireless,adaptive]);
   function scrollToReport() {
     setFull(false);
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -573,6 +605,7 @@ export default function Studio({
               privacy={view === "Skeleton only"}
               error={error}
               enable={toggleCamera}
+              wireless={wireless}
               onJoint={(id) => {
                 select(id);
                 expand(false);
@@ -595,6 +628,10 @@ export default function Studio({
                 </>
               ) : active ? (
                 "Waiting for the camera and Pose Full model."
+              ) : wireless ? (
+                "Connect a phone to send video here. Audio is off."
+              ) : state === "PAUSED" ? (
+                "Paused · enable camera to resume. Interrupted trials must restart."
               ) : device === "environment" ? (
                 "Rear camera preferred"
               ) : device === "user" ? (
@@ -603,7 +640,35 @@ export default function Studio({
                 "Selected camera ready"
               )}
             </div>
+            {wireless && (
+              <Pair
+                api={api}
+                onStream={(stream) => {
+                  finish(true);
+                  clear();
+                  receive(stream);
+                  start(!!stream);
+                  phase(stream ? "INITIALISING_CAMERA" : "STOPPED");
+                }}
+              />
+            )}
             <div className="dock">
+              {!active && (
+                <button
+                  className="ghost"
+                  onClick={() => {
+                    if (wireless) closePhone();
+                    else {
+                      setWireless(true);
+                      flip(false);
+                      configure(false);
+                      clear();
+                    }
+                  }}
+                >
+                  {wireless ? "Use this device" : "Use phone camera"}
+                </button>
+              )}
               {active && (
                 <button className="stop" onClick={toggleCamera}>
                   Stop camera
@@ -611,8 +676,8 @@ export default function Studio({
               )}
               <button
                 className="ghost"
-                disabled={timed}
-                aria-label="Switch camera"
+                disabled={timed || wireless}
+                aria-label="Flip · Switch camera"
                 title="Switch camera"
                 onClick={() => {
                   const usable = devices.filter((d) => d.deviceId);
@@ -656,8 +721,10 @@ export default function Studio({
                 </button>
               )}
             </div>
+            {view==="Confidence" && <p className="guidance">Green · high visibility. Amber · uncertain. Red · unreliable. Missing locations are omitted.</p>}
             {options && (
               <div className="setup">
+                {!active&&<p>Set a level, fixed camera. Enable preview, then check the setup panel before starting a timed action.</p>}
                 {" "}
                 <AnimatedSelect
                   value={view}
@@ -669,6 +736,7 @@ export default function Studio({
                     "Skeleton",
                     "Skeleton only",
                     "Angles",
+                    "Confidence",
                     "Trails",
                   ].map((v) => (
                     <option key={v}>{v}</option>
@@ -684,7 +752,7 @@ export default function Studio({
                 <label>
                   Camera
                   <AnimatedSelect
-                    disabled={timed}
+                    disabled={timed || wireless}
                     value={device}
                     onChange={(e) => {
                       if (["user", "environment"].includes(e.target.value))
@@ -735,6 +803,41 @@ export default function Studio({
                   />
                   Framing guide
                 </label>
+                <label>
+                  <input type="checkbox" disabled={timed} checked={adaptive} onChange={e=>{setAdaptive(e.target.checked);clear()}}/>
+                  Adaptive worker (where supported)
+                </label>
+                <label>
+                  Capture profile
+                  <select
+                    disabled={timed || wireless}
+                    value={resolution[0]}
+                    onChange={(e) => {
+                      const width = Number(e.target.value);
+                      setResolution([
+                        width,
+                        width === 640 ? 480 : width === 1280 ? 720 : 1080,
+                      ]);
+                      speedTo(width === 640 ? 10 : width === 1280 ? 15 : 30);
+                      clear();
+                    }}
+                  >
+                    <option value={640}>Low power · 640 × 480</option>
+                    <option value={1280}>Balanced · 1280 × 720</option>
+                    <option value={1920}>High · 1920 × 1080</option>
+                  </select>
+                </label>
+                {active && !timed && (
+                  <button
+                    className="ghost"
+                    onClick={() => {
+                      toggleCamera();
+                      phase("PAUSED");
+                    }}
+                  >
+                    Pause camera
+                  </button>
+                )}
                 <button className="ghost" disabled={timed} onClick={clear}>
                   Reset measurements
                 </button>
@@ -751,6 +854,15 @@ export default function Studio({
                   Recalibrate
                 </button>
               </div>
+            )}
+            {options && active && track && (
+              <CameraSetup
+                key={track.id + task}
+                track={track}
+                samples={samples}
+                timed={!!timed}
+                view={task==="bend"||task==="chair"?"Side view":"Front view"}
+              />
             )}
             {error && <p role="alert">{error}</p>}
           </div>

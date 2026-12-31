@@ -548,3 +548,79 @@ def test_summary(client, monkeypatch):
     facts = r.json()["observations"]
     assert [f["value"] for f in facts] == [80, 60, 10]
     assert all(f["sources"] for f in facts)
+
+
+def test_local_concurrent_records(client):
+    """Exercise a bounded read/write workload against the temporary demo store."""
+    from concurrent.futures import ThreadPoolExecutor
+    from statistics import median
+
+    def send(method, path, **kwargs):
+        start = time.perf_counter()
+        result = client.request(method, path, **kwargs)
+        elapsed = 1000 * (time.perf_counter() - start)
+        assert result.status_code == 200
+        assert "no-store" in result.headers["cache-control"]
+        return result.json(), elapsed
+
+    def register(i):
+        return send("POST", "/patients", json={"label": f"Demo-{i}"})
+
+    start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        created = list(pool.map(register, range(16)))
+        paths = ["/patients/" + row["id"] for row, _ in created]
+        assert len(set(paths)) == 16
+
+        def mixed(i):
+            path = paths[i % 16]
+            if i < 16:
+                return send("PATCH", path, json={"label": f"Updated-{i}"})
+            return send("GET", path)
+
+        changes = list(pool.map(mixed, range(96)))
+        store.cache_clear()
+        final = list(pool.map(lambda path: send("GET", path), paths))
+    duration = time.perf_counter() - start
+    assert [row["label"] for row, _ in final] == [f"Updated-{i}" for i in range(16)]
+    times = sorted(ms for _, ms in created + changes + final)
+    print(
+        f"{len(times)} requests, p50 {median(times):.2f} ms, p95 {times[121]:.2f} ms, {len(times) / duration:.1f} req/s"
+    )
+
+
+def test_mobile_pair_expiry_restart_and_owner(client, monkeypatch):
+    from backend import pairing
+    from backend.main import identity
+
+    now = int(time.time())
+    monkeypatch.setattr(pairing, "time", type("Clock", (), {"time": lambda: now}))
+    first = client.post("/camera/start").json()
+    signal = dict(id=first["id"], secret=first["secret"], action="status")
+    app.dependency_overrides[identity] = lambda: "another-user"
+    try:
+        assert client.post("/camera/host", json=signal).status_code == 410
+    finally:
+        del app.dependency_overrides[identity]
+    store.cache_clear()
+    assert client.post("/camera/host", json=signal).status_code == 200
+    now += 120
+    assert (
+        client.post("/camera/guest", json=signal | {"action": "claim"}).status_code
+        == 410
+    )
+    next_link = client.post("/camera/start").json()
+    assert [r["id"] for r in store().rows("camera_links", "demo")] == [next_link["id"]]
+    signal.update(id=next_link["id"], secret=next_link["secret"], action="claim")
+    guest = client.post("/camera/guest", json=signal).json()
+    signal.update(action="approve", sdp="fictional-offer")
+    assert client.post("/camera/host", json=signal).is_success
+    assert client.post("/camera/host", json=signal).status_code == 410
+    signal.update(action="answer", secret=guest["secret"], sdp="fictional-answer")
+    assert client.post("/camera/guest", json=signal).is_success
+    assert client.post("/camera/guest", json=signal).status_code == 410
+    now += 1800
+    assert (
+        client.post("/camera/guest", json=signal | {"action": "status"}).status_code
+        == 410
+    )

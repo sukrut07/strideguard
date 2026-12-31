@@ -7,7 +7,9 @@ const b = await chromium.launch({
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
+    ...(process.env.SYNTHETIC_POSE
+      ? []
+      : ["--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m")]),
   ],
 });
 try {

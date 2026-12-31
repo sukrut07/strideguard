@@ -1,7 +1,13 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState, useEffect, useMemo, type ReactNode } from "react";
+import {
+  useState,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  type ReactNode,
+} from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -12,7 +18,13 @@ import {
   Stethoscope,
   UserRound,
 } from "lucide-react";
-import { client, type Requester, type Visit, type Patient } from "./api";
+import {
+  client,
+  UnauthorizedError,
+  type Requester,
+  type Visit,
+  type Patient,
+} from "./api";
 import type { Step, Camera } from "./studio";
 import { library, type Action } from "./movements";
 import "./guided.css";
@@ -95,9 +107,11 @@ export function Portal({
     [pending, request] = useState<Role>(),
     [err, error] = useState(""),
     [busy, wait] = useState(false);
+  const expireSession = useEffectEvent(logout);
   useEffect(() => {
     let live = true;
-    api<Identity>("/identity")
+    const controller = new AbortController();
+    api<Identity>("/identity", "GET", undefined, undefined, controller.signal)
       .then((a) => {
         if (!live) return;
         set(a);
@@ -110,12 +124,15 @@ export function Portal({
         );
       })
       .catch((e) => {
-        if (live) error(message(e));
+        if (!live) return;
+        if (token && e instanceof UnauthorizedError) expireSession();
+        else error(message(e));
       });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [api]);
+  }, [api, token]);
   function change() {
     history.replaceState(null, "", "/workspace");
     select(undefined);

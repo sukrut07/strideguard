@@ -95,7 +95,10 @@ export function draw(
     });
   }
   for (const [x, y, , v] of points) {
-    c.fillStyle = v > 0.55 ? "#fff" : "#F5BE63";
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)continue;
+    c.fillStyle = display?.mode==="Confidence"
+      ? v>=.8&&v<=1?"#57E5C0":v>=.55&&v<.8?"#F5BE63":"#ff737c"
+      : v > 0.55 ? "#fff" : "#F5BE63";
     c.beginPath();
     c.arc(x * w, y * h, w / 220, 0, Math.PI * 2);
     c.fill();

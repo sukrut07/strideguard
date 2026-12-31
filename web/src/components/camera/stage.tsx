@@ -13,6 +13,7 @@ export default function CameraStage({
   privacy,
   onJoint,
   enable,
+  wireless,
   error,
 }: {
   video: RefObject<HTMLVideoElement | null>;
@@ -23,6 +24,7 @@ export default function CameraStage({
   privacy: boolean;
   onJoint: (id: number) => void;
   enable: () => void;
+  wireless?: boolean;
   error: string;
 }) {
   const [box, resize] = useState<ReturnType<typeof contain>>();
@@ -44,11 +46,13 @@ export default function CameraStage({
     observer.observe(stage);
     v.addEventListener("loadedmetadata", measure);
     v.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
     measure();
     return () => {
       observer.disconnect();
       v.removeEventListener("loadedmetadata", measure);
       v.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
     };
   }, [video]);
   return (
@@ -86,7 +90,7 @@ export default function CameraStage({
           }}
         />
       </div>
-      {!active && (
+      {!active && !wireless && (
         <div className="standby">
           <ScanLine size={58} />
           <h2>{error ? "Camera unavailable" : "Full-body tracking"}</h2>

@@ -6,13 +6,17 @@ const browser = await chromium.launch({
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
+    ...(process.env.SYNTHETIC_POSE
+      ? []
+      : ["--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m")]),
   ],
 });
 const p = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 try {
   p.setDefaultTimeout(14000);
-  const api = "http://127.0.0.1:8108";
+  const api = process.env.SYNTHETIC_POSE
+    ? "http://127.0.0.1:8119"
+    : "http://127.0.0.1:8108";
   const label = "Demo-" + Date.now();
   const response = await p.request.post(api + "/patients", { data: { label } });
   assert(response.ok());

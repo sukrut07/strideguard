@@ -18,6 +18,16 @@ try {
     );
     await page.goto(base + "/" + path);
     const google = page.getByRole("button", { name: "Continue with Google" });
+    if (path === "login") {
+      // Leave the provider lookup pending until the client cancels it.
+      await page.route("**/auth/v1/settings", () => {}, { times: 1 });
+      await google.click();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: /Couldn’t start Google/ })
+        .waitFor({ timeout: 20000 });
+      assert(await google.isEnabled());
+    }
     await google.click();
     await page
       .getByRole("alert")

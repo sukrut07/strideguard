@@ -52,6 +52,8 @@ export function monitor(
     state?: (s: Stage) => void;
     render?: (r: Reading) => void;
     speed?: number;
+    resolution?: [number, number];
+    onTrack?: (track: MediaStreamTrack) => void;
     adaptive?: boolean;
     onDevices?: (list: MediaDeviceInfo[]) => void;
   } = {},
@@ -94,7 +96,7 @@ export function monitor(
   };
   const refreshDevices = () => {
     void navigator.mediaDevices
-      ?.enumerateDevices()
+      ?.enumerateDevices?.()
       .then((list) => {
         if (active)
           options.onDevices?.(list.filter((d) => d.kind === "videoinput"));
@@ -103,7 +105,20 @@ export function monitor(
   };
   const disconnected = () =>
     error("Camera disconnected. Reconnect or switch cameras.");
+  const interrupted = () =>
+    error("Camera interrupted. Check framing and restart the camera.");
+  const hidden = () => {
+    if (document.hidden && !options.stream) interrupted();
+  };
+  const persist = (e: PageTransitionEvent) => {
+    if (e.persisted) interrupted();
+  };
   const stop = () => {
+    window.removeEventListener?.("pagehide", interrupted);
+    window.removeEventListener?.("pageshow", persist);
+    if (typeof document !== "undefined")
+      document.removeEventListener("visibilitychange", hidden);
+    stream?.getVideoTracks()[0]?.removeEventListener("mute", interrupted);
     active = false;
     clearTimeout(timeout);
     navigator.mediaDevices?.removeEventListener?.(
@@ -129,6 +144,10 @@ export function monitor(
     stage("ERROR");
     stop();
     const msg: Record<string, string> = {
+      SecurityError:
+        "Camera blocked by browser policy. Check site permissions.",
+      AbortError:
+        "Camera startup interrupted. Retry when the camera is available.",
       NotAllowedError:
         "Allow camera" +
         (audio ? " and microphone" : "") +
@@ -153,6 +172,10 @@ export function monitor(
   async function start() {
     if (!options.stream && !navigator.mediaDevices?.getUserMedia)
       throw Error("Use localhost or HTTPS in a camera-enabled browser.");
+    window.addEventListener?.("pagehide", interrupted);
+    window.addEventListener?.("pageshow", persist);
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", hidden);
     stage("REQUESTING_PERMISSION");
     const device = options.device;
     timeout = window.setTimeout(
@@ -166,7 +189,9 @@ export function monitor(
       options.stream ??
       (await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: 1280 },
+          width: { ideal: options.resolution?.[0] ?? 1280 },
+          height: { ideal: options.resolution?.[1] ?? 720 },
+          frameRate: { ideal: 30 },
           ...(device && device !== "user" && device !== "environment"
             ? { deviceId: { exact: device } }
             : { facingMode: { ideal: device || "user" } }),
@@ -185,6 +210,8 @@ export function monitor(
     if (track.readyState === "ended")
       throw Error("Camera disconnected. Reconnect or switch cameras.");
     track.addEventListener("ended", disconnected);
+    track.addEventListener("mute", interrupted);
+    options.onTrack?.(track);
     timeout = window.setTimeout(
       () => error("Camera playback timed out. Reconnect or switch cameras."),
       15000,
@@ -224,12 +251,26 @@ export function monitor(
           await import("@mediapipe/tasks-vision");
         const wasm = await FilesetResolver.forVisionTasks("/vision");
         if (!active) return;
-        const load = (delegate: "GPU" | "CPU") =>
-          PoseLandmarker.createFromOptions(wasm, {
-            baseOptions: { modelAssetPath: "/vision/pose.task", delegate },
-            runningMode: "VIDEO",
-            numPoses: 2,
-          });
+        const load = async (delegate: "GPU" | "CPU") => {
+          // MediaPipe appends a new script with load/error handlers on each
+          // initialization. Release only the loader added by this attempt.
+          const existing = new Set(Array.from(document.scripts ?? []));
+          try {
+            return await PoseLandmarker.createFromOptions(wasm, {
+              baseOptions: { modelAssetPath: "/vision/pose.task", delegate },
+              runningMode: "VIDEO",
+              numPoses: 2,
+            });
+          } finally {
+            for (const script of Array.from(document.scripts ?? [])) {
+              if (
+                !existing.has(script) &&
+                script.getAttribute("src") === wasm.wasmLoaderPath
+              )
+                script.remove();
+            }
+          }
+        };
         try {
           const gl = document.createElement("canvas").getContext("webgl2");
           if (!gl) throw Error("No WebGL2");
@@ -299,12 +340,12 @@ export function monitor(
             1000 / (options.speed || 15),
             options.adaptive ? cost * 1.1 : 0,
           );
-          nextDue = !options.adaptive
-            ? now + interval
-            : Math.max(
-                now + interval * 0.25,
-                Math.min(now, nextDue || now) + interval,
-              );
+          // Keep the requested cadence across uneven video callbacks. After a
+          // stall, skip missed slots instead of running a burst of inferences.
+          nextDue = Math.max(
+            now + interval * 0.25,
+            Math.min(now, nextDue || now) + interval,
+          );
           const w = video.videoWidth,
             h = video.videoHeight;
           if (canvas.width !== w || canvas.height !== h) {
@@ -346,7 +387,7 @@ export function monitor(
             maxWidth = cost > 65 ? 640 : cost < 40 ? 960 : maxWidth;
           watchVisibility();
           const p =
-            poses.length === 1
+            poses.length === 1 && poses[0].length===33
               ? poses[0].map((k) => [k.x, k.y, k.z, k.visibility])
               : [];
           if (!options.render) draw(canvas, p.length ? p : undefined);

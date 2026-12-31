@@ -33,6 +33,10 @@ export async function workspaceSession(page) {
     await page.locator("[name=password]").fill("Test-only-1234");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL((url) => url.pathname === "/");
+    const menu = page
+      .locator("header details summary")
+      .filter({ hasText: "Menu" });
+    if (await menu.isVisible()) await menu.click();
     await page.locator('header a[href="/workspace"]:visible').first().click();
   }
   await page.locator(".rail").waitFor({ state: "attached" });

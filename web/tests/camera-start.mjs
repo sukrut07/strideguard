@@ -106,3 +106,26 @@ assert.deepEqual(
 ring.push({ width: 100, height: 200 });
 assert.equal(ring.latest().length, 1);
 console.log("Late grant, permission denial and bounded history passed");
+
+for (const [name, message] of [
+  ["NotFoundError", /No camera found/],
+  ["NotReadableError", /Camera busy/],
+  ["OverconstrainedError", /Camera unavailable/],
+  ["AbortError", /startup interrupted/],
+  ["SecurityError", /blocked by browser policy/],
+]) {
+  navigator.mediaDevices.getUserMedia = async () => {
+    throw new DOMException("synthetic", name);
+  };
+  monitor({}, {}, false, assert.fail, (msg) => failures.push(msg));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(failures.at(-1), message);
+}
+Object.defineProperty(navigator, "mediaDevices", {
+  configurable: true,
+  value: undefined,
+});
+monitor({}, {}, false, assert.fail, (msg) => failures.push(msg));
+await new Promise((resolve) => setImmediate(resolve));
+assert.match(failures.at(-1), /localhost or HTTPS/);
+console.log("All camera error taxonomy checks passed");

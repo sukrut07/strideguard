@@ -6,7 +6,9 @@ const b = await chromium.launch({
   args: [
     "--use-fake-ui-for-media-stream",
     "--use-fake-device-for-media-stream",
-    "--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m"),
+    ...(process.env.SYNTHETIC_POSE
+      ? []
+      : ["--use-file-for-fake-video-capture=" + resolve("../data/motion.y4m")]),
   ],
 });
 try {
@@ -14,10 +16,11 @@ try {
   p.setDefaultTimeout(25000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  const url = "http://localhost:3000/live";
+  const url =
+    (process.env.TEST_WEB_ORIGIN || "http://localhost:3000") + "/live";
   await p.goto(url, { waitUntil: "networkidle" });
   await fillIntake(p);
-  // Stub just one permission refusal. All subsequent media and inference are real.
+  // Stub just one permission refusal. Continue with the selected camera and inference fixture.
   await p.evaluate(() => {
     const media = navigator.mediaDevices;
     const original = media.getUserMedia;
@@ -75,12 +78,15 @@ try {
   await click("Show panel");
   await click("Movement");
   await p.getByText(/Research preview/).click();
-  await p.locator(".research strong").filter({ hasText: /Squat pattern|No consistent match/ }).waitFor();
+  await p
+    .locator(".research strong")
+    .filter({ hasText: /Squat pattern|No consistent match/ })
+    .waitFor();
   await click("Joints");
   await p.getByLabel("Inspect joint").selectOption("26");
   await click("Freeze for replay");
   await click("Resume live diagram");
-  await click("Switch camera");
+  await click("Flip · Switch camera");
   await p.waitForFunction(() =>
     document
       .querySelector(".feedline b")
