@@ -9,21 +9,36 @@ export default function StridePreview() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(8);
   const [fallback, setFallback] = useState(false);
-  const manualPause = useRef(false);
+  const userPaused = useRef(false);
   const ended = time >= duration;
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const player = video.current!;
     let visible = false;
-    const sync = () => {
-      const reduced =
-        media.matches || document.documentElement.classList.contains("reduce");
-      if (!visible || reduced || document.hidden || manualPause.current)
+    const reduced = () =>
+      media.matches || document.documentElement.classList.contains("reduce");
+    let reduce = reduced();
+    function sync() {
+      if (
+        !visible ||
+        document.hidden ||
+        reduce ||
+        userPaused.current ||
+        fallback
+      ) {
         player.pause();
-      else void player.play().catch(() => {});
-    };
-    const view = new IntersectionObserver(([entry]) => {
+      } else {
+        void player.play().catch(() => {});
+      }
+    }
+    function preferenceChanged() {
+      const next = reduced();
+      if (next === reduce) return;
+      reduce = next;
+      sync();
+    }
+    const viewport = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible && !player.hasAttribute("src")) {
         player.poster = "/guide/stride-slow.png";
@@ -31,25 +46,26 @@ export default function StridePreview() {
       }
       sync();
     });
-    view.observe(player);
-    document.addEventListener("visibilitychange", sync);
-    const obs = new MutationObserver(sync);
+    viewport.observe(player);
+    const obs = new MutationObserver(preferenceChanged);
     obs.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
-    media.addEventListener("change", sync);
+    media.addEventListener("change", preferenceChanged);
+    document.addEventListener("visibilitychange", sync);
     return () => {
-      view.disconnect();
-      document.removeEventListener("visibilitychange", sync);
+      viewport.disconnect();
       obs.disconnect();
-      media.removeEventListener("change", sync);
+      media.removeEventListener("change", preferenceChanged);
+      document.removeEventListener("visibilitychange", sync);
+      player.pause();
     };
-  }, []);
+  }, [fallback]);
 
   function toggle() {
     const player = video.current!;
-    manualPause.current = !player.paused;
+    userPaused.current = !player.paused;
     if (player.paused) {
       if (player.currentTime >= duration) player.currentTime = 0;
       void player.play().catch((error) => {
@@ -64,7 +80,7 @@ export default function StridePreview() {
         muted
         loop
         playsInline
-        preload="metadata"
+        preload="none"
         controls={fallback}
         aria-label="Simulated stride with a synchronized knee flexion graph"
         onClick={fallback ? undefined : toggle}
@@ -100,7 +116,7 @@ export default function StridePreview() {
             aria-valuetext={Math.round((time / duration) * 100) + "% of stride"}
             onChange={(e) => {
               const player = video.current!;
-              manualPause.current = true;
+              userPaused.current = true;
               player.pause();
               player.currentTime = e.target.valueAsNumber;
               setTime(player.currentTime);

@@ -10,6 +10,7 @@ for (const action of [0, 1, 2])
   }
 for (const webgl of [true, false]) {
   const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
     args: [webgl ? "--enable-unsafe-swiftshader" : "--disable-webgl"],
   });
   try {
@@ -24,7 +25,10 @@ for (const webgl of [true, false]) {
     const button = (name) => lab.getByRole("button", { name, exact: true });
     await lab.scrollIntoViewIfNeeded();
     await lab.getByText(webgl ? /WebGL/ : /2D fallback/).waitFor();
+    const orbit = button("Auto rotate 360 degrees");
+    await orbit.click();
     await button("Pause walking cycle").click();
+    assert.equal(await orbit.getAttribute("aria-pressed"), "false");
     await button("Squat").click();
     await lab.getByRole("button", { name: /Bottom/ }).click();
     await lab.getByText(/Knee \d+°/).waitFor();

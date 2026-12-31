@@ -20,9 +20,9 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css}\"",
-    "test": "node tests/engine.mjs && node tests/network.mjs && node tests/optical.mjs",
-    "test:unit": "node tests/engine.mjs && node tests/network.mjs && node tests/optical.mjs",
-    "test:e2e": "node tests/hydration.mjs && node tests/access.mjs && node tests/landing-review.mjs && node tests/workflow-contrast.mjs && node tests/scroll-stack.mjs && node tests/motion.mjs && node tests/preferences.mjs",
+    "test": "node tests/engine.mjs && node tests/network.mjs && node tests/optical.mjs && node tests/camera-start.mjs",
+    "test:unit": "node tests/engine.mjs && node tests/network.mjs && node tests/optical.mjs && node tests/camera-start.mjs",
+    "test:e2e": "node tests/hydration.mjs && node tests/access.mjs && node tests/landing-review.mjs && node tests/workflow-contrast.mjs && node tests/scroll-stack.mjs && node tests/motion.mjs && node tests/preferences.mjs && node tests/preview.mjs",
     "test:a11y": "node tests/access.mjs && node tests/workflow-contrast.mjs",
     "start": "next start",
     "assets": "mkdir -p public/vision && cp ../data/pose.task public/vision/ && cp node_modules/@mediapipe/tasks-vision/wasm/* public/vision/"
