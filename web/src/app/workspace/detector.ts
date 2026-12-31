@@ -415,9 +415,17 @@ export function monitor(
             Math.max(p[27][1], p[28][1]) > 0.98
           ) {
             status = "Full body needed";
-            advice = !seen(27, 28)
-              ? "Include both ankles. Move the camera farther back or tilt it down."
-              : "Fit head, shoulders, hips and both feet inside the frame. Check for obstructions.";
+            advice = !seen(0)
+              ? "Center your head inside the frame."
+              : !seen(11, 12)
+                ? "Step back so both shoulders are visible."
+                : !seen(23, 24)
+                  ? "Step back or tilt down to include both hips."
+                  : !seen(25, 26)
+                    ? "Step back so both knees are visible."
+                    : !seen(27, 28)
+                      ? "Move the camera farther back or tilt down to include both ankles."
+                      : "Leave clear space above the head and below both feet.";
           }
           // Capture-only heuristic warnings. Never classify a condition from pose.
           if (limits && status === "Full body visible") {

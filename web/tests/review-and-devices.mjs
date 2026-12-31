@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  describeCameraInventory,
   formatTrackSummary,
   inferFacingFromLabel,
   isMobileDevice,
@@ -75,9 +76,40 @@ assert.equal(
   }),
   "cam-b",
 );
+assert.equal(
+  nextCameraDevice({
+    active: true,
+    selected: "mock-back-id",
+    currentLabel: "camera2 0, facing back",
+    devices: multi,
+  }),
+  "user",
+);
 assert.match(
   formatTrackSummary({ facingMode: "environment", width: 1280, height: 720, frameRate: 30 }),
   /Rear camera · 1280×720 · 30 fps/,
+);
+assert.match(
+  formatTrackSummary({ width: 1280, height: 720, frameRate: 30 }, "user", "Front Camera"),
+  /Front camera · 1280×720 · 30 fps/,
+);
+assert.equal(
+  describeCameraInventory({
+    mobile: true,
+    permission: "denied",
+    devices: [],
+  }),
+  "Mobile device detected · Camera blocked in browser settings",
+);
+assert.equal(
+  describeCameraInventory({
+    mobile: true,
+    permission: "granted",
+    devices: multi,
+    active: true,
+    settings: { facingMode: "environment", width: 1280, height: 720, frameRate: 30 },
+  }),
+  "Mobile device detected · 2 cameras detected · Rear camera · 1280×720 · 30 fps",
 );
 
 // Verify non-diagnostic review Q&A behavior.

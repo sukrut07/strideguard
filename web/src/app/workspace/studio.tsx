@@ -6,7 +6,7 @@ import { monitor, type Reading } from "./detector";
 import type { Requester } from "./api";
 import { library, type Action } from "./movements";
 import {
-  formatTrackSummary,
+  describeCameraInventory,
   inferFacingFromLabel,
   isMobileDevice,
   nextCameraDevice,
@@ -98,6 +98,7 @@ export function Studio({
     ),
     [deviceId, setDeviceId] = useState(""),
     [trackSettings, setTrackSettings] = useState<MediaTrackSettings>(),
+    [trackLabel, setTrackLabel] = useState(""),
     [stream, connect] = useState<MediaStream>(),
     [rows, save] = useState<Step[]>([]),
     [active, start] = useState(false),
@@ -106,7 +107,7 @@ export function Studio({
     [phase, show] = useState("Waiting"),
     [note, write] = useState(""),
     [retry, reset] = useState(0);
-  const { mobile, devices, setDevices } = useCameraDevices();
+  const { mobile, permission, devices, setDevices } = useCameraDevices();
   const activeTrack = useRef<MediaStreamTrack | undefined>(undefined);
   const firstTask = steps[0];
   useEffect(() => {
@@ -242,6 +243,7 @@ export function Studio({
       (err) => {
         activeTrack.current = undefined;
         setTrackSettings(undefined);
+        setTrackLabel("");
         say(err);
         start(false);
       },
@@ -257,6 +259,7 @@ export function Studio({
         onTrack(track) {
           activeTrack.current = track;
           setTrackSettings(track.getSettings?.());
+          setTrackLabel(track.label || "");
         },
       },
     );
@@ -265,6 +268,7 @@ export function Studio({
     choose(value);
     setDeviceId("");
     setTrackSettings(undefined);
+    setTrackLabel("");
     start(false);
     pause(false);
     connect(undefined);
@@ -278,6 +282,7 @@ export function Studio({
       active,
       selected: deviceId || camera,
       currentFacing: current?.facingMode,
+      currentLabel: activeTrack.current?.label,
       currentDeviceId: current?.deviceId,
       devices,
     });
@@ -309,11 +314,15 @@ export function Studio({
               )}
             </div>
             <small>
-              {mobile ? "Mobile device detected" : "Desktop browser"}
-              {devices.length
-                ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
-                : ""}
-              {active ? ` · ${formatTrackSummary(trackSettings, camera)}` : ""}
+              {describeCameraInventory({
+                mobile,
+                permission,
+                devices,
+                active,
+                settings: trackSettings,
+                trackLabel,
+                fallbackFacing: camera,
+              })}
             </small>
             <p role="status">{message}</p>
           </>

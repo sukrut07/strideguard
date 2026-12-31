@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type CameraFacing = "user" | "environment";
+export type CameraPermission =
+  | "granted"
+  | "prompt"
+  | "denied"
+  | "unsupported"
+  | "unknown";
 
 export function isMobileDevice(): boolean {
   if (typeof window === "undefined") return false;
@@ -32,16 +38,41 @@ export async function enumerateVideoInputs(): Promise<MediaDeviceInfo[]> {
   }
 }
 
+export async function queryCameraPermission(): Promise<CameraPermission> {
+  if (
+    typeof window !== "undefined" &&
+    window.isSecureContext === false
+  ) {
+    return "unsupported";
+  }
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia)
+    return "unsupported";
+  try {
+    const perm = await navigator.permissions?.query?.({
+      name: "camera" as PermissionName,
+    });
+    if (perm?.state === "granted" || perm?.state === "prompt" || perm?.state === "denied") {
+      return perm.state;
+    }
+  } catch {
+    // Firefox and Safari do not expose the "camera" descriptor in Permissions API.
+  }
+  return "unknown";
+}
+
 /** Pick the next front/rear facing preference or hardware camera when switching lenses. */
 export function nextCameraDevice(opts: {
   active?: boolean;
   selected: string;
   currentFacing?: string;
+  currentLabel?: string;
   currentDeviceId?: string;
   devices: MediaDeviceInfo[];
 }): string {
-  if (opts.currentFacing === "user" || opts.currentFacing === "environment") {
-    return opts.currentFacing === "environment" ? "user" : "environment";
+  const resolvedFacing =
+    opts.currentFacing || inferFacingFromLabel(opts.currentLabel || "");
+  if (resolvedFacing === "user" || resolvedFacing === "environment") {
+    return resolvedFacing === "environment" ? "user" : "environment";
   }
   if (opts.selected === "user" || opts.selected === "environment") {
     return opts.selected === "environment" ? "user" : "environment";
@@ -58,7 +89,10 @@ export function nextCameraDevice(opts: {
 export function formatTrackSummary(
   settings?: MediaTrackSettings,
   fallbackFacing?: string,
+  trackLabel?: string,
 ): string {
+  const inferred =
+    settings?.facingMode || inferFacingFromLabel(trackLabel || "");
   if (!settings) {
     return fallbackFacing === "environment"
       ? "Rear camera preferred"
@@ -67,11 +101,11 @@ export function formatTrackSummary(
         : "Camera ready";
   }
   const facing =
-    settings.facingMode === "environment"
+    inferred === "environment"
       ? "Rear camera"
-      : settings.facingMode === "user"
+      : inferred === "user"
         ? "Front camera"
-        : "Active camera";
+        : trackLabel || "Active camera";
   const dims =
     settings.width && settings.height
       ? `${settings.width}×${settings.height}`
@@ -80,12 +114,46 @@ export function formatTrackSummary(
   return [facing, dims, fps].filter(Boolean).join(" · ");
 }
 
+export function describeCameraInventory(opts: {
+  mobile: boolean;
+  permission: CameraPermission;
+  devices: MediaDeviceInfo[];
+  active?: boolean;
+  settings?: MediaTrackSettings;
+  trackLabel?: string;
+  fallbackFacing?: string;
+}): string {
+  const parts: string[] = [
+    opts.mobile ? "Mobile device detected" : "Desktop browser",
+  ];
+  const labeled = opts.devices.filter((d) => d.deviceId);
+  if (opts.permission === "unsupported") {
+    parts.push("Camera requires HTTPS or localhost");
+  } else if (opts.permission === "denied") {
+    parts.push("Camera blocked in browser settings");
+  } else if (labeled.length > 0) {
+    parts.push(`${labeled.length} camera${labeled.length > 1 ? "s" : ""} detected`);
+  } else if (opts.devices.length > 0) {
+    parts.push("Grant camera permission to detect lenses");
+  } else {
+    parts.push("No cameras detected yet");
+  }
+  if (opts.active) {
+    parts.push(
+      formatTrackSummary(opts.settings, opts.fallbackFacing, opts.trackLabel),
+    );
+  }
+  return parts.join(" · ");
+}
+
 export function useCameraDevices() {
   const [mobile, setMobile] = useState(false);
+  const [permission, setPermission] = useState<CameraPermission>("unknown");
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 
   const refresh = useCallback(() => {
     void enumerateVideoInputs().then(setDevices);
+    void queryCameraPermission().then(setPermission);
   }, []);
 
   useEffect(() => {
@@ -100,5 +168,5 @@ export function useCameraDevices() {
     };
   }, [refresh]);
 
-  return { mobile, devices, setDevices, refresh };
+  return { mobile, permission, devices, setDevices, refresh };
 }

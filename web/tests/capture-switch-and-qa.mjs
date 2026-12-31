@@ -230,8 +230,32 @@ try {
     "user",
   );
 
+  // 4. Verify OAuth error notice, unconfirmed email resend, and profile continuation
+  const authContext = await browser.newContext();
+  const authPage = await authContext.newPage();
+  authPage.setDefaultTimeout(10000);
+  await authPage.goto(`${origin}/login?error=access_denied`);
+  await authPage.getByRole("status").filter({ hasText: /Sign-in was cancelled/i }).waitFor();
+  assert(!authPage.url().includes("access_denied"));
+
+  let resentCalled = false;
+  await authPage.route("**/auth/v1/token**", (route) =>
+    route.fulfill({ status: 400, json: { error_description: "Email not confirmed", message: "Email not confirmed" } }),
+  );
+  await authPage.route("**/auth/v1/resend**", (route) => {
+    resentCalled = true;
+    return route.fulfill({ json: {} });
+  });
+  await authPage.locator('[name="email"]').fill("clinician@example.org");
+  await authPage.locator('[name="password"]').fill("Test-only-1234");
+  await authPage.getByRole("button", { name: "Sign in", exact: true }).click();
+  await authPage.getByRole("button", { name: "Resend confirmation email" }).click();
+  await authPage.getByText(/Confirmation email sent/i).waitFor();
+  assert(resentCalled);
+  await authContext.close();
+
   assert.deepEqual(errors, []);
-  console.log("Mobile capture, studio camera switch, and review Q&A passed");
+  console.log("Mobile capture, studio camera switch, review Q&A, and auth flows passed");
 } finally {
   await browser.close();
 }

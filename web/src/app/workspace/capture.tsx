@@ -3,14 +3,14 @@ import { SwitchCamera } from "lucide-react";
 import { Manual, Conditions, context } from "./mobility";
 import { useRef, useEffect, useState } from "react";
 import { cloud, type Requester, type Visit } from "./api";
-import { monitor } from "./detector";
 import {
-  formatTrackSummary,
+  describeCameraInventory,
   inferFacingFromLabel,
   isMobileDevice,
   nextCameraDevice,
   useCameraDevices,
 } from "./devices";
+import { monitor, type Reading } from "./detector";
 
 const MAX_FILE_BYTES = 104_857_600;
 const DIRECT_STORAGE_THRESHOLD_BYTES = 3_500_000;
@@ -72,8 +72,10 @@ function Recorder({ api, patient, done }: Props) {
     [mirror, M] = useState(false),
     [idemKey, setIdemKey] = useState(""),
     [device, setDevice] = useState("user"),
-    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>();
-  const { mobile, devices, setDevices } = useCameraDevices();
+    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>(),
+    [trackLabel, setTrackLabel] = useState(""),
+    [latestReading, setLatestReading] = useState<Reading>();
+  const { mobile, permission, devices, setDevices, refresh } = useCameraDevices();
   const video = useRef<HTMLVideoElement>(null),
     overlay = useRef<HTMLCanvasElement>(null),
     rec = useRef<MediaRecorder | null>(null),
@@ -105,6 +107,7 @@ function Recorder({ api, patient, done }: Props) {
       (r) => {
         S(r.status);
         help(r.advice);
+        setLatestReading(r);
       },
       (message) => {
         const recorder = rec.current;
@@ -116,17 +119,24 @@ function Recorder({ api, patient, done }: Props) {
         }
         activeTrack.current = undefined;
         setTrackSettings(undefined);
+        setTrackLabel("");
+        setLatestReading(undefined);
         E(message);
         L(false);
         R(false);
+        refresh();
       },
       {
         device,
-        onDevices: setDevices,
+        onDevices: (list) => {
+          setDevices(list);
+          refresh();
+        },
         onTrack(track) {
           activeTrack.current = track;
           const settings = track.getSettings?.();
           setTrackSettings(settings);
+          setTrackLabel(track.label || "");
           if (!manualMirror.current) {
             const facing =
               settings?.facingMode ??
@@ -147,7 +157,7 @@ function Recorder({ api, patient, done }: Props) {
       clearTimeout(cueTimer.current);
       stop();
     };
-  }, [live, device, setDevices]);
+  }, [live, device, setDevices, refresh]);
 
   function applyDevice(next: string) {
     manualDevice.current = true;
@@ -171,6 +181,7 @@ function Recorder({ api, patient, done }: Props) {
         active: live,
         selected: device,
         currentFacing: current?.facingMode,
+        currentLabel: activeTrack.current?.label,
         currentDeviceId: current?.deviceId,
         devices,
       }),
@@ -361,11 +372,15 @@ function Recorder({ api, patient, done }: Props) {
       <div className="cards">
         <div className="panel">
           <small>
-            {mobile ? "Mobile device detected" : "Desktop browser"}
-            {devices.length
-              ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
-              : ""}
-            {live ? ` · ${formatTrackSummary(trackSettings, device)}` : ""}
+            {describeCameraInventory({
+              mobile,
+              permission,
+              devices,
+              active: live,
+              settings: trackSettings,
+              trackLabel,
+              fallbackFacing: device,
+            })}
           </small>
           <div className="row">
             <label>
@@ -483,6 +498,8 @@ function Recorder({ api, patient, done }: Props) {
                       manualMirror.current = false;
                       activeTrack.current = undefined;
                       setTrackSettings(undefined);
+                      setTrackLabel("");
+                      setLatestReading(undefined);
                       L(false);
                       M(false);
                     }}
@@ -502,6 +519,7 @@ function Recorder({ api, patient, done }: Props) {
               muted={live}
               playsInline
               controls={!live}
+              className="w-full max-h-[64svh] object-contain"
               src={preview || undefined}
               onError={() => {
                 if (!live && preview)
@@ -509,7 +527,7 @@ function Recorder({ api, patient, done }: Props) {
               }}
             />
             <canvas
-              className="absolute inset-0 w-full h-full pointer-events-none"
+              className="absolute inset-0 w-full h-full object-contain pointer-events-none"
               ref={overlay}
             />
             {[chair, line].map((x, i) => (
@@ -523,6 +541,14 @@ function Recorder({ api, patient, done }: Props) {
               />
             ))}
           </div>
+          {live && latestReading && (
+            <small>
+              {latestReading.status} · {latestReading.visible}/33 joints ·{" "}
+              {latestReading.rate} fps ·{" "}
+              {latestReading.light >= 35 ? "Light OK" : "Low light"} —{" "}
+              {latestReading.advice}
+            </small>
+          )}
         </div>
         <div className="panel">
           <p>

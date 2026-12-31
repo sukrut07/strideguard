@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { client, type Requester } from "./api";
 import {
-  formatTrackSummary,
+  describeCameraInventory,
   inferFacingFromLabel,
   nextCameraDevice,
   useCameraDevices,
@@ -150,8 +150,9 @@ export function Pair({
     [quality, report] = useState(""),
     [rear, flip] = useState(true),
     [deviceId, setDeviceId] = useState(""),
-    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>();
-  const { mobile, devices, refresh } = useCameraDevices();
+    [trackSettings, setTrackSettings] = useState<MediaTrackSettings>(),
+    [trackLabel, setTrackLabel] = useState("");
+  const { mobile, permission, devices, refresh } = useCameraDevices();
   const deadline = useRef<number>(undefined),
     reconnect = useRef<number>(undefined);
   const peer = useRef<RTCPeerConnection | null>(null),
@@ -199,6 +200,7 @@ export function Pair({
     setCode("");
     setBusy(false);
     setTrackSettings(undefined);
+    setTrackLabel("");
     status(message);
   }
   useEffect(() => {
@@ -369,6 +371,8 @@ export function Pair({
               selected: deviceId || (rear ? "environment" : "user"),
               currentFacing:
                 trackSettings?.facingMode ?? (rear ? "environment" : "user"),
+              currentLabel:
+                local.current?.getVideoTracks()?.[0]?.label ?? trackLabel,
               currentDeviceId: trackSettings?.deviceId,
               devices,
             });
@@ -423,6 +427,7 @@ export function Pair({
       if (video.current) video.current.srcObject = next;
       const settings = nextTrack.getSettings?.();
       setTrackSettings(settings);
+      setTrackLabel(nextTrack.label || "");
       setDeviceId(nextDeviceId);
       const facing = settings?.facingMode;
       flip(facing ? facing === "environment" : nextRear);
@@ -454,6 +459,7 @@ export function Pair({
         };
         const settings = track.getSettings?.();
         setTrackSettings(settings);
+        setTrackLabel(track.label || "");
         const facing = settings?.facingMode;
         if (facing) flip(facing === "environment");
         refresh();
@@ -505,13 +511,15 @@ export function Pair({
           {ticket && (
             <>
               <small>
-                {mobile ? "Mobile device detected" : "Desktop browser"}
-                {devices.length
-                  ? ` · ${devices.length} camera${devices.length > 1 ? "s" : ""} detected`
-                  : ""}
-                {trackSettings
-                  ? ` · ${formatTrackSummary(trackSettings, rear ? "environment" : "user")}`
-                  : ""}
+                {describeCameraInventory({
+                  mobile,
+                  permission,
+                  devices,
+                  active: msg === "Camera active",
+                  settings: trackSettings,
+                  trackLabel,
+                  fallbackFacing: rear ? "environment" : "user",
+                })}
               </small>
               {msg === "Camera active" && (
                 <button type="button" onClick={() => void switchLens()}>

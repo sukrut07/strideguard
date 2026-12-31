@@ -681,15 +681,15 @@ export default function Studio({
                 aria-label="Flip · Switch camera"
                 title="Switch camera"
                 onClick={() => {
-                  const current = (
+                  const activeTrack = (
                     video.current?.srcObject as MediaStream | null
-                  )
-                    ?.getVideoTracks()[0]
-                    ?.getSettings();
+                  )?.getVideoTracks()[0];
+                  const current = activeTrack?.getSettings();
                   const next = nextCameraDevice({
                     active,
                     selected: device,
                     currentFacing: current?.facingMode,
+                    currentLabel: activeTrack?.label,
                     currentDeviceId: current?.deviceId,
                     devices,
                   });

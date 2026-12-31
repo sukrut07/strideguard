@@ -51,7 +51,8 @@ export function readProfile(raw: Record<string, unknown> = {}) {
       : "";
   const data: Details = { profession: role };
   for (const [key] of requiredFields(role)) {
-    const value = raw[key];
+    const value =
+      key === "full_name" ? (raw.full_name ?? raw.name) : raw[key];
     data[key] = typeof value === "string" ? value.trim() : "";
   }
   return data;
@@ -126,10 +127,12 @@ export function AccountProfile({
   user,
   logout,
   required = false,
+  onSaved,
 }: {
   user: User;
   logout: () => void;
   required?: boolean;
+  onSaved?: (updated: User) => void;
 }) {
   const [busy, wait] = useState(false),
     [message, say] = useState("");
@@ -169,9 +172,12 @@ export function AccountProfile({
           if (!complete(data)) return say("Complete the required fields.");
           wait(true);
           try {
-            const { error } = await cloud.auth.updateUser({ data });
+            const { data: updated, error } = await cloud.auth.updateUser({
+              data,
+            });
             if (error) throw error;
             say("Profile saved.");
+            if (updated.user) onSaved?.(updated.user);
           } catch {
             say(
               "Could not save your profile. Check your connection and try again.",

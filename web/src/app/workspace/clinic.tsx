@@ -103,6 +103,11 @@ export default function Clinic({
           user={session.user}
           logout={logout}
           required={!profileOnly}
+          onSaved={(updated) => {
+            if (!profileOnly) {
+              setSession((prev) => (prev ? { ...prev, user: updated } : prev));
+            }
+          }}
         />
       );
     }

@@ -19,14 +19,62 @@ import "./account.css";
 
 const registration = process.env.NEXT_PUBLIC_ALLOW_SIGNUP !== "false";
 
+function safeNextPath(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\"))
+    return null;
+  return raw;
+}
+
+function readAuthUrlError(): string {
+  if (typeof window === "undefined") return "";
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const desc = query.get("error_description") || hash.get("error_description");
+  const code = query.get("error") || hash.get("error");
+  if (!desc && !code) return "";
+  if (code === "access_denied") return "Sign-in was cancelled. Try again when ready.";
+  return desc || "Authentication link expired or failed. Request a new one or sign in below.";
+}
+
+function formatAuthError(err: unknown): { message: string; unconfirmed: boolean } {
+  const raw = err instanceof Error ? err.message : "Unable to connect. Try again.";
+  const lower = raw.toLowerCase();
+  if (lower.includes("email not confirmed")) {
+    return {
+      message: "Confirm your email address from the link we sent before signing in.",
+      unconfirmed: true,
+    };
+  }
+  if (lower.includes("invalid login credentials")) {
+    return {
+      message: "Incorrect email or password. Check both fields or reset your password.",
+      unconfirmed: false,
+    };
+  }
+  return { message: raw, unconfirmed: false };
+}
+
 function useSignedIn() {
   const [active, setActive] = useState<boolean | null>(cloud ? null : demo);
   useEffect(() => {
     if (!cloud) return;
+    let mounted = true;
     const { data } = cloud.auth.onAuthStateChange((_, session) =>
       setActive(Boolean(session)),
     );
-    return () => data.subscription.unsubscribe();
+    void cloud.auth
+      .getSession()
+      .then(({ data: initial }) => {
+        if (mounted)
+          setActive((prev) => (prev === null ? Boolean(initial.session) : prev));
+      })
+      .catch(() => {
+        if (mounted) setActive((prev) => (prev === null ? false : prev));
+      });
+    return () => {
+      mounted = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
   return active;
 }
@@ -56,11 +104,32 @@ export function AccountLinks({ mobile = false }: { mobile?: boolean }) {
 export function AccountPage({ signup = false }: { signup?: boolean }) {
   const active = useSignedIn();
   const router = useRouter();
+  const [urlNotice, setUrlNotice] = useState("");
   useEffect(() => {
-    if (active) router.replace("/");
+    const err = readAuthUrlError();
+    if (err) {
+      queueMicrotask(() => setUrlNotice(err));
+      const clean = new URL(window.location.href);
+      ["error", "error_code", "error_description"].forEach((k) =>
+        clean.searchParams.delete(k),
+      );
+      window.history.replaceState(
+        null,
+        "",
+        clean.pathname + (clean.search || ""),
+      );
+    }
+  }, []);
+  useEffect(() => {
+    if (!active) return;
+    const next =
+      typeof window !== "undefined"
+        ? safeNextPath(new URLSearchParams(window.location.search).get("next"))
+        : null;
+    router.replace(next || "/");
   }, [active, router]);
   if (active !== false) return <p role="status">Checking session…</p>;
-  return <AccountForm signup={signup} />;
+  return <AccountForm signup={signup} notice={urlNotice} />;
 }
 
 export function AccountForm({
@@ -74,6 +143,9 @@ export function AccountForm({
   const [visible, show] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState("");
   useEffect(() => {
@@ -146,6 +218,8 @@ export function AccountForm({
               const email = value("email"),
                 password = String(data.get("password"));
               setError("");
+              setUnconfirmed(false);
+              setResent("");
               if (create && password !== data.get("confirmation"))
                 return setError("The passwords do not match.");
               const profile = create
@@ -167,13 +241,15 @@ export function AccountForm({
                     })
                   : await cloud.auth.signInWithPassword({ email, password });
                 if (result.error) throw result.error;
-                if (create && !result.data.session) setSent(true);
+                if (create && !result.data.session) {
+                  setPendingEmail(email);
+                  setSent(true);
+                }
               } catch (err) {
-                setError(
-                  err instanceof Error
-                    ? err.message
-                    : "Unable to connect. Try again.",
-                );
+                const parsed = formatAuthError(err);
+                setPendingEmail(email);
+                setUnconfirmed(parsed.unconfirmed);
+                setError(parsed.message);
               } finally {
                 setBusy(false);
               }
@@ -230,6 +306,9 @@ export function AccountForm({
                   type="email"
                   name="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   maxLength={254}
                 />
@@ -270,7 +349,39 @@ export function AccountForm({
               </label>
             )}
             {error ? (
-              <p role="alert">{error}</p>
+              <div role="alert">
+                <p>{error}</p>
+                {unconfirmed && pendingEmail && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!cloud || busy) return;
+                      setBusy(true);
+                      setResent("");
+                      try {
+                        const { error: resendErr } = await cloud.auth.resend({
+                          type: "signup",
+                          email: pendingEmail,
+                          options: {
+                            emailRedirectTo: window.location.origin + "/login",
+                          },
+                        });
+                        if (resendErr) throw resendErr;
+                        setResent("Confirmation email sent. Check your inbox.");
+                      } catch {
+                        setResent("Could not resend link right now. Try again shortly.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Resend confirmation email
+                  </button>
+                )}
+                {resent && <p role="status">{resent}</p>}
+              </div>
             ) : (
               notice && <p role="status">{notice}</p>
             )}
