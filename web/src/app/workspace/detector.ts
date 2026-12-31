@@ -1,3 +1,4 @@
+import { projected, reliable } from "../../components/pose/geometry.ts";
 import { draw } from "./skeleton";
 
 export type Stage =
@@ -38,13 +39,6 @@ export type Reading = {
   light: number;
 };
 type Point = number[];
-function angle(a: Point, b: Point, c: Point, w: number, h: number) {
-  const heading = (p: Point) =>
-    Math.atan2((p[1] - b[1]) * h, (p[0] - b[0]) * w);
-  return Math.round(
-    (Math.acos(Math.cos(heading(a) - heading(c))) * 180) / Math.PI,
-  );
-}
 export function monitor(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
@@ -356,8 +350,7 @@ export function monitor(
               ? poses[0].map((k) => [k.x, k.y, k.z, k.visibility])
               : [];
           if (!options.render) draw(canvas, p.length ? p : undefined);
-          const visible = (k: Point) =>
-            k[3] >= 0.55 && k[0] >= 0 && k[0] <= 1 && k[1] >= 0 && k[1] <= 1;
+          const visible = reliable;
           const seen = (...ids: number[]) =>
             ids.every((i) => p[i] && visible(p[i]));
           let status = "Full body visible",
@@ -412,31 +405,27 @@ export function monitor(
             windowStart = now;
             count = 0;
           }
+          // Match the inspector's visibility and minimum pixel-length checks.
           const knee = (i: number) =>
-            light >= 35 && seen(i, i + 2, i + 4)
-              ? angle(p[i], p[i + 2], p[i + 4], w, h)
-              : undefined;
+            light >= 35 ? projected(p, i + 2, w, h) : undefined;
           const mid = (i: number, axis: number) =>
             (p[i][axis] + p[i + 1][axis]) / 2;
+          const hasTorso = light >= 35 && seen(11, 12, 23, 24);
+          const dx = hasTorso ? (mid(11, 0) - mid(23, 0)) * w : 0;
+          const dy = hasTorso ? (mid(23, 1) - mid(11, 1)) * h : 0;
           const tilt =
-            light >= 35 && seen(11, 12, 23, 24)
-              ? Math.round(
-                  (Math.atan2(
-                    Math.abs(mid(11, 0) - mid(23, 0)) * w,
-                    (mid(23, 1) - mid(11, 1)) * h,
-                  ) *
-                    180) /
-                    Math.PI,
-                )
+            Math.hypot(dx, dy) >= 1
+              ? Math.round((Math.atan2(Math.abs(dx), dy) * 180) / Math.PI)
               : undefined;
-          const torso = Math.max(0.04, midSafe());
-          function midSafe() {
-            return seen(11, 12, 23, 24) ? Math.abs(mid(23, 1) - mid(11, 1)) : 0;
-          }
+          // A collapsed projection has no usable vertical scale.
+          const torso =
+            Math.abs(dy) >= 1 ? Math.max(0.04, Math.abs(dy) / h) : undefined;
           const lift = (i: number) =>
-            ready ? (p[i][1] - p[i + 2][1]) / torso : undefined;
+            ready && torso ? (p[i][1] - p[i + 2][1]) / torso : undefined;
           const arm = (i: number) =>
-            ready && seen(i + 4) ? (p[i][1] - p[i + 4][1]) / torso : undefined;
+            ready && torso && seen(i + 4)
+              ? (p[i][1] - p[i + 4][1]) / torso
+              : undefined;
           if (!ready && wasReady) interruptions++;
           wasReady = ready;
           const reading: Reading = {
