@@ -519,3 +519,32 @@ def test_live_snapshot_and_limits(client):
     assert detail["result"]["live"]["person"] == person
     assert detail["result"]["live"]["notes"] == notes | {"exampleWalk": False}
     assert "screen" not in detail
+
+
+def test_summary(client, monkeypatch):
+    body = {
+        "current": {"total": 5, "correct": 3, "missing": 1},
+        "previous": {"total": 4, "correct": 2, "missing": 0},
+    }
+    monkeypatch.delenv("STRIDEGUARD_RESEARCH_SUMMARY", raising=False)
+    assert client.post("/research/summary", json=body).status_code == 404
+    monkeypatch.setenv("STRIDEGUARD_RESEARCH_SUMMARY", "true")
+    assert (
+        client.post(
+            "/research/summary", json={**body, "patient": "fictional"}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/research/summary", json={"current": dict(body["current"], missing=3)}
+        ).status_code
+        == 422
+    )
+    pytest.importorskip("langgraph.graph")
+    r = client.post("/research/summary", json=body)
+    assert r.status_code == 200, r.text
+    assert "no-store" in r.headers["cache-control"]
+    facts = r.json()["observations"]
+    assert [f["value"] for f in facts] == [80, 60, 10]
+    assert all(f["sources"] for f in facts)

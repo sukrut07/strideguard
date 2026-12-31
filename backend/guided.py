@@ -1,6 +1,8 @@
 """Guided session contracts. Client observations never confer clinical authority."""
 
+import os
 from typing import Literal
+from .research_summary import Study, Report, summarize
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, HTTPException, Request
@@ -242,6 +244,16 @@ def install_guided(app, identity, auth, store):
         elif not db.rows("workspace_roles", owner, role=role):
             raise HTTPException(403, "Select this workspace first")
 
+    @app.post("/research/summary", response_model=Report)
+    def research_summary(request: Request, body: Study, owner=Depends(identity)):
+        access(request, owner, "research")
+        if os.getenv("STRIDEGUARD_RESEARCH_SUMMARY") != "true":
+            raise HTTPException(404, "Research summaries disabled")
+        try:
+            return summarize(body)
+        except ImportError:
+            raise HTTPException(503, "Research dependencies unavailable") from None
+
     @app.get("/identity")
     def roles(request: Request, owner=Depends(identity)):
         db = store()
@@ -291,7 +303,11 @@ def install_guided(app, identity, auth, store):
         try:
             prior = db.rows(table, owner, guided_key=key)
         except APIError as exc:
-            if not i.patient or exc.code not in {"42703", "PGRST204"} or "guided_key" not in str(exc.message):
+            if (
+                not i.patient
+                or exc.code not in {"42703", "PGRST204"}
+                or "guided_key" not in str(exc.message)
+            ):
                 raise
             legacy = True
             prior = []

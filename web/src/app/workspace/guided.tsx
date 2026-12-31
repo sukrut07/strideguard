@@ -243,7 +243,7 @@ export function Portal({
           )}
         </div>
       ) : role === "research" && access.research ? (
-        <Research />
+        <Research api={api} />
       ) : role ? (
         <Home key={role} role={role} api={api} />
       ) : (

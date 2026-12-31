@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { Requester } from "./api";
+import { useState, useRef } from "react";
 import Link from "next/link";
 
 type Group = {
@@ -58,7 +59,23 @@ function analyze(rows: Row[]): Group[] {
     participants: new Set(list.map((r) => r.participant)).size,
   }));
 }
-export function Research() {
+type Counts = Pick<Group, "total" | "missing" | "correct">;
+type Summary = {
+  calibration: string;
+  observations: { metric: string; value: number; sources: string[] }[];
+};
+export function Research({ api }: { api: Requester }) {
+  const version = useRef(0);
+  const [previous, remember] = useState<Counts>();
+  const [result, display] = useState<Summary>();
+  const [busy, wait] = useState(false);
+  function clear() {
+    version.current++;
+    set([]);
+    display(undefined);
+    error("");
+    wait(false);
+  }
   const [report, set] = useState<Group[]>([]),
     [err, error] = useState("");
   return (
@@ -84,13 +101,15 @@ export function Research() {
           accept=".json"
           onChange={async (e) => {
             const file = e.target.files?.[0];
-            set([]);
-            error("");
+            clear();
+            const request = version.current;
             if (!file) return;
             try {
               if (file.size > 5000000) throw Error("File too large.");
-              set(analyze(JSON.parse(await file.text())));
+              const rows = analyze(JSON.parse(await file.text()));
+              if (request === version.current) set(rows);
             } catch (e) {
+              if (request !== version.current) return;
               error(
                 e instanceof SyntaxError
                   ? "Invalid JSON."
@@ -125,7 +144,76 @@ export function Research() {
               </div>
             ))}
           </div>
-          <button onClick={() => set([])}>Clear comparison</button>
+          {process.env.NEXT_PUBLIC_RESEARCH_SUMMARY === "true" && (
+            <section>
+              <h2>Research summary</h2>
+              <p>
+                Send only total, missing and correct counts to the research API.
+                Compare files only when labels and protocols match.
+              </p>
+              {previous && !result && (
+                <p>
+                  Previous totals · {previous.total} rows · {previous.missing}{" "}
+                  missing · {previous.correct} correct
+                </p>
+              )}
+              <button
+                onClick={async () => {
+                  const request = version.current;
+                  const current = report.reduce(
+                    (a, r) => ({
+                      total: a.total + r.total,
+                      missing: a.missing + r.missing,
+                      correct: a.correct + r.correct,
+                    }),
+                    { total: 0, missing: 0, correct: 0 },
+                  );
+                  wait(true);
+                  error("");
+                  try {
+                    const summary = await api<Summary>(
+                      "/research/summary",
+                      "POST",
+                      { current, previous },
+                    );
+                    if (request === version.current) {
+                      display(summary);
+                      remember(current);
+                    }
+                  } catch {
+                    if (request === version.current)
+                      error(
+                        "Summary unavailable. Check research access and retry.",
+                      );
+                  } finally {
+                    if (request === version.current) wait(false);
+                  }
+                }}
+                disabled={busy || !!result}
+              >
+                {busy ? "Checking…" : "Send counts for summary"}
+              </button>
+              {result && (
+                <div role="status">
+                  <p>{result.calibration}</p>
+                  {result.observations.map((f) => (
+                    <p key={f.metric}>
+                      {f.metric.replaceAll("_", " ")} · {f.value} (
+                      {f.sources.join(", ")})
+                    </p>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+          <button
+            onClick={() => {
+              clear();
+              remember(undefined);
+            }}
+          >
+            Clear comparison
+          </button>
         </>
       )}
     </div>

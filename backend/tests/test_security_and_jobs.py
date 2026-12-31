@@ -195,6 +195,16 @@ def test_hosted_clinician_and_ownership_isolation(monkeypatch, tmp_path):
         "backend.store.create_client", lambda *_a: FakeSupabase(users, tables)
     )
     with TestClient(app, base_url="http://localhost:8000") as c:
+        payload = {"current": {"total": 5, "missing": 1, "correct": 3}}
+        assert c.post("/research/summary", json=payload).status_code == 401
+        assert (
+            c.post(
+                "/research/summary",
+                json=payload,
+                headers={"Authorization": "Bearer tok-clinician-1"},
+            ).status_code
+            == 403
+        )
         assert c.get("/patients").status_code == 401
         assert (
             c.get("/patients", headers={"Authorization": "Bearer bad"}).status_code

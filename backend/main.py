@@ -207,7 +207,7 @@ async def _postgrest_error_handler(_request: Request, exc: APIError):
 
 @app.middleware("http")
 async def security_and_logging(request: Request, call_next):
-    req_id = request.headers.get("x-request-id") or uuid4().hex[:12]
+    req_id = uuid4().hex[:12]
     started = time.perf_counter()
     try:
         response = await call_next(request)
@@ -219,7 +219,7 @@ async def security_and_logging(request: Request, call_next):
                     "event": "unhandled_error",
                     "request_id": req_id,
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": getattr(request.scope.get("route"), "path", "unmatched"),
                     "error": type(exc).__name__,
                     "duration_ms": duration_ms,
                 }
@@ -233,7 +233,7 @@ async def security_and_logging(request: Request, call_next):
                 "event": "http_request",
                 "request_id": req_id,
                 "method": request.method,
-                "path": request.url.path,
+                "path": getattr(request.scope.get("route"), "path", "unmatched"),
                 "status": response.status_code,
                 "duration_ms": duration_ms,
             }
