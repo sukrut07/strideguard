@@ -95,17 +95,19 @@ try {
     window.completed = 0;
     window.probes.length = 0;
   });
-  await page.waitForTimeout(10000);
+  const seconds = Number(process.env.CAMERA_SECONDS || 10);
+  assert(seconds >= 1 && seconds <= 300);
+  await page.waitForTimeout(seconds * 1000);
   const n = await page.evaluate(() => window.probes.length);
   assert(n > 0);
   if (process.env.TEST_CAMERA_LAB) {
     const completed = await page.evaluate(() => window.completed);
     assert(Math.abs(completed - n) <= 1);
-    console.log("Worker results/s", completed / 10);
+    console.log("Worker results/s", completed / seconds);
   }
   console.log(
     "Probe starts/s",
-    n / 10,
+    n / seconds,
     await page
       .locator("[data-runtime]")
       .first()

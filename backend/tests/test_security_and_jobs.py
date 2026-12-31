@@ -619,3 +619,36 @@ def test_direct_storage_upload_serverless_process_and_range_cap(monkeypatch, tmp
         assert int(r_range.headers["Content-Length"]) == 2_097_152
         assert r_range.headers["Content-Range"] == "bytes 0-2097151/3000000"
     store.cache_clear()
+
+
+def test_route_boundaries():
+    from fastapi.routing import APIRoute
+
+    from backend.main import auth, identity, video_auth
+
+    public = {("GET", "/health"), ("GET", "/ready"), ("POST", "/camera/guest")}
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        dependencies = {d.call for d in route.dependant.dependencies}
+        for method in route.methods:
+            if (method, route.path) in public:
+                continue
+            if route.path == "/visits/{id}/video":
+                assert video_auth in dependencies
+            elif route.path.startswith(
+                ("/camera/", "/identity", "/research/", "/guided", "/inbox")
+            ):
+                assert identity in dependencies or auth in dependencies
+            else:
+                assert auth in dependencies, route.path
+
+
+def test_summary_rejects_unsupported_facts():
+    from backend.research_summary import Counts, Study, calculate, validate
+
+    study = Study(current=Counts(total=10, correct=5, missing=1))
+    fact = calculate(study, "match_percent")
+    fact.value = 51
+    with pytest.raises(ValueError, match="Unsupported"):
+        validate({"study": study, "facts": [fact]})
